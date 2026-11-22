@@ -1,11 +1,17 @@
 /**
- * Home screen (`#/home`, default route): next step, word of the day, daily goal, streak.
+ * Home screen (`#/home`, default route): the lesson PATH (HSK1 → HSK4), the
+ * next step, streak and daily goal.
  *
- * Pure helpers (tested without DOM): dayKey, dayNumber, pickWordOfDay, goalProgress,
- * findNextLesson, chooseNextStep. Contract: titleKey + render(container, ctx).
+ * Pure helpers (tested without DOM): dayKey, dayNumber, pickWordOfDay,
+ * goalProgress, findNextLesson, chooseNextStep, buildPath, flattenPath,
+ * nextLessonNode, continueTarget. Contract: titleKey + render(container, ctx).
  *
- * Next step: due cards -> Review; else first unfinished HSK1 lesson; else a reading;
- * else the Learn menu. Hard words are suggested as a secondary line when any exist.
+ * The path is built from the level indices only (public/data/lessons/<level>/
+ * index.json, via src/learn/lessons.js) plus the saved `progress` records — the
+ * 50 lesson files are never fetched. One node per lesson, a review checkpoint
+ * every REVIEW_EVERY lessons, and a level header with the hanzi of the level on
+ * the practice grid. The app is free: no lesson is locked, the first unfinished
+ * one is the suggested `current` node.
  */
 import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
@@ -18,7 +24,6 @@ import { getStats } from '../gamification.js';
 import { getSettings, setSetting, DEFAULTS } from '../settings.js';
 import { getHardWords } from '../hardwords.js';
 import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
-import { loadIndex as loadReadingIndex } from '../reading/data.js';
 import { loadPlan, getProgress as getPlanProgress, currentDay } from '../learn/plan.js';
 import { fetchData } from '../data-url.js';
 import { localDayKey, localDayNumber } from '../day.js';
@@ -85,6 +90,225 @@ export function chooseNextStep({ due = 0, lesson = null, reading = null } = {}) 
   return { kind: 'learn', path: 'learn' };
 }
 
+/* ------------------------------------------------------------------ path -- */
+
+/** The levels of the path, in order. Each reads its own index.json. */
+export const LEVEL_ORDER = ['hsk1', 'hsk2', 'hsk3', 'hsk4'];
+
+/** Hanzi of each level, shown on the practice grid at the top of its block. */
+export const LEVEL_GLYPHS = { hsk1: '一', hsk2: '二', hsk3: '三', hsk4: '四' };
+
+/** A review checkpoint is inserted after this many lessons. */
+export const REVIEW_EVERY = 3;
+
+/** Route of a lesson node ('?level=' only when it is not the default level). */
+export function lessonRoute(node) {
+  const level = node?.level ?? 'hsk1';
+  return `learn/lessons/${node.id}${level === 'hsk1' ? '' : `?level=${level}`}`;
+}
+
+/**
+ * Pure: the path as level groups.
+ * `levels` = [{ level, title, lessons: [{ id, title }] }]; `progressOf(id)`
+ * returns a progress record or null (sync lookup). Each lesson becomes a node
+ * with state 'done' | 'current' | 'open' (the first unfinished lesson — in level
+ * order — is the single 'current'); a review node follows every REVIEW_EVERY.
+ */
+export function buildPath(levels, progressOf = () => null) {
+  const groups = [];
+  let currentTaken = false;
+  for (const lv of levels ?? []) {
+    const lessons = lv.lessons ?? [];
+    const nodes = [];
+    let done = 0;
+    lessons.forEach((lesson, i) => {
+      const completed = !!progressOf(lesson.id)?.completed;
+      if (completed) done += 1;
+      let state = 'open';
+      if (completed) state = 'done';
+      else if (!currentTaken) {
+        state = 'current';
+        currentTaken = true;
+      }
+      nodes.push({
+        kind: 'lesson',
+        level: lv.level,
+        id: lesson.id,
+        index: i + 1,
+        title: lesson.title ?? lesson.id,
+        state,
+      });
+      if ((i + 1) % REVIEW_EVERY === 0) nodes.push({ kind: 'review', level: lv.level, afterIndex: i + 1 });
+    });
+    groups.push({
+      kind: 'level',
+      level: lv.level,
+      title: lv.title ?? lv.level,
+      glyph: LEVEL_GLYPHS[lv.level] ?? '',
+      total: lessons.length,
+      done,
+      nodes,
+    });
+  }
+  return groups;
+}
+
+/** Every node of every level group, in reading order. */
+export function flattenPath(groups) {
+  return (groups ?? []).flatMap((group) => group.nodes ?? []);
+}
+
+/** The suggested lesson node (state 'current'), or null when every lesson is done. */
+export function nextLessonNode(groups) {
+  return flattenPath(groups).find((node) => node.kind === 'lesson' && node.state === 'current') ?? null;
+}
+
+/**
+ * Pure decision for the one big button: due cards → Review, else the current
+ * lesson node, else the Learn menu (everything finished and nothing due).
+ */
+export function continueTarget({ due = 0, node = null } = {}) {
+  if (due > 0) return { kind: 'review', path: 'review', n: due };
+  if (node) return { kind: 'lesson', path: lessonRoute(node), title: node.title ?? node.id };
+  return { kind: 'learn', path: 'learn' };
+}
+
+/* ----------------------------------------------------------------- style -- */
+
+const STYLE_ID = 'home-path-style';
+
+const CSS = `
+.home-path { display: grid; gap: 1.25rem; }
+
+.path-top { display: grid; gap: 0.5rem; }
+.path-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+
+.path { display: grid; gap: 2rem; }
+
+.path-level { display: grid; gap: 0.75rem; }
+.path-level-head { display: flex; align-items: center; gap: 0.875rem; }
+.path-level-labels { display: grid; gap: 0.15rem; min-width: 0; }
+.home .path-level-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.path-level-progress { margin: 0; color: var(--ink-soft); font-size: var(--fs-sm); }
+
+.path-nodes {
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+.path-nodes::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 2px dashed var(--line);
+  transform: translateX(-1px);
+}
+.path-row { position: relative; display: flex; justify-content: center; }
+
+.path-node {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 var(--fs-md) / 1 var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.12s, border-color 0.12s, transform 0.08s;
+}
+.path-node:active { transform: scale(0.96); }
+.path-node[data-state="done"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.path-node[data-state="current"] {
+  border-width: 3px;
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  font-weight: 700;
+  animation: path-pulse 2s var(--ease) infinite;
+}
+.path-node-review {
+  border-radius: var(--r-md);
+  color: var(--accent);
+  font-family: var(--font-hanzi);
+  font-size: var(--fs-lg);
+}
+.path-node-mark { line-height: 1; }
+.path-node-check { font-size: 1.3em; }
+
+@keyframes path-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-wash); }
+  50% { box-shadow: 0 0 0 6px var(--accent-wash); }
+}
+@media (hover: hover) {
+  .path-node:hover { background: var(--inset); }
+  .path-node[data-state="done"]:hover { background: var(--accent); }
+  .path-node[data-state="current"]:hover { background: var(--accent-wash); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .path-node[data-state="current"] { animation: none; }
+}
+
+.path-more { margin: 0; }
+.path-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.path-more > summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.12s;
+}
+.path-more[open] > summary::after { transform: rotate(-135deg); }
+.path-more-body { display: grid; gap: var(--gap); padding-top: var(--gap); }
+`;
+
+/** Inject the path layout CSS into <head> once. */
+function ensureStyles(doc) {
+  if (doc.getElementById(STYLE_ID)) return;
+  const style = doc.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = CSS;
+  doc.head.append(style);
+}
+
+/* -------------------------------------------------------------- gathering -- */
+
 const safe = (promise, fallback) => Promise.resolve(promise).catch(() => fallback);
 
 async function loadWordList() {
@@ -92,27 +316,53 @@ async function loadWordList() {
   return data.items ?? [];
 }
 
+/** Loads the four level indices (never the lesson files themselves). */
+async function loadPathLevels() {
+  const levels = [];
+  for (const level of LEVEL_ORDER) {
+    const index = await safe(loadLessonIndex(level), null);
+    if (!index) continue;
+    levels.push({
+      level: index.level ?? level,
+      title: index.title ?? level,
+      lessons: (index.lessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title ?? lesson.id })),
+    });
+  }
+  return levels;
+}
+
+/** id -> progress record (or null), read once from the storage store. */
+async function progressMapOf(levels) {
+  const map = new Map();
+  for (const level of levels) {
+    for (const lesson of level.lessons) {
+      map.set(lesson.id, await safe(getProgress(level.level, lesson.id), null));
+    }
+  }
+  return map;
+}
+
 async function gather(now) {
-  const lessonIndex = await safe(loadLessonIndex('hsk1'), null);
-  const readings = await safe(loadReadingIndex(), []);
-  const [due, hard, day, stats, settings, words, lesson] = await Promise.all([
+  const levels = await loadPathLevels();
+  const progress = await progressMapOf(levels);
+  const groups = buildPath(levels, (id) => progress.get(id) ?? null);
+  const [due, hard, day, stats, settings, words] = await Promise.all([
     safe(countDue(), 0),
     safe(getHardWords(), []),
     safe(getDay(dayKey(now)), { reviews: 0 }),
     safe(getStats(), EMPTY_STATS),
     safe(getSettings(), DEFAULTS),
     safe(loadWordList(), []),
-    safe(findNextLesson(lessonIndex, (id) => getProgress('hsk1', id)), null),
   ]);
-  const reading = readings.length ? readings[dayNumber(now) % readings.length] : null;
   const [plan, planProgress] = await Promise.all([safe(loadPlan(), null), safe(getPlanProgress(), null)]);
   let planInfo = null;
   if (plan && planProgress) {
-    const day = currentDay(plan, planProgress, now);
-    planInfo = { day, titleKey: plan.days[day - 1]?.titleKey ?? '' };
+    const planDay = currentDay(plan, planProgress, now);
+    planInfo = { day: planDay, titleKey: plan.days[planDay - 1]?.titleKey ?? '' };
   }
   return {
-    next: chooseNextStep({ due, lesson, reading }),
+    groups,
+    next: continueTarget({ due, node: nextLessonNode(groups) }),
     hard: hard.length,
     goal: goalProgress(day.reviews, settings.dailyGoal),
     dailyGoal: settings.dailyGoal,
@@ -122,11 +372,86 @@ async function gather(now) {
   };
 }
 
-function nextLabel(next) {
-  if (next.kind === 'review') return t('home.next.review', { n: next.n });
-  if (next.kind === 'lesson') return t('home.next.lesson', { title: next.title });
-  if (next.kind === 'read') return t('home.next.read', { title: next.title });
+/* --------------------------------------------------------------- rendering -- */
+
+function continueLabel(next) {
+  if (next.kind === 'review') return t('home.path.review', { n: next.n });
+  if (next.kind === 'lesson') return t('home.path.continue');
   return t('home.next.learn');
+}
+
+/** Accessible name of a lesson node: "Lección 3, HSK 1, completada". */
+function nodeLabel(node, levelTitle) {
+  return t('home.path.nodeLabel', {
+    n: node.index,
+    level: levelTitle,
+    state: t(`home.path.state.${node.state}`),
+  });
+}
+
+function pathNode(node, levelTitle, go) {
+  if (node.kind === 'review') {
+    return h(
+      'li',
+      { class: 'path-row' },
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'path-node path-node-review',
+          'data-kind': 'review',
+          'aria-label': t('home.path.reviewNode'),
+          onclick: () => go('review'),
+        },
+        h('span', { class: 'path-node-mark', 'aria-hidden': 'true', lang: 'zh-Hans', text: '印' }),
+      ),
+    );
+  }
+  const done = node.state === 'done';
+  return h(
+    'li',
+    { class: 'path-row' },
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'path-node',
+        'data-kind': 'lesson',
+        'data-state': node.state,
+        'data-lesson': node.id,
+        'data-level': node.level,
+        'aria-label': nodeLabel(node, levelTitle),
+        onclick: () => go(lessonRoute(node)),
+      },
+      h('span', {
+        class: `path-node-mark${done ? ' path-node-check' : ''}`,
+        'aria-hidden': 'true',
+        text: done ? '✓' : String(node.index),
+      }),
+    ),
+  );
+}
+
+function levelSection(group, go) {
+  return h(
+    'section',
+    { class: 'path-level' },
+    h(
+      'div',
+      { class: 'path-level-head' },
+      hanziCell(group.glyph, 'md'),
+      h(
+        'div',
+        { class: 'path-level-labels' },
+        h('h2', { class: 'path-level-title', text: group.title }),
+        h('p', {
+          class: 'path-level-progress',
+          text: t('home.path.levelProgress', { done: group.done, total: group.total }),
+        }),
+      ),
+    ),
+    h('ul', { class: 'path-nodes' }, ...group.nodes.map((node) => pathNode(node, group.title, go))),
+  );
 }
 
 function wordCard(word) {
@@ -155,29 +480,6 @@ function wordCard(word) {
       add,
     ),
   );
-}
-
-function streakCard(stats) {
-  const streak = stats.streak ?? 0;
-  const card = h(
-    'section',
-    { class: 'card home-streak', 'data-role': 'streak-card' },
-    h('h2', { text: t('home.streak.title') }),
-    h(
-      'div',
-      { class: 'streak-display' },
-      h('span', { class: 'streak-value', 'data-role': 'streak-value', text: String(streak) }),
-      h('span', { class: 'streak-label', text: t(pluralKey('home.streak.days', streak), { n: streak }) }),
-    ),
-    h('p', { class: 'home-muted', 'data-role': 'streak-best', text: t('home.streak.best', { n: stats.bestStreak ?? 0 }) }),
-  );
-  // Gentle nudge, never guilt: only when yesterday was studied and today is not yet.
-  if (stats.streakAtRisk) {
-    card.append(
-      h('p', { class: 'home-muted', 'data-role': 'streak-risk', text: t(pluralKey('home.streak.risk', streak), { n: streak }) }),
-    );
-  }
-  return card;
 }
 
 function goalCard(goal, dailyGoal, onPick) {
@@ -217,6 +519,16 @@ function levelCard(stats) {
   );
 }
 
+function planCard(plan, go) {
+  return h(
+    'section',
+    { class: 'card home-plan', 'data-role': 'plan' },
+    h('h2', { text: t('plan.home.title') }),
+    h('p', { class: 'home-muted', 'data-role': 'plan-day', text: t('plan.home.day', { n: plan.day, title: t(plan.titleKey) }) }),
+    h('button', { type: 'button', class: 'btn', 'data-role': 'plan-go', text: t('plan.home.open'), onclick: () => go('learn/plan') }),
+  );
+}
+
 export async function render(container, ctx = {}) {
   const go = (path) => (typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
   reset(container).append(h('p', { class: 'home-muted', text: t('common.loading') }));
@@ -229,45 +541,74 @@ export async function render(container, ctx = {}) {
     return;
   }
 
-  const { next, hard, goal, stats, dailyGoal, word, plan } = state;
-  const nextCard = h(
-    'section',
-    { class: 'home-next', 'data-role': 'next', 'data-kind': next.kind },
-    h('h2', { text: t('home.next.title') }),
-    h('button', { type: 'button', class: 'btn primary lg block', 'data-role': 'next-go', text: nextLabel(next), onclick: () => go(next.path) }),
-  );
-  if (hard > 0) {
-    nextCard.append(
-      h('button', { type: 'button', class: 'btn block', 'data-role': 'hard', text: t('home.hard', { n: hard }), onclick: () => go('learn/hardwords') }),
-    );
-  }
+  ensureStyles(document);
+  const { groups, next, hard, goal, stats, dailyGoal, word, plan } = state;
+  const streak = stats.streak ?? 0;
 
-  const planCard = plan
-    ? h(
-        'section',
-        { class: 'card home-plan', 'data-role': 'plan' },
-        h('h2', { text: t('plan.home.title') }),
-        h('p', { class: 'home-muted', 'data-role': 'plan-day', text: t('plan.home.day', { n: plan.day, title: t(plan.titleKey) }) }),
-        h('button', { type: 'button', class: 'btn', 'data-role': 'plan-go', text: t('plan.home.open'), onclick: () => go('learn/plan') }),
-      )
-    : null;
+  const top = h(
+    'section',
+    { class: 'path-top' },
+    h('button', {
+      type: 'button',
+      class: 'btn primary lg block path-continue',
+      'data-action': 'continue',
+      text: continueLabel(next),
+      onclick: () => go(next.path),
+    }),
+    h(
+      'p',
+      { class: 'path-meta' },
+      h('span', { class: 'path-meta-streak', text: t(pluralKey('home.path.streak', streak), { n: streak }) }),
+      h('span', {
+        class: 'path-meta-goal',
+        text: t(goal.reached ? 'home.goal.reached' : 'home.goal.progress', { done: goal.done, goal: goal.goal }),
+      }),
+    ),
+    stats.streakAtRisk
+      ? h('p', { class: 'path-meta', text: t(pluralKey('home.streak.risk', streak), { n: streak }) })
+      : null,
+  );
+
+  const path = h(
+    'nav',
+    { class: 'path', 'aria-label': t('home.path.label') },
+    ...groups.map((group) => levelSection(group, go)),
+  );
 
   const onPick = async (count) => {
     await setSetting('dailyGoal', count);
     render(container, ctx);
   };
 
+  // Goal options, level progress and hard words are options, not the path: they
+  // fold behind one disclosure, so the path stays the hero and nothing is lost.
+  const more = h(
+    'details',
+    { class: 'path-more' },
+    h('summary', { text: t('home.path.more') }),
+    h(
+      'div',
+      { class: 'path-more-body' },
+      hard > 0
+        ? h('button', { type: 'button', class: 'btn block', text: t('home.hard', { n: hard }), onclick: () => go('learn/hardwords') })
+        : null,
+      goalCard(goal, dailyGoal, onPick),
+      levelCard(stats),
+    ),
+  );
+
   reset(container).append(
     h(
       'div',
-      { class: 'home' },
-      nextCard,
-      planCard,
-      streakCard(stats),
-      goalCard(goal, dailyGoal, onPick),
-      levelCard(stats),
+      { class: 'home home-path' },
+      top,
+      path,
       word ? wordCard(word) : null,
+      plan ? planCard(plan, go) : null,
+      more,
     ),
   );
   container.focus({ preventScroll: true });
+  const current = container.querySelector('.path-node[data-state="current"]');
+  if (current) current.scrollIntoView({ block: 'center', inline: 'nearest' });
 }

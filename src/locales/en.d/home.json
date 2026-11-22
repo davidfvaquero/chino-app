@@ -60,6 +60,24 @@
         "one": "1 point to the next level",
         "other": "{needed} points to the next level"
       }
+    },
+    "path": {
+      "continue": "Continue",
+      "review": "Review ({n})",
+      "reviewNode": "Review",
+      "nodeLabel": "Lesson {n}, {level}, {state}",
+      "levelProgress": "{done}/{total} lessons",
+      "label": "Lessons",
+      "more": "More",
+      "streak": {
+        "one": "streak of 1 day",
+        "other": "streak of {n} days"
+      },
+      "state": {
+        "done": "completed",
+        "current": "current",
+        "open": "available"
+      }
     }
   }
 }
