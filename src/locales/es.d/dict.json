@@ -43,6 +43,11 @@
     "shortcutHsk": "Por nivel HSK",
     "shortcutHskDesc": "Palabras agrupadas por nivel",
     "shortcutPhrases": "Frases",
-    "shortcutPhrasesDesc": "Expresiones comunes"
+    "shortcutPhrasesDesc": "Expresiones comunes",
+    "hskLevel": "HSK {version} · nivel {level}",
+    "hskBefore": "antes HSK {level}",
+    "hskNew": "nuevo en 3.0",
+    "levelFilter": "Filtrar resultados por nivel de HSK",
+    "levelAll": "Todos los niveles"
   }
 }

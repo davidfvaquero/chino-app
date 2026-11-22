@@ -34,6 +34,12 @@
       "hint": "Número de tarjetas de repaso que quieres al día.",
       "option": "{count} tarjetas"
     },
+    "hskVersion": {
+      "title": "Versión de HSK",
+      "hint": "Qué lista usan las etiquetas de nivel y la pantalla de vocabulario HSK. Las lecciones siguen el HSK 2.0.",
+      "v30": "HSK 3.0 (2025, oficial)",
+      "v20": "HSK 2.0 (2012)"
+    },
     "language": {
       "title": "Idioma de la interfaz",
       "hint": "Elige el idioma de los menús y las etiquetas.",

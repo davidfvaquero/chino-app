@@ -12,6 +12,9 @@
  *   .dict-add[data-added]    the "Add to review" button
  *   .dict-examples           <details> per row; lazy-loads the word's Tatoeba
  *                            shard on first open (Cargando… / Sin ejemplos)
+ *   .dict-hsk                "HSK 3.0 · level N (· before HSK M | · new in 3.0)";
+ *                            the level list is fetched lazily, one level at a time
+ *   .dict-level-filter       results filter, its options follow settings.hskVersion
  */
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
@@ -22,6 +25,8 @@ import { speak, isTtsAvailable } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
 import storage from '../storage.js';
+import { getSettings } from '../settings.js';
+import { levelsFor, lookupTag, hskLabelParts } from '../hsk-levels.js';
 
 export const titleKey = 'screens.dictionary.title';
 
@@ -153,7 +158,8 @@ async function getWordOfTheDay() {
 
 export async function render(container, ctx = {}) {
   ensureStyles();
-  const state = { seq: 0, timer: null, alive: true };
+  const { hskVersion = '3.0' } = await getSettings();
+  const state = { seq: 0, timer: null, alive: true, chosenLevel: '', rowLevels: [] };
 
   const input = h('input', {
     type: 'search',
@@ -192,7 +198,26 @@ export async function render(container, ctx = {}) {
     input,
   );
 
-  reset(container).append(h('section', { class: 'dict' }, form, status, note, list));
+  // HSK level filter for the results list (chips would compete with the
+  // per-row label; a select stays one 48 px control). Options follow the
+  // version chosen in Settings.
+  const levelFilter = h(
+    'select',
+    {
+      class: 'field dict-level-filter',
+      hidden: true,
+      'aria-label': t('dict.levelFilter'),
+      onchange: async () => {
+        state.chosenLevel = levelFilter.value;
+        await Promise.all(state.rowLevels);
+        applyLevelFilter();
+      },
+    },
+    h('option', { value: '', text: t('dict.levelAll') }),
+    ...levelsFor(hskVersion).map((level) => h('option', { value: level, text: level })),
+  );
+
+  reset(container).append(h('section', { class: 'dict' }, form, levelFilter, status, note, list));
   container.focus({ preventScroll: true });
 
   const setState = (name) => {
@@ -375,6 +400,9 @@ export async function render(container, ctx = {}) {
     const es = getLocale() === 'es';
     const defsEs = es && Array.isArray(entry.defsEs) ? distinctDefs(entry.defsEs) : [];
     const defs = distinctDefs(entry.defs);
+    // HSK tag: filled in when the (lazy) level lists answer. Kept out of the
+    // way until then so a slow list never holds up the search results.
+    const hskLabel = h('p', { class: 'hint dict-hsk', hidden: true });
 
     // Spanish definitions first; the English original stays behind a discreet
     // per-entry toggle. A shard without a translation shows the English as before.
@@ -425,6 +453,7 @@ export async function render(container, ctx = {}) {
         audio,
       ),
       h('p', { class: 'dict-pinyin', html: pinyinHtml(entry.pinyinTone || entry.pinyinNum || '') }),
+      hskLabel,
       // A Spanish gloss already translated in the lesson data wins over the
       // English CC-CEDICT ones; the English list stays, labelled.
       ...(gloss ? [h('p', { class: 'dict-gloss', text: gloss })] : []),
@@ -432,7 +461,32 @@ export async function render(container, ctx = {}) {
       examplesBlock(hanzi),
       h('div', { class: 'dict-actions' }, h('span', { class: 'hint dict-strokes-label', text: t('dict.strokesLabel') }), ...strokes, add),
     );
+    // Level label, then the level filter can use it (data-hsk-level).
+    state.rowLevels.push(
+      lookupTag(hanzi, hskVersion)
+        .then((tag) => {
+          if (!node.isConnected) return;
+          node.dataset.hskLevel = tag ? String(tag.level) : 'none';
+          if (!tag) {
+            hskLabel.remove();
+            return;
+          }
+          hskLabel.textContent = hskLabelParts(tag, hskVersion)
+            .map((part) => t(part.key, part.params))
+            .join(' · ');
+          hskLabel.hidden = false;
+          if (state.chosenLevel) applyLevelFilter();
+        })
+        .catch(() => hskLabel.remove()),
+    );
     return node;
+  }
+
+  /** Show only the rows whose HSK level matches the filter ('' = all). */
+  function applyLevelFilter() {
+    for (const rowNode of list.querySelectorAll('.dict-row')) {
+      rowNode.hidden = Boolean(state.chosenLevel) && rowNode.dataset.hskLevel !== state.chosenLevel;
+    }
   }
 
   /** Render the empty state with recent searches, word of the day, and shortcuts. */
@@ -524,7 +578,7 @@ export async function render(container, ctx = {}) {
         label: t('dict.shortcutHsk'),
         desc: t('dict.shortcutHskDesc'),
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>`,
-        href: href('learn/lessons'),
+        href: href('learn/hsk-lists'),
       },
       {
         label: t('dict.shortcutPhrases'),
@@ -558,8 +612,10 @@ export async function render(container, ctx = {}) {
 
   async function run(query) {
     const seq = (state.seq += 1);
+    state.rowLevels = [];
     list.replaceChildren();
     note.hidden = true;
+    levelFilter.hidden = true;
     if (!query) {
       setState('empty');
       setStatus('dict.empty');
@@ -609,6 +665,8 @@ export async function render(container, ctx = {}) {
     );
     // Small note, once, only when at least one row shows a translated gloss.
     note.hidden = !results.some((entry) => Array.isArray(entry.defsEs) && entry.defsEs.length);
+    levelFilter.hidden = false;
+    applyLevelFilter();
   }
 
   input.addEventListener('input', () => {

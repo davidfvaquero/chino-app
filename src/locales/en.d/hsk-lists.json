@@ -1,0 +1,26 @@
+{
+  "hskLists": {
+    "title": "HSK vocabulary",
+    "help": "Word lists for HSK 3.0, the official 2025 syllabus. Lessons still follow HSK 2.0.",
+    "levelChip": "Level {level}",
+    "searchLabel": "Search this HSK level",
+    "searchPlaceholder": "Hanzi, pinyin or English",
+    "loading": "Loading level {level}…",
+    "error": "Could not load this level. Check your connection and try again.",
+    "empty": "No words match \"{query}\".",
+    "count": "{count} words",
+    "addToReview": "Add to review",
+    "added": "Added ✓",
+    "addError": "Could not add the word to your review deck.",
+    "audio": "Play",
+    "audioFor": "Play the audio for {hanzi}",
+    "audioUnavailable": "Audio is not available in this browser.",
+    "addAll": "Add the level to review ({count} left)",
+    "addAllNone": "This level is already in your review deck.",
+    "addAllConfirm": "Add {count} words to your review?",
+    "addAllYes": "Add {count} words",
+    "cancel": "Cancel",
+    "addAllDone": "Added {count} words to your review.",
+    "showMore": "Show {count} more"
+  }
+}

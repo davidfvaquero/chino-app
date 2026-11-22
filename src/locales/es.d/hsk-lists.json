@@ -1,0 +1,26 @@
+{
+  "hskLists": {
+    "title": "Vocabulario HSK",
+    "help": "Listas del HSK 3.0, el programa oficial de 2025. Las lecciones siguen el HSK 2.0.",
+    "levelChip": "Nivel {level}",
+    "searchLabel": "Buscar en este nivel del HSK",
+    "searchPlaceholder": "Hanzi, pinyin o inglés",
+    "loading": "Cargando el nivel {level}…",
+    "error": "No se pudo cargar este nivel. Revisa tu conexión e inténtalo de nuevo.",
+    "empty": "No hay palabras para «{query}».",
+    "count": "{count} palabras",
+    "addToReview": "Añadir al repaso",
+    "added": "Añadida ✓",
+    "addError": "No se pudo añadir la palabra a tu repaso.",
+    "audio": "Reproducir",
+    "audioFor": "Reproducir el audio de {hanzi}",
+    "audioUnavailable": "El audio no está disponible en este navegador.",
+    "addAll": "Añadir el nivel al repaso ({count} restantes)",
+    "addAllNone": "Este nivel ya está en tu repaso.",
+    "addAllConfirm": "¿Añadir {count} palabras al repaso?",
+    "addAllYes": "Añadir {count} palabras",
+    "cancel": "Cancelar",
+    "addAllDone": "Se añadieron {count} palabras a tu repaso.",
+    "showMore": "Ver {count} más"
+  }
+}

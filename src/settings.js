@@ -17,6 +17,9 @@
  * Daily goal: integer (default 20)
  * Reading level: 'hsk1' | 'hsk2' | 'hsk3' (default 'hsk1'), the last level
  *   opened on the Read screen
+ * HSK version: '2.0' | '3.0' (default '3.0', the official syllabus). Chooses
+ *   which word list the level labels and the HSK vocabulary screen use; the
+ *   lessons themselves stay on HSK 2.0.
  *
  * This module owns NO colours. It only sets two things on <html>:
  *   data-theme="light|dark"   -> src/styles.css switches its light-dark() tokens
@@ -35,6 +38,7 @@ export const DEFAULTS = {
   pinyin: true,
   dailyGoal: 20,
   readingLevel: 'hsk1',
+  hskVersion: '3.0',
 };
 
 const ALLOWED = {
@@ -44,6 +48,7 @@ const ALLOWED = {
   pinyin: [true, false],
   dailyGoal: [10, 20, 30, 50],
   readingLevel: ['hsk1', 'hsk2', 'hsk3'],
+  hskVersion: ['2.0', '3.0'],
 };
 
 /** Storage keys (single 'settings' store, one key per setting). */

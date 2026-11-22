@@ -36,6 +36,7 @@ const AREAS = [
   'plan',
   'exam',
   'typing',
+  'hsk-lists',
 ];
 
 const load = (area) => import(`../learn/${area}.js`);
@@ -45,13 +46,13 @@ const load = (area) => import(`../learn/${area}.js`);
 const GROUPS = [
   { key: 'start', areas: ['lessons', 'tones', 'pinyin-chart', 'strokes'] },
   { key: 'practice', areas: ['sentences', 'dialogues', 'themes', 'dictation'] },
-  { key: 'more', areas: ['games', 'hardwords', 'radicals', 'typing'] },
-  { key: 'deepen', areas: ['grammar', 'exam', 'plan'] },
+  { key: 'more', areas: ['games', 'hardwords', 'typing', 'hsk-lists'] },
+  { key: 'deepen', areas: ['radicals', 'grammar', 'exam', 'plan'] },
 ];
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here because that file is frozen). One line per area. */
-const EMBLEMS = { plan: '计', exam: '考', typing: '打', dialogues: '话' };
+const EMBLEMS = { plan: '计', exam: '考', typing: '打', dialogues: '话', 'hsk-lists': '词' };
 let emblemsAdded = false;
 function addEmblems() {
   if (emblemsAdded || typeof document === 'undefined') return;
