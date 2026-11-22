@@ -626,6 +626,7 @@ label { overflow-wrap: anywhere; }
 .dict-empty-shortcuts { display: grid; gap: var(--space-2); }
 .dict-empty-shortcut {
   display: flex;
+  text-align: start;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -851,7 +852,6 @@ label { overflow-wrap: anywhere; }
   display: inline-block;
   font: 700 3rem/1 var(--font-hanzi);
   color: var(--danger);
-  text-shadow: 0 0 0.1em var(--danger);
   animation: seal-in 400ms var(--ease) 500ms forwards;
   opacity: 0;
 }
