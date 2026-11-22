@@ -60,6 +60,24 @@
         "one": "Falta 1 punto para el siguiente nivel",
         "other": "Faltan {needed} puntos para el siguiente nivel"
       }
+    },
+    "path": {
+      "continue": "Continuar",
+      "review": "Repasar ({n})",
+      "reviewNode": "Repaso",
+      "nodeLabel": "Lección {n}, {level}, {state}",
+      "levelProgress": "{done}/{total} lecciones",
+      "label": "Lecciones",
+      "more": "Más",
+      "streak": {
+        "one": "racha de 1 día",
+        "other": "racha de {n} días"
+      },
+      "state": {
+        "done": "completada",
+        "current": "actual",
+        "open": "disponible"
+      }
     }
   }
 }
