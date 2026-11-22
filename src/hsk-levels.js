@@ -5,13 +5,15 @@
  * dict.json).
  *
  * Data (generated, see scripts/build-hsk30.mjs and scripts/build-data.mjs):
- *   data/hsk30/{1..6,7-9}.json   HSK 3.0 (2025 syllabus). Items carry `old`:
- *                                the HSK 2.0 level when the word already existed.
- *   data/hsk/{1..6}.json         HSK 2.0
+ *   data/hsk30/levels.json         Compact hanzi -> level index for dictionary.
+ *                                  { h: {hanzi: level}, c: {hanzi: oldLevel} }
+ *                                  level 7 = 7-9. Only < 150 KB.
+ *   data/hsk30/{1..6,7-9}.json     HSK 3.0 (2025 syllabus). Items carry `old`:
+ *                                  the HSK 2.0 level when the word already existed.
+ *   data/hsk/{1..6}.json           HSK 2.0
  *
- * Only the level being looked at is fetched, and each file is cached once per
- * session. `lookupTag()` walks the levels in order and stops at the first hit,
- * so a common word never downloads the 7-9 list.
+ * Dictionary lookups use only levels.json (one <150 KB request, cached).
+ * The 7 level files are only loaded by the Vocabulary screen, one level at a time.
  */
 import { fetchData } from './data-url.js';
 
@@ -113,13 +115,47 @@ export function loadLevel(version, level) {
   return pending;
 }
 
+/** Compact index cache for dictionary lookups. */
+let indexCache = null;
+let indexPending = null;
+
+/** Load the compact hanzi -> level index (levels.json). */
+async function loadIndex() {
+  if (indexCache) return indexCache;
+  if (!indexPending) {
+    indexPending = fetchData('hsk30/levels.json')
+      .then(data => {
+        indexCache = data;
+        return data;
+      })
+      .catch(err => {
+        indexPending = null;
+        throw err;
+      });
+  }
+  return indexPending;
+}
+
 /**
  * { level, old } for a hanzi in `version`, or null when the word is not in that
- * list. Walks the levels in order and stops at the first match.
+ * list. Uses the compact levels.json index for HSK 3.0 (single <150 KB request).
+ * For HSK 2.0, walks the levels in order (legacy behavior, unchanged).
  */
 export async function lookupTag(hanzi, version) {
   const word = String(hanzi ?? '');
   if (!word) return null;
+  
+  if (version === '3.0') {
+    const index = await loadIndex();
+    const level = index.h?.[word];
+    if (level === undefined) return null;
+    // Convert level 7 back to '7-9' for UI consistency
+    const displayLevel = level === 7 ? '7-9' : level;
+    const old = index.c?.[word] ?? null;
+    return { level: displayLevel, old };
+  }
+  
+  // HSK 2.0: walk levels in order (unchanged)
   for (const level of levelsFor(version)) {
     const items = await loadLevel(version, level);
     const hit = items.find((item) => item.hanzi === word || item.trad === word);
@@ -131,4 +167,6 @@ export async function lookupTag(hanzi, version) {
 /** Drop the session cache (tests / a data refresh). */
 export function resetHskCache() {
   lists.clear();
+  indexCache = null;
+  indexPending = null;
 }
