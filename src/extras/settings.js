@@ -61,6 +61,9 @@ export async function render(container, ctx) {
     // Daily goal
     main.append(renderDailyGoalSection(settings.dailyGoal));
 
+    // HSK version (level labels and vocabulary list)
+    main.append(renderHskVersionSection(settings.hskVersion));
+
     // Language selector
     main.append(renderLanguageSelector(currentLocale, locales));
 
@@ -171,6 +174,25 @@ export async function render(container, ctx) {
       },
     }, ...DAILY_GOAL_OPTIONS.map((val) =>
       h('option', { value: String(val), selected: val === current }, t('settings.dailyGoal.option', { count: val }))
+    ));
+
+    section.append(select);
+    return section;
+  }
+
+  function renderHskVersionSection(current) {
+    const section = h('section', { class: 'card' });
+    section.append(h('h2', { text: t('settings.hskVersion.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.hskVersion.hint') }));
+
+    const select = h('select', {
+      class: 'field',
+      value: current,
+      onchange: async (e) => {
+        await setSetting('hskVersion', e.target.value);
+      },
+    }, ...['3.0', '2.0'].map((version) =>
+      h('option', { value: version, selected: version === current }, t(`settings.hskVersion.v${version.replace('.', '')}`))
     ));
 
     section.append(select);

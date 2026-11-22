@@ -61,6 +61,7 @@ export const AREAS = [
   ['area-exam', '#/learn/exam'],
   ['area-typing', '#/learn/typing'],
   ['area-games-tones-duel', '#/learn/games/tones-duel'],
+  ['area-hsk-lists', '#/learn/hsk-lists'],
 ];
 
 class CDP {
