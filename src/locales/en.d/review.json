@@ -26,6 +26,19 @@
       "body": "Cards reviewed this session: {count}.",
       "again": "Check for more",
       "action": "Go to the dictionary"
-    }
+    },
+    "filter": {
+      "title": "What to review",
+      "all": "All ({count})",
+      "empty": {
+        "title": "Nothing due in this group",
+        "body": "No cards from this source are waiting. Try another group or add more words.",
+        "action": "Change group"
+      }
+    },
+    "emptyTitle": "All caught up",
+    "emptyBody": "Nothing to review right now. Great job!",
+    "emptyAction": "Learn something new",
+    "goLearn": "Go to Learn"
   }
 }

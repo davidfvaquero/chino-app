@@ -27,7 +27,10 @@
       "resultScore": "Has acertado {score} de {total}.",
       "reviewMissed": "Repasar lo que fallé",
       "repeatLesson": "Repetir lección",
-      "finish": "Terminar"
+      "finish": "Terminar",
+      "completeTitle": "Lección completada",
+      "completeSubtitle": "¡Bien hecho!",
+      "completeSeal": "完成"
     }
   }
 }

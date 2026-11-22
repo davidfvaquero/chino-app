@@ -17,6 +17,8 @@
     "added": "Añadida al repaso",
     "close": "Cerrar",
     "markDone": "Marcar como leída",
-    "audioUnsupported": "El audio no está disponible en este navegador."
+    "audioUnsupported": "El audio no está disponible en este navegador.",
+    "emptyTitle": "No hay lecturas disponibles",
+    "emptyBody": "Aún no hay lecturas para este nivel. Vuelve más tarde o prueba otro nivel."
   }
 }

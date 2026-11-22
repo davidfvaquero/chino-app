@@ -17,6 +17,8 @@
     "added": "Added to review",
     "close": "Close",
     "markDone": "Mark as read",
-    "audioUnsupported": "Audio is not available in this browser."
+    "audioUnsupported": "Audio is not available in this browser.",
+    "emptyTitle": "No readings available",
+    "emptyBody": "There are no readings for this level yet. Check back later or try another level."
   }
 }

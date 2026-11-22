@@ -555,18 +555,49 @@ async function renderLesson(container, ctx, lessonId, level) {
   function resultStep() {
     const summary = summarize(results);
     const missed = missedVocabulary(exercises, results, lesson.vocabulary ?? []);
-    const section = h(
-      'section',
-      { class: 'card lesson-result lesson-step' },
-      // role=status: the ending is announced, without moving the focus (WCAG 4.1.3)
-      h(
-        'div',
-        { class: 'lesson-result-status', role: 'status', 'aria-live': 'polite' },
-        h('h2', { text: t('learn.lessons.result') }),
-        h('p', { text: t('learn.lessons.resultScore', { score: summary.correct, total: exercises.length }) }),
-        progressBar(summary.correct, exercises.length),
-      ),
+    // role=status: the ending is announced, without moving the focus (WCAG 4.1.3)
+    const statusDiv = h(
+      'div',
+      { class: 'lesson-result-status', role: 'status', 'aria-live': 'polite' },
+      h('h2', { text: t('learn.lessons.result') }),
+      h('p', { text: t('learn.lessons.resultScore', { score: summary.correct, total: exercises.length }) }),
+      progressBar(summary.correct, exercises.length),
     );
+
+    // Completion animation: brush stroke + seal (appears once when lesson completes)
+    const completeAnim = h('div', { class: 'lesson-complete' });
+    // Brush stroke SVG - a flowing calligraphy stroke
+    let brushSvg;
+    if (typeof document !== 'undefined' && document.createElementNS) {
+      brushSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      brushSvg.setAttribute('class', 'brush-svg');
+      brushSvg.setAttribute('viewBox', '0 0 280 120');
+      brushSvg.setAttribute('aria-hidden', 'true');
+      brushSvg.innerHTML = `
+        <path class="brush-stroke" d="M20,60 
+          C60,20 100,100 140,60 
+          C180,20 220,100 260,60" 
+          stroke-dasharray="1000" stroke-dashoffset="1000"/>
+      `;
+    } else {
+      // Fallback for test environment (Node.js)
+      brushSvg = h('svg', {
+        class: 'brush-svg',
+        viewBox: '0 0 280 120',
+        'aria-hidden': 'true',
+        innerHTML: `
+          <path class="brush-stroke" d="M20,60 
+            C60,20 100,100 140,60 
+            C180,20 220,100 260,60" 
+            stroke-dasharray="1000" stroke-dashoffset="1000"/>
+        `,
+      });
+    }
+    completeAnim.append(brushSvg);
+    // Seal: 完成
+    const seal = h('div', { class: 'seal', text: t('learn.lessons.completeSeal') });
+    completeAnim.append(seal);
+
     /** Saves the final score and announces the lesson as done (once). */
     let completed = false;
     const complete = async () => {
@@ -631,7 +662,14 @@ async function renderLesson(container, ctx, lessonId, level) {
         },
       }),
     );
-    section.append(actions);
+    // Build section with animation first, then status, then actions
+    const section = h(
+      'section',
+      { class: 'card lesson-result lesson-step' },
+      completeAnim,
+      statusDiv,
+      actions,
+    );
     return section;
   }
 
