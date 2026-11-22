@@ -100,6 +100,9 @@ test('home.path.* keys exist in the merged locales (en and es)', async () => {
     'home.path.continue',
     'home.path.review',
     'home.path.reviewNode',
+    'home.path.reviewNodeLabel',
+    'home.path.reviewNodeLabelWithCount',
+    'home.path.reviewNodeAria',
     'home.path.nodeLabel',
     'home.path.levelProgress',
     'home.path.label',
@@ -117,4 +120,19 @@ test('home.path.* keys exist in the merged locales (en and es)', async () => {
       assert.equal(typeof value, 'string', `${code}: missing ${key}`);
     }
   }
+});
+
+test('buildPath review nodes carry afterIndex for accessible naming', () => {
+  const groups = buildPath(LEVELS, () => null);
+  const hsk1 = groups[0];
+  const reviews = hsk1.nodes.filter((n) => n.kind === 'review');
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0].afterIndex, 3);
+  // With more lessons, multiple review nodes each have correct afterIndex
+  const longLevels = [
+    { level: 'hsk1', title: 'HSK 1', lessons: Array.from({ length: 10 }, (_, i) => ({ id: `hsk1-${String(i + 1).padStart(2, '0')}` })) },
+  ];
+  const longGroups = buildPath(longLevels, () => null);
+  const longReviews = longGroups[0].nodes.filter((n) => n.kind === 'review').map((n) => n.afterIndex);
+  assert.deepEqual(longReviews, [3, 6, 9]);
 });
