@@ -112,7 +112,32 @@ exist).
 - **Extensibility:** the folder already contains levels 1–6; adding the newer
   HSK 3.0 lists only requires dropping another JSON in the same shape.
 
-## 5. Make Me a Hanzi — radicals & decomposition (`public/data/radicals/`)
+## 5. HSK 3.0 vocabulary lists (`public/data/hsk30/`)
+
+- **Source:** the official HSK 3.0 vocabulary list (2025 syllabus, in force from
+  2026-07), compiled by **Yujay** as the **hsk3-vocabulary** dataset —
+  <https://github.com/itsyujay/hsk3-vocabulary> /
+  <https://hanzidrill.com/open-data> (`hsk3_words.json`, data version 2026.11.7).
+- **Licence:** **Creative Commons Attribution 4.0 International (CC BY 4.0)** —
+  <https://creativecommons.org/licenses/by/4.0/>.
+- **Credit line (required by CC BY 4.0):**
+  > HSK 3.0 word data: hsk3-vocabulary by Yujay (hanzidrill.com/open-data), CC BY 4.0.
+- **Underlying content:** the word list, official pinyin, parts of speech and
+  levels come from the 《中文水平考试 HSK 考试大纲》 (HSK syllabus) published by the
+  Center for Language Education and Cooperation (CLEC), released 2025-11, in force
+  from 2026-07. English definitions, example sentences and derived fields belong
+  to the hsk3-vocabulary dataset.
+- **Changes made:** parsed to JSON with `{level, hanzi, trad, pinyin, pinyinNumeric, english, old?}`
+  where `old` is the HSK 2.0 level (1–6) if the word existed in HSK 2.0. Each level
+  keeps only the first sense per hanzi (the syllabus lists some hanzi with multiple
+  senses at the same level). The `old` field is derived from the dataset's `hsk2_level`
+  field. Pinyin uses the official tone marks from the syllabus; tone numbers are also
+  provided (`pinyinNumeric`). The 7–9 level combines the official "7-9" band.
+- **Reference source:** drkameleon/complete-hsk-vocabulary (MIT) —
+  <https://github.com/drkameleon/complete-hsk-vocabulary> — used for cross-check
+  during development; not directly used in the output.
+
+## 6. Make Me a Hanzi — radicals & decomposition (`public/data/radicals/`)
 
 - **Source:** Make Me a Hanzi, <https://github.com/skishore/makemeahanzi>
   (`dictionary.txt`, generated from the same Arphic fonts as the stroke data).

@@ -6,6 +6,7 @@ and is **committed on purpose** so the app works with no network.
 
 ```bash
 npm run data        # download (cached in .cache/) + rebuild public/data/
+npm run data:hsk30  # download (cached in data-work/hsk30/) + rebuild public/data/hsk30/
 FORCE=1 npm run data              # ignore the cache and re-download
 SENTENCE_LIMIT=5000 npm run data  # keep more Tatoeba sentences (default 3000)
 npm run data:examples             # Tatoeba example sentences per dictionary word
@@ -27,6 +28,7 @@ offline. The build only needs Node.js and the system `bunzip2` — no `npm insta
 | Make Me a Hanzi `graphics.txt` | Arphic PL / LGPL | stroke order + drawing data |
 | Tatoeba `cmn`/`eng` exports | CC BY 2.0 FR | short example sentences |
 | hskhsk.com HSK lists | MIT | HSK 1–6 vocabulary |
+| hsk3-vocabulary (itsyujay) | CC BY 4.0 | HSK 3.0 vocabulary (levels 1–6, 7–9) |
 
 ## Output layout
 
@@ -53,6 +55,10 @@ public/data/
   hsk/
     index.json                   levels + counts
     1.json … 6.json               {level, hanzi, trad, pinyin, pinyinNumeric, english}
+  hsk30/
+    index.json                   levels + counts (with note on sense deduplication)
+    1.json … 6.json               {level, hanzi, trad, pinyin, pinyinNumeric, english, old?}
+    7-9.json                     combined level 7–9 band
 ```
 
 ### How lazy loading works
@@ -90,6 +96,8 @@ total size cap (~8 MB). Each entry keeps the Tatoeba `id`.
 ```bash
 npm run data:examples                    # download (cached) + rebuild public/data/examples/
 node scripts/build-examples.mjs --dry-run  # offline, cache only, no write
+npm run data:hsk30                       # download (cached) + rebuild public/data/hsk30/
+node scripts/build-hsk30.mjs --dry-run     # offline, cache only, no write
 ```
 
 The examples are **not** precached by the service worker: like `dict/`, they load
@@ -104,5 +112,11 @@ on demand into the runtime data cache (`tests/examples-data.test.mjs` pins this)
   `scoreOf` in `scripts/build-data.mjs`.
 - **`hsk/6.json`** is ~300KB (2500 words with long English glosses); it is a
   single per-level file by design and is loaded only when that level is opened.
+- **`hsk30/`** files are generated from the official HSK 3.0 syllabus (2025, in
+  force 2026-07). The syllabus lists some hanzi with multiple senses at the same
+  level; this build keeps only the first sense per hanzi per level, so actual
+  unique-hanzi counts are 300/198/499/997/1595/1794/5585 vs the syllabus's
+  300/200/500/1000/1600/1800/5600. The `old` field records the HSK 2.0 level
+  when applicable (for "subió de nivel" / "nuevo" UI).
 - The **strokes** data (Make Me a Hanzi) is the largest part (~30MB) because it
   contains the full SVG stroke outlines for 9,574 characters.

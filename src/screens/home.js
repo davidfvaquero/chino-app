@@ -206,7 +206,7 @@ const CSS = `
 .path-nodes {
   position: relative;
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
   margin: 0;
   padding: 0.5rem 0;
   list-style: none;
