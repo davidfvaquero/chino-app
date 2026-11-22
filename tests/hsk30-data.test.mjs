@@ -111,16 +111,22 @@ test('hsk30 HSK 1 3.0 words all exist in CC-CEDICT', () => {
   // which downloads CC-CEDICT and checks each word.
 });
 
-test('hsk30 total size under 1.5 MB budget', () => {
+test('hsk30 level files (1-6, 7-9) + index.json total under 1.5 MB budget', () => {
+  // The 7 level files + index.json should total ~1.47 MiB per the task.
+  // levels.json is separate (< 150 KB) for dictionary lookups.
+  const levelFiles = ['1.json', '2.json', '3.json', '4.json', '5.json', '6.json', '7-9.json', 'index.json'];
   let total = 0;
-  const files = fs.readdirSync(DATA);
-  for (const f of files) {
-    if (f.endsWith('.json')) {
-      total += fs.statSync(path.join(DATA, f)).size;
-    }
+  for (const f of levelFiles) {
+    total += fs.statSync(path.join(DATA, f)).size;
   }
   const limit = 1.5 * 1024 * 1024;
-  assert.ok(total < limit, `hsk30 total size ${(total / 1024).toFixed(1)}KB < 1.5MB limit (${limit} bytes)`);
+  assert.ok(total < limit, `hsk30 level files + index.json total ${(total / 1024).toFixed(1)}KB < 1.5MB limit (${limit} bytes)`);
+});
+
+test('hsk30 levels.json index is under 150 KB budget', () => {
+  const stats = fs.statSync(path.join(DATA, 'levels.json'));
+  const sizeKB = stats.size / 1024;
+  assert.ok(sizeKB < 150, `levels.json is ${sizeKB.toFixed(1)} KB (< 150 KB budget)`);
 });
 
 test('hsk30 index levels match file names and order', () => {

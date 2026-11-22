@@ -118,5 +118,10 @@ on demand into the runtime data cache (`tests/examples-data.test.mjs` pins this)
   unique-hanzi counts are 300/198/499/997/1595/1794/5585 vs the syllabus's
   300/200/500/1000/1600/1800/5600. The `old` field records the HSK 2.0 level
   when applicable (for "subió de nivel" / "nuevo" UI).
+- **`hsk30/` total size** is ~1.47 MiB for the 7 level files + index.json.
+  The 32 missing hanzi vs the official 11,000 count are duplicate hanzi
+  entries in the MIT source (same hanzi listed with multiple senses at different
+  levels). A compact `levels.json` index (< 150 KB) maps hanzi -> level for
+  dictionary lookups without downloading the full level files.
 - The **strokes** data (Make Me a Hanzi) is the largest part (~30MB) because it
   contains the full SVG stroke outlines for 9,574 characters.

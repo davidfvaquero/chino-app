@@ -110,6 +110,33 @@ function buildLevelFile(level, items) {
   };
 }
 
+/** Build the compact hanzi -> level index for dictionary lookups. */
+function buildCompactIndex(byLevel) {
+  const hanziToLevel = {};
+  const changedFrom2 = {};
+  
+  for (const [lvl, arr] of byLevel) {
+    // Use number 7 for level 7-9 to save space (2 chars per entry * 5585 = ~11 KB)
+    const levelLabel = lvl === '7-9' ? 7 : Number(lvl);
+    for (const item of arr) {
+      const hanzi = item.hanzi;
+      const oldLevel = item.hsk2_level ? Number(item.hsk2_level) : undefined;
+      
+      // hanziToLevel: map hanzi to its HSK 3.0 level (first occurrence wins due to level order)
+      if (!(hanzi in hanziToLevel)) {
+        hanziToLevel[hanzi] = levelLabel;
+        // changedFrom2: track words that had a different level in HSK 2.0
+        // Only for the level that ends up in hanziToLevel (the first/lowest level)
+        if (oldLevel !== undefined && oldLevel !== levelLabel) {
+          changedFrom2[hanzi] = oldLevel;
+        }
+      }
+    }
+  }
+  
+  return { hanziToLevel, changedFrom2 };
+}
+
 async function main() {
   const t0 = Date.now();
   log('building HSK 3.0 data ->', path.relative(ROOT, OUT_DIR));
@@ -197,6 +224,13 @@ async function main() {
     };
     totalBytes += writeJson(path.join(OUT_DIR, 'index.json'), indexObj);
     log(`  wrote index.json`);
+
+    // Write levels.json — compact hanzi -> level index for dictionary lookups
+    const { hanziToLevel, changedFrom2 } = buildCompactIndex(byLevel);
+    // Use short keys to save space: h=hanziToLevel, c=changedFrom2
+    const levelsIndexObj = { h: hanziToLevel, c: changedFrom2 };
+    totalBytes += writeJson(path.join(OUT_DIR, 'levels.json'), levelsIndexObj);
+    log(`  wrote levels.json: ${Object.keys(hanziToLevel).length} hanzi, ${Object.keys(changedFrom2).length} changed from 2.0, ${kb(Buffer.byteLength(JSON.stringify(levelsIndexObj)))}`);
 
     log(`\nDONE in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${indexLevels.length} level files + index, ${kb(totalBytes)} total`);
     log(`Output dir: ${OUT_DIR}`);
