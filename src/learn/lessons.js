@@ -89,7 +89,7 @@ const CSS = `
   font-size: 0.95em;
   line-height: 1.4;
 }
-.vocab-item .example-hanzi { font-family: var(--font-hanzi); font-size: 1.25em; }
+.vocab-item .example-hanzi { font-family: var(--font-hanzi); font-size: 1.5em; }
 .vocab-item .example-english { color: var(--ink-soft); }
 .vocab-item > .btn { margin-top: 0.5em; }
 /* Actions on top of the vocabulary list (P2-2): "add all" + the way forward,

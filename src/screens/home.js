@@ -258,6 +258,19 @@ const CSS = `
   color: var(--accent);
   font-family: var(--font-hanzi);
   font-size: var(--fs-lg);
+  width: auto;
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 1rem;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.path-node-review-label {
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 .path-node-mark { line-height: 1; }
 .path-node-check { font-size: 1.3em; }
@@ -362,6 +375,7 @@ async function gather(now) {
   }
   return {
     groups,
+    due,
     next: continueTarget({ due, node: nextLessonNode(groups) }),
     hard: hard.length,
     goal: goalProgress(day.reviews, settings.dailyGoal),
@@ -389,8 +403,12 @@ function nodeLabel(node, levelTitle) {
   });
 }
 
-function pathNode(node, levelTitle, go) {
+function pathNode(node, levelTitle, go, due = 0) {
   if (node.kind === 'review') {
+    const label = due > 0
+      ? t('home.path.reviewNodeLabelWithCount', { n: due })
+      : t('home.path.reviewNodeLabel');
+    const aria = t('home.path.reviewNodeAria', { n: node.afterIndex, count: due });
     return h(
       'li',
       { class: 'path-row' },
@@ -400,10 +418,11 @@ function pathNode(node, levelTitle, go) {
           type: 'button',
           class: 'path-node path-node-review',
           'data-kind': 'review',
-          'aria-label': t('home.path.reviewNode'),
+          'aria-label': aria,
           onclick: () => go('review'),
         },
         h('span', { class: 'path-node-mark', 'aria-hidden': 'true', lang: 'zh-Hans', text: '印' }),
+        h('span', { class: 'path-node-review-label', text: label }),
       ),
     );
   }
@@ -432,7 +451,7 @@ function pathNode(node, levelTitle, go) {
   );
 }
 
-function levelSection(group, go) {
+function levelSection(group, go, due) {
   return h(
     'section',
     { class: 'path-level' },
@@ -450,7 +469,7 @@ function levelSection(group, go) {
         }),
       ),
     ),
-    h('ul', { class: 'path-nodes' }, ...group.nodes.map((node) => pathNode(node, group.title, go))),
+    h('ul', { class: 'path-nodes' }, ...group.nodes.map((node) => pathNode(node, group.title, go, due))),
   );
 }
 
@@ -542,7 +561,7 @@ export async function render(container, ctx = {}) {
   }
 
   ensureStyles(document);
-  const { groups, next, hard, goal, stats, dailyGoal, word, plan } = state;
+  const { groups, due, next, hard, goal, stats, dailyGoal, word, plan } = state;
   const streak = stats.streak ?? 0;
 
   const top = h(
@@ -572,7 +591,7 @@ export async function render(container, ctx = {}) {
   const path = h(
     'nav',
     { class: 'path', 'aria-label': t('home.path.label') },
-    ...groups.map((group) => levelSection(group, go)),
+    ...groups.map((group) => levelSection(group, go, due)),
   );
 
   const onPick = async (count) => {
