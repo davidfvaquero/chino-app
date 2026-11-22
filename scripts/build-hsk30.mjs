@@ -114,27 +114,49 @@ function buildLevelFile(level, items) {
 function buildCompactIndex(byLevel) {
   const hanziToLevel = {};
   const changedFrom2 = {};
-  
+  const sameFrom2 = [];
+
   for (const [lvl, arr] of byLevel) {
     // Use number 7 for level 7-9 to save space (2 chars per entry * 5585 = ~11 KB)
     const levelLabel = lvl === '7-9' ? 7 : Number(lvl);
     for (const item of arr) {
       const hanzi = item.hanzi;
       const oldLevel = item.hsk2_level ? Number(item.hsk2_level) : undefined;
-      
+
       // hanziToLevel: map hanzi to its HSK 3.0 level (first occurrence wins due to level order)
       if (!(hanzi in hanziToLevel)) {
         hanziToLevel[hanzi] = levelLabel;
-        // changedFrom2: track words that had a different level in HSK 2.0
-        // Only for the level that ends up in hanziToLevel (the first/lowest level)
-        if (oldLevel !== undefined && oldLevel !== levelLabel) {
-          changedFrom2[hanzi] = oldLevel;
+        // The `old` info is only for the level that ends up in hanziToLevel
+        // (the first/lowest level).
+        if (oldLevel !== undefined) {
+          if (oldLevel !== levelLabel) {
+            // changedFrom2: words whose HSK 2.0 level differs (for "antes HSK N")
+            changedFrom2[hanzi] = oldLevel;
+          } else {
+            // sameFrom2: words that already existed in HSK 2.0 at the SAME level
+            // (not "new in 3.0"). Stored as a bitmap below to stay under budget.
+            sameFrom2.push(hanzi);
+          }
         }
       }
     }
   }
-  
-  return { hanziToLevel, changedFrom2 };
+
+  // sameBitmap: 1 bit per key of hanziToLevel, in Object.keys() order, set when
+  // the word already existed in HSK 2.0 at the same level. ~1.8 KB base64 for
+  // 10,896 keys — storing the levels as a word->level map would push
+  // levels.json past the 150 KB budget. Both the build and the client derive
+  // the key order from Object.keys(hanziToLevel) (insertion order preserved
+  // through JSON for non-integer keys), so the bits line up.
+  const sameSet = new Set(sameFrom2);
+  const keys = Object.keys(hanziToLevel);
+  const bits = new Uint8Array(Math.ceil(keys.length / 8));
+  keys.forEach((k, i) => {
+    if (sameSet.has(k)) bits[i >> 3] |= 1 << (i & 7);
+  });
+  const sameBitmap = Buffer.from(bits).toString('base64');
+
+  return { hanziToLevel, changedFrom2, sameBitmap };
 }
 
 async function main() {
@@ -226,9 +248,9 @@ async function main() {
     log(`  wrote index.json`);
 
     // Write levels.json — compact hanzi -> level index for dictionary lookups
-    const { hanziToLevel, changedFrom2 } = buildCompactIndex(byLevel);
-    // Use short keys to save space: h=hanziToLevel, c=changedFrom2
-    const levelsIndexObj = { h: hanziToLevel, c: changedFrom2 };
+    const { hanziToLevel, changedFrom2, sameBitmap } = buildCompactIndex(byLevel);
+    // Use short keys to save space: h=hanziToLevel, c=changedFrom2, s=same-level bitmap
+    const levelsIndexObj = { h: hanziToLevel, c: changedFrom2, s: sameBitmap };
     totalBytes += writeJson(path.join(OUT_DIR, 'levels.json'), levelsIndexObj);
     log(`  wrote levels.json: ${Object.keys(hanziToLevel).length} hanzi, ${Object.keys(changedFrom2).length} changed from 2.0, ${kb(Buffer.byteLength(JSON.stringify(levelsIndexObj)))}`);
 
