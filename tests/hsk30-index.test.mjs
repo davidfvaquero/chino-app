@@ -17,7 +17,19 @@ function getIndex() {
   return {
     hanziToLevel: raw.h,
     changedFrom2: raw.c,
+    sameBitmap: raw.s,
   };
+}
+
+/** Decode the same-level bitmap over the keys of h, like src/hsk-levels.js. */
+function decodeSameLevel(raw) {
+  const keys = Object.keys(raw.h);
+  const bin = Buffer.from(raw.s, 'base64');
+  const set = new Set();
+  for (let i = 0; i < keys.length; i++) {
+    if ((bin[i >> 3] >> (i & 7)) & 1) set.add(keys[i]);
+  }
+  return set;
 }
 
 test('hsk30 levels.json index exists', () => {
@@ -87,4 +99,26 @@ test('hsk30 levels.json changedFrom2 only includes words that actually changed l
     // Verify consistency with hanziToLevel
     assert.equal(index.hanziToLevel[hanzi], newLevel, `${hanzi} new level matches hanziToLevel`);
   }
+});
+
+test('hsk30 levels.json same-level bitmap marks words kept from HSK 2.0', () => {
+  const raw = read('levels.json');
+  assert.ok(typeof raw.s === 'string' && raw.s.length > 0, 's bitmap exists');
+  const same = decodeSameLevel(raw);
+
+  // Words that existed in HSK 2.0 at the SAME level must be marked, so the UI
+  // does not label them "nuevo en 3.0".
+  for (const [hanzi, level] of [['好', 1], ['银行', 3], ['猫', 1], ['爱情', 4]]) {
+    assert.ok(same.has(hanzi), `${hanzi} kept from HSK 2.0 at level ${level}`);
+    assert.equal(raw.h[hanzi], level, `${hanzi} is level ${level} in 3.0`);
+    assert.equal(raw.c[hanzi], undefined, `${hanzi} is not in changedFrom2`);
+  }
+
+  // Words that are genuinely new in 3.0 must NOT be marked.
+  for (const hanzi of ['一些', '镶']) {
+    assert.ok(!same.has(hanzi), `${hanzi} is new in 3.0 (not marked)`);
+  }
+
+  // A word whose level changed must not be in the same-level bitmap.
+  assert.ok(!same.has('那些'), '那些 changed level, not in same-level bitmap');
 });

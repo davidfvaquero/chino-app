@@ -6,8 +6,13 @@
  *
  * Data (generated, see scripts/build-hsk30.mjs and scripts/build-data.mjs):
  *   data/hsk30/levels.json         Compact hanzi -> level index for dictionary.
- *                                  { h: {hanzi: level}, c: {hanzi: oldLevel} }
- *                                  level 7 = 7-9. Only < 150 KB.
+ *                                  { h: {hanzi: level}, c: {hanzi: oldLevel},
+ *                                    s: bitmap }
+ *                                  level 7 = 7-9. `c` holds only the words whose
+ *                                  HSK 2.0 level differs; `s` is a base64 bitmap
+ *                                  over the keys of `h` (Object.keys order) with
+ *                                  a bit set for words that already existed in
+ *                                  HSK 2.0 at the same level. Only < 150 KB.
  *   data/hsk30/{1..6,7-9}.json     HSK 3.0 (2025 syllabus). Items carry `old`:
  *                                  the HSK 2.0 level when the word already existed.
  *   data/hsk/{1..6}.json           HSK 2.0
@@ -119,6 +124,38 @@ export function loadLevel(version, level) {
 let indexCache = null;
 let indexPending = null;
 
+/** Cache of the "existed in HSK 2.0 at the same level" Set for the loaded index. */
+let sameLevelSet = null;
+let sameLevelFor = null;
+
+/** Decode a base64 string to bytes (atob in the browser, Buffer in Node). */
+function decodeBase64(str) {
+  if (typeof atob === 'function') {
+    const bin = atob(str);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return new Uint8Array(Buffer.from(str, 'base64'));
+}
+
+/**
+ * Set of words in `index` that already existed in HSK 2.0 at the same level,
+ * decoded from the `s` bitmap over the keys of `h` (build order). Built once.
+ */
+function sameLevelWords(index) {
+  if (sameLevelFor === index && sameLevelSet) return sameLevelSet;
+  const keys = Object.keys(index?.h ?? {});
+  const bytes = index?.s ? decodeBase64(index.s) : new Uint8Array(0);
+  const set = new Set();
+  for (let i = 0; i < keys.length; i++) {
+    if ((bytes[i >> 3] >> (i & 7)) & 1) set.add(keys[i]);
+  }
+  sameLevelSet = set;
+  sameLevelFor = index;
+  return set;
+}
+
 /** Load the compact hanzi -> level index (levels.json). */
 async function loadIndex() {
   if (indexCache) return indexCache;
@@ -151,7 +188,10 @@ export async function lookupTag(hanzi, version) {
     if (level === undefined) return null;
     // Convert level 7 back to '7-9' for UI consistency
     const displayLevel = level === 7 ? '7-9' : level;
-    const old = index.c?.[word] ?? null;
+    // `old` = HSK 2.0 level: the changed level from `c`, or the same level when
+    // the word was in 2.0 at that level (`s` bitmap), else null (new in 3.0).
+    let old = index.c?.[word] ?? null;
+    if (old === null && sameLevelWords(index).has(word)) old = level;
     return { level: displayLevel, old };
   }
   
@@ -169,4 +209,6 @@ export function resetHskCache() {
   lists.clear();
   indexCache = null;
   indexPending = null;
+  sameLevelSet = null;
+  sameLevelFor = null;
 }
