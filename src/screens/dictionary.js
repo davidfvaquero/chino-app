@@ -21,6 +21,7 @@ import { addToReview, listCards, cardId } from '../srs.js';
 import { speak, isTtsAvailable } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
+import storage from '../storage.js';
 
 export const titleKey = 'screens.dictionary.title';
 
@@ -28,6 +29,11 @@ export const titleKey = 'screens.dictionary.title';
 export const DEBOUNCE_MS = 250;
 /** Max results shown for one query. */
 export const RESULT_LIMIT = 20;
+
+/** Storage key for recent searches. */
+const RECENT_KEY = 'recentSearches';
+/** Max recent searches to keep. */
+const RECENT_MAX = 8;
 
 /** Layout-only CSS for the per-word "Examples" disclosure (reuses shell vars). */
 const STYLE_ID = 'dict-examples-style';
@@ -86,7 +92,66 @@ async function deckIds() {
   }
 }
 
-export function render(container, ctx = {}) {
+/** Load recent searches from storage. */
+async function loadRecentSearches() {
+  try {
+    const recent = await storage.get('settings', RECENT_KEY);
+    return Array.isArray(recent) ? recent : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Save recent searches to storage. */
+async function saveRecentSearches(recent) {
+  try {
+    await storage.set('settings', RECENT_KEY, recent);
+  } catch (err) {
+    console.warn('dictionary: could not save recent searches', err);
+  }
+}
+
+/** Add a search to recent searches (dedupe, max 8). */
+async function addRecentSearch(query) {
+  if (!query || !query.trim()) return;
+  const recent = await loadRecentSearches();
+  const trimmed = query.trim();
+  // Remove duplicates (case-insensitive)
+  const filtered = recent.filter((r) => r.toLowerCase() !== trimmed.toLowerCase());
+  filtered.unshift(trimmed);
+  if (filtered.length > RECENT_MAX) filtered.length = RECENT_MAX;
+  await saveRecentSearches(filtered);
+}
+
+/** Remove a search from recent searches. */
+async function removeRecentSearch(query) {
+  const recent = await loadRecentSearches();
+  const filtered = recent.filter((r) => r !== query);
+  await saveRecentSearches(filtered);
+}
+
+/** Clear all recent searches. */
+async function clearRecentSearches() {
+  await saveRecentSearches([]);
+}
+
+/** Get a random word for "word of the day" from HSK 1. */
+async function getWordOfTheDay() {
+  try {
+    const list = await fetchData('hsk/1.json');
+    const items = list?.items ?? [];
+    if (!items.length) return null;
+    // Use date-based seed for consistent "word of the day"
+    const today = new Date();
+    const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+    const idx = dayOfYear % items.length;
+    return items[idx];
+  } catch {
+    return null;
+  }
+}
+
+export async function render(container, ctx = {}) {
   ensureStyles();
   const state = { seq: 0, timer: null, alive: true };
 
@@ -370,6 +435,127 @@ export function render(container, ctx = {}) {
     return node;
   }
 
+  /** Render the empty state with recent searches, word of the day, and shortcuts. */
+  async function renderEmptyState() {
+    const recent = await loadRecentSearches();
+    const wotd = await getWordOfTheDay();
+
+    const emptySection = h('div', { class: 'dict-empty' });
+
+    // Title and subtitle
+    emptySection.append(
+      h('h2', { class: 'dict-empty-title', text: t('dict.emptyTitle') }),
+      h('p', { class: 'dict-empty-subtitle', text: t('dict.emptySubtitle') }),
+    );
+
+    // Recent searches
+    if (recent.length) {
+      const recentSection = h('div', { class: 'dict-empty-recent' });
+      const recentHeader = h('div', { class: 'cluster', style: 'justify-content: space-between; align-items: center; width: 100%;' });
+      recentHeader.append(
+        h('h3', { class: 'dict-empty-recent-title', text: t('dict.recentSearches') }),
+        h('button', {
+          type: 'button',
+          class: 'btn ghost sm',
+          text: t('dict.clearRecent'),
+          onclick: async () => {
+            await clearRecentSearches();
+            renderEmptyStateInto(emptySection);
+          },
+        }),
+      );
+      recentSection.append(recentHeader);
+
+      const recentList = h('div', { class: 'dict-empty-recent-list' });
+      for (const query of recent) {
+        const item = h('span', { class: 'dict-empty-recent-item' });
+        item.append(
+          h('button', {
+            type: 'button',
+            class: 'btn ghost sm',
+            style: 'padding: 0; font-size: inherit;',
+            text: query,
+            onclick: () => {
+              input.value = query;
+              run(query);
+            },
+          }),
+          h('button', {
+            type: 'button',
+            'aria-label': `${t('dict.removeSearch')} ${query}`,
+            class: 'btn ghost sm',
+            style: 'padding: 0.1rem 0.3rem; line-height: 1;',
+            innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+            onclick: async (e) => {
+              e.stopPropagation();
+              await removeRecentSearch(query);
+              renderEmptyStateInto(emptySection);
+            },
+          }),
+        );
+        recentList.append(item);
+      }
+      recentSection.append(recentList);
+      emptySection.append(recentSection);
+    }
+
+    // Word of the day
+    if (wotd) {
+      const wotdSection = h('div', { class: 'dict-empty-wotd' });
+      wotdSection.append(
+        h('h3', { class: 'dict-empty-wotd-title', text: t('dict.wordOfTheDay') }),
+        h('p', { class: 'dict-empty-wotd-hanzi', lang: 'zh-Hans', text: wotd.hanzi }),
+        h('p', { class: 'dict-empty-wotd-pinyin pinyin', html: pinyinHtml(wotd.pinyin) }),
+        h('p', { class: 'dict-empty-wotd-def', text: wotd.english }),
+      );
+      emptySection.append(wotdSection);
+    }
+
+    // Shortcuts
+    const shortcutsSection = h('div', { class: 'dict-empty-shortcuts' });
+    const shortcuts = [
+      {
+        label: t('dict.shortcutRadicals'),
+        desc: t('dict.shortcutRadicalsDesc'),
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
+        href: href('learn/strokes'),
+      },
+      {
+        label: t('dict.shortcutHsk'),
+        desc: t('dict.shortcutHskDesc'),
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>`,
+        href: href('learn/lessons'),
+      },
+      {
+        label: t('dict.shortcutPhrases'),
+        desc: t('dict.shortcutPhrasesDesc'),
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+        href: href('learn/sentences'),
+      },
+    ];
+    for (const sc of shortcuts) {
+      const a = h('a', { class: 'dict-empty-shortcut', href: sc.href });
+      const iconSpan = h('span', { style: 'display: flex; flex-shrink: 0;' });
+      iconSpan.innerHTML = sc.icon;
+      a.append(iconSpan);
+      const textDiv = h('div');
+      textDiv.append(
+        h('span', { style: 'display: block; font-weight: 600;', text: sc.label }),
+        h('span', { class: 'hint', style: 'display: block;', text: sc.desc }),
+      );
+      a.append(textDiv);
+      shortcutsSection.append(a);
+    }
+    emptySection.append(shortcutsSection);
+
+    return emptySection;
+  }
+
+  /** Helper to re-render empty state into a container. */
+  async function renderEmptyStateInto(target) {
+    target.replaceChildren(await renderEmptyState());
+  }
+
   async function run(query) {
     const seq = (state.seq += 1);
     list.replaceChildren();
@@ -377,10 +563,16 @@ export function render(container, ctx = {}) {
     if (!query) {
       setState('empty');
       setStatus('dict.empty');
+      // Render the rich empty state
+      const emptySection = await renderEmptyState();
+      list.replaceChildren(emptySection);
       return;
     }
     setState('loading');
     setStatus('dict.loading');
+
+    // Save to recent searches
+    await addRecentSearch(query);
 
     let results;
     try {
@@ -431,6 +623,9 @@ export function render(container, ctx = {}) {
 
   setState('empty');
   setStatus('dict.empty');
+  // Initial render of empty state
+  const emptySection = await renderEmptyState();
+  list.replaceChildren(emptySection);
   input.focus({ preventScroll: true });
 
   return () => {

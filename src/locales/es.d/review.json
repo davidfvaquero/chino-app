@@ -26,6 +26,19 @@
       "body": "Tarjetas repasadas en esta sesión: {count}.",
       "again": "Buscar más",
       "action": "Ir al diccionario"
-    }
+    },
+    "filter": {
+      "title": "Qué repasar",
+      "all": "Todo ({count})",
+      "empty": {
+        "title": "Nada pendiente en este grupo",
+        "body": "No hay tarjetas de este origen en espera. Prueba otro grupo o añade más palabras.",
+        "action": "Cambiar grupo"
+      }
+    },
+    "emptyTitle": "Todo al día",
+    "emptyBody": "No hay nada que repasar ahora. ¡Bien hecho!",
+    "emptyAction": "Aprender algo nuevo",
+    "goLearn": "Ir a Aprender"
   }
 }

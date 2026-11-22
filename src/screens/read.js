@@ -77,7 +77,7 @@ async function renderList(container, ctx, level) {
     ),
   );
   if (!readings.length) {
-    container.append(picker, h('p', { class: 'muted', text: t('read.empty') }));
+    container.append(picker, h('div', { class: 'read-empty' }, h('h2', { class: 'read-empty-title', text: t('read.emptyTitle') }), h('p', { class: 'read-empty-body', text: t('read.emptyBody') })));
     return;
   }
   container.append(
@@ -169,7 +169,7 @@ async function renderReader(container, ctx, id, level) {
     reset(panel);
     panel.hidden = false;
     panel.append(
-      h('h3', { class: 'panel-hanzi', text: vm.hanzi }),
+      h('h3', { class: 'panel-hanzi', lang: 'zh-Hans', text: vm.hanzi }),
       vm.found
         ? h('p', { class: 'pinyin py-keep', html: pinyinHtml(vm.pinyin) })
         : h('p', { class: 'muted', text: t('read.notFound', { word }) }),
@@ -263,6 +263,7 @@ async function buildLine(line, index, ttsOk, showWord) {
           type: 'button',
           class: 'word',
           'data-word': token.text,
+          lang: 'zh-Hans',
           text: token.text,
           onclick: () => showWord(token.text),
         })

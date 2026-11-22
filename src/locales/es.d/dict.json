@@ -30,6 +30,19 @@
     "examplesAttribution": "Frases de ejemplo de Tatoeba (CC BY 2.0 FR).",
     "examplesCredits": "Créditos",
     "exampleAudioFor": "Reproducir el ejemplo: {zh}",
-    "exampleAlreadyInReview": "Ese ejemplo ya está en tu repaso."
+    "exampleAlreadyInReview": "Ese ejemplo ya está en tu repaso.",
+    "emptyTitle": "Diccionario",
+    "emptySubtitle": "Busca una palabra o explora abajo.",
+    "recentSearches": "Búsquedas recientes",
+    "clearRecent": "Limpiar búsquedas recientes",
+    "removeSearch": "Eliminar",
+    "wordOfTheDay": "Palabra del día",
+    "shortcuts": "Accesos rápidos",
+    "shortcutRadicals": "Radicales",
+    "shortcutRadicalsDesc": "Explorar por radical",
+    "shortcutHsk": "Por nivel HSK",
+    "shortcutHskDesc": "Palabras agrupadas por nivel",
+    "shortcutPhrases": "Frases",
+    "shortcutPhrasesDesc": "Expresiones comunes"
   }
 }

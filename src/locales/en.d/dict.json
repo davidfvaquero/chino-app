@@ -30,6 +30,19 @@
     "examplesAttribution": "Example sentences from Tatoeba (CC BY 2.0 FR).",
     "examplesCredits": "Credits",
     "exampleAudioFor": "Play the example: {zh}",
-    "exampleAlreadyInReview": "That example is already in your review deck."
+    "exampleAlreadyInReview": "That example is already in your review deck.",
+    "emptyTitle": "Dictionary",
+    "emptySubtitle": "Search for a word or explore below.",
+    "recentSearches": "Recent searches",
+    "clearRecent": "Clear recent searches",
+    "removeSearch": "Remove",
+    "wordOfTheDay": "Word of the day",
+    "shortcuts": "Quick links",
+    "shortcutRadicals": "Radicals",
+    "shortcutRadicalsDesc": "Browse by radical",
+    "shortcutHsk": "By HSK level",
+    "shortcutHskDesc": "Words grouped by level",
+    "shortcutPhrases": "Phrases",
+    "shortcutPhrasesDesc": "Common expressions"
   }
 }

@@ -79,6 +79,18 @@
   --focus: var(--accent);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* Spacing scale (4px base) */
+  --space-1: 0.25rem;  /* 4px */
+  --space-2: 0.5rem;   /* 8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-6: 1.5rem;   /* 24px */
+  --space-8: 2rem;     /* 32px */
+
+  /* Elevation */
+  --elev-1: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+  --elev-2: 0 4px 8px color-mix(in srgb, var(--ink) 10%, transparent);
+
   font-size: calc(16px * var(--font-scale, 1));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -255,9 +267,10 @@ a.licence-link { display: inline-flex; align-items: center; min-height: 44px; }
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
+  box-shadow: var(--elev-1);
 }
 .card > :last-child { margin-bottom: 0; }
-.card.flat { padding: 0; border: 0; background: transparent; }
+.card.flat { padding: 0; border: 0; background: transparent; box-shadow: none; }
 
 /* Label (static) and chip (interactive toggle) */
 .pill {
@@ -320,7 +333,7 @@ a.licence-link { display: inline-flex; align-items: center; min-height: 44px; }
   transition: background-color 0.12s, border-color 0.12s, transform 0.08s;
 }
 .btn:active { transform: scale(0.98); background: var(--inset); }
-.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); box-shadow: var(--elev-1); }
 .btn.primary:active { background: var(--accent); filter: brightness(0.92); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--accent); }
 .btn.ghost:active { background: var(--accent-wash); }
@@ -334,7 +347,7 @@ a.licence-link { display: inline-flex; align-items: center; min-height: 44px; }
 .btn.option { width: 100%; justify-content: flex-start; text-align: left; font-weight: 500; }
 @media (hover: hover) {
   .btn:hover { background: var(--inset); }
-  .btn.primary:hover { background: var(--accent); filter: brightness(1.08); }
+  .btn.primary:hover { background: var(--accent); filter: brightness(1.08); box-shadow: var(--elev-2); }
   .btn.ghost:hover { background: var(--accent-wash); }
   .btn.danger:hover { background: var(--danger-wash); }
   .chip:hover { background: var(--inset); }
@@ -437,7 +450,7 @@ label { overflow-wrap: anywhere; }
 }
 .hz-cell.sm { --cs: min(3.5rem, calc((100vw - 4rem) / var(--n, 1))); }
 .hz-cell.md { --cs: min(5rem, calc((100vw - 4rem) / var(--n, 1))); }
-.hz-cell.lg { --cs: min(7rem, calc((100vw - 4rem) / var(--n, 1))); animation: ink-in 0.55s var(--ease); }
+.hz-cell.lg { --cs: min(9rem, calc((100vw - 4rem) / var(--n, 1))); animation: ink-in 0.55s var(--ease); }
 .hz-cell.center { margin-inline: auto; }
 
 .hanzi { font-family: var(--font-hanzi); font-weight: 500; line-height: 1.25; }
@@ -575,6 +588,62 @@ label { overflow-wrap: anywhere; }
 }
 .dict-add[data-added="true"] { opacity: 1; color: var(--accent); }
 
+/* Dictionary empty state */
+.dict-empty {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+}
+.dict-empty > * { margin: 0; }
+.dict-empty-title { font-size: var(--fs-lg); font-weight: 700; }
+.dict-empty-subtitle { color: var(--ink-soft); }
+.dict-empty-recent { display: grid; gap: var(--space-2); text-align: left; }
+.dict-empty-recent-title { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-soft); }
+.dict-empty-recent-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dict-empty-recent-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+.dict-empty-recent-item button {
+  margin-left: var(--space-1);
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dict-empty-recent-item button:hover { color: var(--danger); }
+.dict-empty-shortcuts { display: grid; gap: var(--space-2); }
+.dict-empty-shortcut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--fs-base);
+}
+.dict-empty-shortcut:hover { background: var(--inset); }
+.dict-empty-shortcut svg { width: 1.5rem; height: 1.5rem; color: var(--accent); flex-shrink: 0; }
+.dict-empty-wotd { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.dict-empty-wotd-title { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-soft); margin-bottom: var(--space-2); }
+.dict-empty-wotd-hanzi { font: 500 3rem/1.2 var(--font-hanzi); text-align: center; }
+.dict-empty-wotd-pinyin { text-align: center; color: var(--ink-soft); margin-top: var(--space-1); }
+.dict-empty-wotd-def { text-align: center; color: var(--ink); margin-top: var(--space-1); }
+
 /* Review */
 .rv-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 var(--gap); }
 .review-modes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 var(--gap); }
@@ -608,6 +677,18 @@ label { overflow-wrap: anywhere; }
 @media (max-width: 22rem) {
   .rv-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Review empty state */
+.review-empty {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+}
+.review-empty > * { margin: 0; }
+.review-empty-title { font-size: var(--fs-lg); font-weight: 700; }
+.review-empty-body { color: var(--ink-soft); }
+.review-empty-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
 
 /* Lessons: step header, vocabulary, exercises, result */
 .lesson-step { display: grid; gap: var(--gap); }
@@ -674,6 +755,17 @@ label { overflow-wrap: anywhere; }
 .word-panel .defs { margin: 0; padding-left: 1.1rem; color: var(--ink-soft); }
 .card-title { font-weight: 700; }
 
+/* Read empty state */
+.read-empty {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+}
+.read-empty > * { margin: 0; }
+.read-empty-title { font-size: var(--fs-lg); font-weight: 700; }
+.read-empty-body { color: var(--ink-soft); }
+
 /* Profile / achievements (legacy screens, kept working) */
 .streak-display { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.5rem 0; }
 .streak-value { font-size: 3rem; font-weight: 700; line-height: 1; color: var(--accent); }
@@ -707,6 +799,11 @@ label { overflow-wrap: anywhere; }
 @keyframes sheet-up { from { transform: translateY(1.25rem); opacity: 0; } }
 @keyframes pop { 50% { transform: scale(1.025); } }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes brush-stroke {
+  from { stroke-dashoffset: 1000; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes seal-in { from { opacity: 0; transform: scale(0.8) rotate(-5deg); } to { opacity: 1; transform: scale(1) rotate(-5deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -722,6 +819,41 @@ label { overflow-wrap: anywhere; }
   .btn:active,
   .chip:active,
   .menu > .card.field:active { transform: none; }
+  /* Brush stroke and seal: instant appearance */
+  .lesson-complete .brush-stroke { stroke-dashoffset: 0; opacity: 1; }
+  .lesson-complete .seal { opacity: 1; transform: scale(1) rotate(-5deg); }
+}
+
+/* Lesson completion animation */
+.lesson-complete {
+  position: relative;
+  text-align: center;
+  padding: var(--space-6) 0;
+}
+.lesson-complete .brush-svg {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin: 0 auto var(--space-4);
+}
+.lesson-complete .brush-stroke {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  opacity: 0;
+  animation: brush-stroke 600ms var(--ease) forwards;
+}
+.lesson-complete .seal {
+  display: inline-block;
+  font: 700 3rem/1 var(--font-hanzi);
+  color: var(--danger);
+  text-shadow: 0 0 0.1em var(--danger);
+  animation: seal-in 400ms var(--ease) 500ms forwards;
+  opacity: 0;
 }
 
 @media (min-width: 40rem) {

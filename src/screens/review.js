@@ -462,7 +462,7 @@ export function render(container, ctx = {}) {
         h(
           'div',
           { class: 'card rv-card' },
-          h('p', { class: 'rv-meaning', text: defs.length ? defs.join('; ') : hanzi }),
+          h('p', { class: 'rv-meaning', text: defs.length ? defs.join('; ') : '' }, ...(defs.length ? [] : [h('span', { lang: 'zh-Hans', text: hanzi })])),
         ),
       );
     } else {
@@ -533,13 +533,18 @@ export function render(container, ctx = {}) {
       actions.append(
         h('button', { type: 'button', class: 'btn', text: t('reviewFilter.empty.action'), onclick: changeFilter }),
       );
+    } else if (empty) {
+      // Add a shortcut to Learn when nothing is due at all
+      actions.append(
+        h('button', { type: 'button', class: 'btn', text: t('review.goLearn'), onclick: () => go('learn/lessons') }),
+      );
     }
     root.append(
       h(
         'div',
-        { class: 'card empty', ...(empty ? {} : { 'data-done': '' }) },
-        h('h2', { text: empty ? t(`${emptyKey}.title`) : t('review.done.title') }),
-        h('p', { text: empty ? t(`${emptyKey}.body`) : t('review.done.body', { count: state.done }) }),
+        { class: 'card empty review-empty', ...(empty ? {} : { 'data-done': '' }) },
+        h('h2', { class: 'review-empty-title', text: empty ? t(`${emptyKey}.title`) : t('review.done.title') }),
+        h('p', { class: 'review-empty-body', text: empty ? t(`${emptyKey}.body`) : t('review.done.body', { count: state.done }) }),
         actions,
       ),
     );
