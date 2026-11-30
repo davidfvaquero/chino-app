@@ -16,7 +16,7 @@
     "passwordPlaceholder": "Mínimo 8 caracteres",
     "showPassword": "Mostrar",
     "hidePassword": "Ocultar",
-    "noRecovery": "Si olvidas la contraseña no se puede recuperar; usa el respaldo (Extras > Copia) para no perder tu progreso",
+    "noRecovery": "Si olvidas la contraseña no se puede recuperar. Usa la copia de seguridad (Más > Copia de seguridad y restauración) para no perder tu progreso.",
     "signedInOk": "Sesión iniciada.",
     "signedInAs": "Sesión iniciada como {email}",
     "signOut": "Cerrar sesión",
