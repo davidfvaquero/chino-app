@@ -110,6 +110,61 @@ To turn sync off again, empty the two constants and redeploy; the app goes back
 to being fully local (the server copy is untouched until you delete it from the
 Account screen).
 
+## Sign-in gate (app entry)
+
+With sync configured, the app opens on a full-screen sign-in screen (no tab
+bar) whenever there is **no saved session**. It shows the app name, **Entrar /
+Crear cuenta** over one email + password form (`src/auth/password-form.js`,
+also used by `#/extras/account`), the "no password recovery" notice and a small
+**Continue without an account** link.
+
+- **Continue without an account** stores `meta.guest = true` and opens the app
+  in local-only mode: that choice is remembered, so the gate is not shown on
+  every start. `#/extras/account` keeps offering create account / sign in; when
+  the user signs in later, the local progress is merged with the server by the
+  normal pull-merge-push, so nothing is lost.
+- **Sign out** clears the session *and* the guest choice, so the gate appears
+  again on the next start.
+- With `src/sync/config.js` empty the gate never appears and nothing calls
+  `fetch` (the app starts exactly as before).
+
+The providers live in one place, `src/sync/providers.js`
+(`[{id:'password',…}, {id:'google', enabled:false, …}]`). The gate paints one
+button per provider with `enabled: true` above the email form, separated by an
+"or". Google ships ready but **disabled**, so today no button is drawn.
+
+### Activar Google (optional)
+
+The OAuth code is written but off. Steps to turn it on:
+
+1. In <https://console.cloud.google.com> create (or pick) a project, then
+   **APIs & Services → OAuth consent screen**: External, app name, your email,
+   save. Publishing status can stay *Testing* with your own account as a test
+   user.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID →
+   Web application**. Add the **Authorized redirect URIs** Supabase tells you
+   to use: `https://<project-ref>.supabase.co/auth/v1/callback`. Add the app URL
+   as **Authorized JavaScript origin** (`https://<your-user>.github.io` or
+   `http://localhost:<port>` while developing). Copy the **Client ID** and
+   **Client secret**.
+3. In Supabase: **Authentication → Sign In / Providers → Google**, enable it,
+   paste Client ID + Client secret, save. In **Authentication → URL
+   Configuration**, add the app URL (with its path) to **Redirect URLs**, e.g.
+   `https://<your-user>.github.io/chino-app/` and
+   `http://localhost:<port>/`.
+4. Edit `src/sync/providers.js` and set the Google entry to
+   `enabled: true`; rebuild/redeploy. The gate now shows **Continue with
+   Google** above the email form.
+5. How the return is handled: the app routes live in the hash (`#/home`), so
+   `src/sync/providers.js` parses the URL **before** `router.start()`. A hash
+   that does not start with `/` and carries `access_token` (implicit flow) or a
+   `?code=` query is treated as the OAuth return, never as a route: the session
+   is saved (`sync.adoptSession` / `sync.exchangeOAuthCode`) and the URL is
+   cleaned back to `#/home`. The PKCE `?code=` path also needs the
+   `code_verifier` in `meta.oauthVerifier`, which a future PKCE-enabled provider
+   must store before redirecting; the default implicit flow returns the tokens
+   in the hash and needs nothing extra.
+
 ## How the sync behaves
 
 - **Attach on boot, pull-merge-push on open.** `main.js` calls `sync.attach()`
