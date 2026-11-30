@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryDriver, createStorage } from '../src/storage.js';
 import { createSync } from '../src/sync/client.js';
+import { exportAll } from '../src/backup.js';
 
 const CONFIG = { url: 'https://demo.supabase.co', anonKey: 'public-anon-key' };
 
@@ -26,15 +27,15 @@ function makeFetch(routes = []) {
 
 const newStore = () => createStorage(memoryDriver());
 
-/** A signed-in instance: verifyOtp against the fake auth route. */
+/** Fake auth success: the session Supabase returns when Confirm email is off. */
+const SESSION = { access_token: 'TOKEN', refresh_token: 'R', user: { id: 'u1' } };
+
+/** A signed-in instance: signInWithPassword against the fake auth route. */
 async function signedIn(extraRoutes = []) {
-  const fetchImpl = makeFetch([
-    { match: '/auth/v1/verify', json: { access_token: 'TOKEN', refresh_token: 'R', user: { id: 'u1' } } },
-    ...extraRoutes,
-  ]);
+  const fetchImpl = makeFetch([{ match: 'grant_type=password', json: SESSION }, ...extraRoutes]);
   const store = newStore();
   const sync = createSync({ fetch: fetchImpl, storage: store, now: () => 1000, config: CONFIG });
-  await sync.verifyOtp('me@example.com', '123456');
+  await sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
   return { sync, store, fetchImpl };
 }
 
@@ -51,8 +52,8 @@ test('with empty config every entry point short-circuits and never calls fetch',
     await sync.push(),
     await sync.pull(),
     await sync.syncNow(),
-    await sync.signInWithOtp('me@example.com'),
-    await sync.verifyOtp('me@example.com', '123456'),
+    await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2'),
+    await sync.signInWithPassword('me@example.com', 'hunter2-hunter2'),
     await sync.deleteRemoteData(),
     await sync.enqueue({ store: 'srs', key: 'd1', value: {} }),
     await sync.enqueueDelete('srs', 'd1'),
@@ -74,38 +75,152 @@ test('a write hook attached while unconfigured queues nothing and stays silent',
 });
 
 // --------------------------------------------------------------------------
-// Auth
+// Auth (email + password, no email is ever sent)
 // --------------------------------------------------------------------------
 
-test('signInWithOtp posts the email to /auth/v1/otp with the anon key', async () => {
-  const fetchImpl = makeFetch([{ match: '/auth/v1/otp', json: {} }]);
+test('signUpWithPassword posts {email,password} to /auth/v1/signup and stores the session', async () => {
+  const fetchImpl = makeFetch([{ match: '/auth/v1/signup', json: SESSION }]);
   const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
 
-  assert.deepEqual(await sync.signInWithOtp('me@example.com'), { ok: true });
+  assert.deepEqual(await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2'), { ok: true, user: { id: 'u1' } });
   assert.equal(fetchImpl.calls.length, 1);
   const [call] = fetchImpl.calls;
-  assert.equal(call.url, 'https://demo.supabase.co/auth/v1/otp');
+  assert.equal(call.url, 'https://demo.supabase.co/auth/v1/signup');
   assert.equal(call.options.method, 'POST');
   assert.equal(call.options.headers.apikey, 'public-anon-key');
-  assert.deepEqual(call.body, { email: 'me@example.com', create_user: true });
-});
+  assert.deepEqual(call.body, { email: 'me@example.com', password: 'hunter2-hunter2' });
 
-test('verifyOtp stores the session and getSession returns it; signOut clears it', async () => {
-  const { sync } = await signedIn();
   const session = await sync.getSession();
   assert.equal(session.access_token, 'TOKEN');
+  assert.equal(session.refresh_token, 'R');
   assert.equal(session.email, 'me@example.com');
+  assert.deepEqual(session.user, { id: 'u1' });
+});
 
+test('signInWithPassword posts to /auth/v1/token?grant_type=password and stores the session', async () => {
+  const fetchImpl = makeFetch([{ match: 'grant_type=password', json: SESSION }]);
+  const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
+
+  assert.deepEqual(await sync.signInWithPassword('me@example.com', 'hunter2-hunter2'), { ok: true, user: { id: 'u1' } });
+  const [call] = fetchImpl.calls;
+  assert.equal(call.url, 'https://demo.supabase.co/auth/v1/token?grant_type=password');
+  assert.equal(call.options.method, 'POST');
+  assert.deepEqual(call.body, { email: 'me@example.com', password: 'hunter2-hunter2' });
+  assert.equal((await sync.getSession()).access_token, 'TOKEN');
+});
+
+test('the publishable key only travels in `apikey`; Authorization carries only the user token', async () => {
+  const KEY = 'sb_publishable_test-key-not-a-jwt';
+  const fetchImpl = makeFetch([
+    { match: 'grant_type=password', json: SESSION },
+    { match: '/auth/v1/signup', json: SESSION },
+    { match: '/rest/v1/sync_blobs?select=', json: [] },
+    { match: '/rest/v1/sync_blobs', json: [] },
+  ]);
+  const store = newStore();
+  const sync = createSync({ fetch: fetchImpl, storage: store, now: () => 1000, config: { url: 'https://demo.supabase.co', anonKey: KEY } });
+
+  // Before a session exists the publishable key is NOT a bearer token.
+  assert.equal((await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2')).ok, true);
+  const signupCall = fetchImpl.calls[0];
+  assert.equal(signupCall.options.headers.apikey, KEY);
+  assert.equal(signupCall.options.headers.Authorization, undefined);
+
+  await store.set('settings', 'theme', 'dark');
+  await sync.push();
+  const pushCall = fetchImpl.calls.filter((call) => call.url.includes('/rest/v1/sync_blobs')).at(-1);
+  assert.equal(pushCall.options.headers.apikey, KEY);
+  assert.equal(pushCall.options.headers.Authorization, 'Bearer TOKEN', 'the user token, never the publishable key');
+  assert.equal(pushCall.options.headers.Authorization.includes(KEY), false);
+});
+
+test('signOut clears the stored session', async () => {
+  const { sync } = await signedIn();
+  assert.equal((await sync.getSession()).access_token, 'TOKEN');
   await sync.signOut();
   assert.equal(await sync.getSession(), null);
 });
 
-test('a network failure during auth is reported, not thrown', async () => {
-  const fetchImpl = makeFetch([{ match: '/auth/v1/otp', offline: true }]);
+test('signup without an access_token means the project still confirms emails', async () => {
+  const fetchImpl = makeFetch([{ match: '/auth/v1/signup', json: { user: { id: 'u1', identities: [{}] } } }]);
   const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
-  const result = await sync.signInWithOtp('me@example.com');
+  assert.deepEqual(await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2'), { ok: false, reason: 'confirm-email' });
+  assert.equal(await sync.getSession(), null, 'nobody is signed in');
+});
+
+test('a duplicate signup (users without identities) is reported as user_already_exists', async () => {
+  const fetchImpl = makeFetch([{ match: '/auth/v1/signup', json: { user: { id: 'u1', identities: [] } } }]);
+  const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
+  const result = await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2');
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'user_already_exists');
+});
+
+test('auth errors keep the status and the Supabase code', async () => {
+  const cases = [
+    { status: 401, code: 'invalid_credentials' },
+    { status: 422, code: 'user_already_exists' },
+    { status: 422, code: 'weak_password' },
+    { status: 429, code: 'over_request_rate_limit' },
+  ];
+  for (const { status, code } of cases) {
+    const fetchImpl = makeFetch([{ match: 'grant_type=password', ok: false, status, json: { code, msg: 'x' } }]);
+    const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
+    const result = await sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
+    assert.equal(result.ok, false, code);
+    assert.equal(result.reason, 'http', code);
+    assert.equal(result.status, status, code);
+    assert.equal(result.code, code, code);
+    assert.equal(await sync.getSession(), null, `${code}: no session stored`);
+  }
+});
+
+test('a network failure during sign up is reported as offline, not thrown', async () => {
+  const fetchImpl = makeFetch([{ match: '/auth/v1/signup', offline: true }]);
+  const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
+  const result = await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2');
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'offline');
+});
+
+test('the password is never written to storage, synced nor exported in the backup', async () => {
+  const driver = memoryDriver();
+  const writes = [];
+  const spy = {
+    name: 'spy',
+    get: (store, key) => driver.get(store, key),
+    remove: (store, key) => driver.remove(store, key),
+    list: (store) => driver.list(store),
+    set: (store, key, value) => {
+      writes.push(JSON.stringify([store, key, value]));
+      return driver.set(store, key, value);
+    },
+  };
+  const store = createStorage(spy);
+  const fetchImpl = makeFetch([
+    { match: '/auth/v1/signup', json: SESSION },
+    { match: '/rest/v1/sync_blobs?select=', json: [] },
+    { match: '/rest/v1/sync_blobs', json: [] },
+  ]);
+  const sync = createSync({ fetch: fetchImpl, storage: store, now: () => 1000, config: CONFIG });
+  const password = 'sup3r-s3cret-passw0rd';
+
+  assert.equal((await sync.signUpWithPassword('me@example.com', password)).ok, true);
+  await store.set('srs', 'd1', { id: 'd1' });
+  await sync.syncNow();
+
+  assert.equal(writes.some((row) => row.includes(password)), false, 'no storage write holds the password');
+  const backup = await exportAll(store);
+  assert.equal(JSON.stringify(backup).includes(password), false, 'the backup has no password');
+  const synced = fetchImpl.calls
+    .filter((call) => call.url.includes('/rest/v1/'))
+    .flatMap((call) => (Array.isArray(call.body) ? call.body : []));
+  assert.ok(synced.length > 0, 'a push happened');
+  assert.equal(JSON.stringify(synced).includes(password), false, 'the sync push has no password');
+  // It is sent exactly once, to Supabase auth, and nowhere else.
+  const authBodies = fetchImpl.calls.filter((call) => call.url.includes('/auth/v1/')).map((call) => call.options.body);
+  assert.equal(authBodies.some((body) => body.includes(password)), true);
+  assert.equal(authBodies.filter((body) => body.includes(password)).length, 1);
 });
 
 // --------------------------------------------------------------------------

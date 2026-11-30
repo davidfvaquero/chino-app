@@ -87,7 +87,7 @@ test('I18: isSecret covers the secret keys only', () => {
 test('I18: push never uploads a legacy settings.openrouterKey', async () => {
   const rows = [];
   const fetchImpl = async (url, options = {}) => {
-    if (String(url).includes('/auth/v1/verify')) {
+    if (String(url).includes('grant_type=password')) {
       return { ok: true, status: 200, json: async () => ({ access_token: 'T', user: { id: 'u1' } }) };
     }
     if (options.method === 'POST') {
@@ -98,7 +98,7 @@ test('I18: push never uploads a legacy settings.openrouterKey', async () => {
   };
   const storage = createStorage(memoryDriver());
   const sync = createSync({ fetch: fetchImpl, storage, config: { url: 'https://x.test', anonKey: 'k' } });
-  await sync.verifyOtp('a@b.c', '1');
+  await sync.signInWithPassword('a@b.c', 'hunter2-hunter2');
   await storage.set('settings', 'openrouterKey', 'sk-secret');
   await storage.set('settings', 'theme', 'dark');
   const res = await sync.push();
@@ -112,14 +112,14 @@ test('I18: pull ignores a remote settings.openrouterKey row', async () => {
     { store: 'settings', key: 'openrouterKey', value: 'sk-secret', updated_at: '2024-01-01T00:00:00Z', deleted: false },
   ];
   const fetchImpl = async (url) => {
-    if (String(url).includes('/auth/v1/verify')) {
+    if (String(url).includes('grant_type=password')) {
       return { ok: true, status: 200, json: async () => ({ access_token: 'T', user: { id: 'u1' } }) };
     }
     return { ok: true, status: 200, json: async () => remote };
   };
   const storage = createStorage(memoryDriver());
   const sync = createSync({ fetch: fetchImpl, storage, config: { url: 'https://x.test', anonKey: 'k' } });
-  await sync.verifyOtp('a@b.c', '1');
+  await sync.signInWithPassword('a@b.c', 'hunter2-hunter2');
   const res = await sync.pull();
   assert.equal(res.ok, true);
   assert.equal(await storage.get('settings', 'openrouterKey'), undefined);
