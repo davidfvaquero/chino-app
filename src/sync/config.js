@@ -23,9 +23,9 @@
  */
 
 /** Supabase project URL, e.g. 'https://abcdefgh.supabase.co'. Empty = sync off. */
-export const SUPABASE_URL = '';
+export const SUPABASE_URL = 'https://hlnobuhxrcwbuunguokw.supabase.co';
 /** Supabase public key: `sb_publishable_...` (or the legacy `anon` JWT). */
-export const ANON_KEY = '';
+export const ANON_KEY = 'sb_publishable_9KDYhrzgRhmXevTxWZisxA_-t_rLMn8';
 
 /** Bundled configuration object (pass a copy to createSync() in tests). */
 export const SYNC_CONFIG = { url: SUPABASE_URL, anonKey: ANON_KEY };
