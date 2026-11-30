@@ -449,7 +449,10 @@ function installFakeDom() {
   };
 }
 
-test('headless: the Account screen shows "not configured" and makes no request', async () => {
+// Only meaningful while src/sync/config.js is empty; once the project is wired to Supabase the
+// configured screens are covered by the login/account tests, so this one steps aside.
+const { isConfigured: repoIsConfigured } = await import('../src/sync/config.js');
+test('headless: the Account screen shows "not configured" and makes no request', { skip: repoIsConfigured() }, async () => {
   installFakeDom();
   const fetchCalls = [];
   globalThis.fetch = (...args) => {
