@@ -162,6 +162,8 @@ export function createPasswordForm({
       currentMode = next;
       error = '';
       build();
+      // build() replaces the buttons: keep keyboard focus on the mode just chosen.
+      root.querySelector('.password-form-mode[aria-pressed="true"]')?.focus();
     };
 
     root.append(
