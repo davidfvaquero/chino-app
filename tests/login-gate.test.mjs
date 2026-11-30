@@ -1,0 +1,251 @@
+/**
+ * login-gate.test.mjs — entry sign-in screen (t_5b57eaf4):
+ *   - the boot decision: configured + no session -> gate; session, guest or
+ *     empty config -> app (and an empty config makes no request),
+ *   - providers: Google is disabled, so no button and no "or" separator,
+ *   - OAuth return parsing vs the normal `#/route` hashes,
+ *   - the gate reuses the shared email + password form and never stores the
+ *     password, and its guest choice is remembered until sign out.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { installFakeDom } from './helpers/fake-dom.mjs';
+import { registerLocale } from '../src/i18n.js';
+import { loadMergedLocale } from '../scripts/build-locales.mjs';
+import {
+  PROVIDERS,
+  enabledOAuthProviders,
+  oauthAuthorizeUrl,
+  parseOAuthReturn,
+  cleanOAuthUrl,
+} from '../src/sync/providers.js';
+import { createSync, GUEST_KEY } from '../src/sync/client.js';
+import { createStorage, memoryDriver } from '../src/storage.js';
+import { gateState, shouldShowLogin, render } from '../src/screens/login.js';
+
+const readJson = (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
+const enLogin = readJson(new URL('../src/locales/en.d/login.json', import.meta.url));
+const enAccount = readJson(new URL('../src/locales/en.d/account.json', import.meta.url));
+const en = { app: { title: 'Chino' }, ...enAccount, ...enLogin };
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+/* ------------------------------------------------------------- providers --- */
+
+test('google ships disabled: no provider button and no separator is painted', () => {
+  assert.deepEqual(enabledOAuthProviders(), []);
+  assert.equal(PROVIDERS.find((provider) => provider.id === 'google')?.enabled, false);
+});
+
+test('oauthAuthorizeUrl points at the Supabase authorize endpoint', () => {
+  assert.equal(
+    oauthAuthorizeUrl('google', { config: { url: 'https://p.supabase.co/' }, redirect: 'https://app.test/chino/' }),
+    'https://p.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fapp.test%2Fchino%2F',
+  );
+});
+
+/* ------------------------------------------------------------ OAuth return --- */
+
+test('parseOAuthReturn reads implicit-flow tokens from the hash', () => {
+  const result = parseOAuthReturn({ hash: '#access_token=AT&refresh_token=RT&expires_in=3600' });
+  assert.deepEqual(result, { kind: 'tokens', access_token: 'AT', refresh_token: 'RT' });
+});
+
+test('parseOAuthReturn reads the PKCE code and provider errors', () => {
+  assert.deepEqual(parseOAuthReturn({ search: '?code=abc&state=x' }), { kind: 'code', code: 'abc' });
+  assert.deepEqual(parseOAuthReturn({ hash: '#error=access_denied&error_description=nope' }), {
+    kind: 'error',
+    error: 'nope',
+  });
+});
+
+test('parseOAuthReturn never mistakes a hash route for an OAuth return', () => {
+  for (const hash of ['', '#', '#/home', '#/extras/account', '#/learn/hsk1/lesson-1?step=2']) {
+    assert.equal(parseOAuthReturn({ hash }), null, `${hash} is a route`);
+  }
+  assert.equal(parseOAuthReturn({ search: '?lang=es' }), null);
+});
+
+test('cleanOAuthUrl drops the tokens and returns to #/home', () => {
+  assert.equal(cleanOAuthUrl('/chino-app/'), '/chino-app/#/home');
+});
+
+/* -------------------------------------------------------------- boot gate --- */
+
+test('gateState: configured + no session shows the gate', () => {
+  assert.equal(gateState({ configured: true, session: null, guest: false }), 'login');
+});
+
+test('gateState: a session, a remembered guest or an empty config goes to the app', () => {
+  assert.equal(gateState({ configured: true, session: { access_token: 'AT' } }), 'app');
+  assert.equal(gateState({ configured: true, session: null, guest: true }), 'app');
+  assert.equal(gateState({ configured: false, session: null, guest: false }), 'app');
+});
+
+test('shouldShowLogin with an empty config never calls fetch', async () => {
+  let calls = 0;
+  const syncClient = {
+    getSession: async () => null,
+    signInWithPassword: async () => ({ ok: false }),
+    signUpWithPassword: async () => ({ ok: false }),
+  };
+  globalThis.fetch = () => {
+    calls += 1;
+    throw new Error('no request in a local-only build');
+  };
+  const store = createStorage(memoryDriver());
+  assert.equal(await shouldShowLogin({ syncClient, store, config: {} }), false);
+  assert.equal(calls, 0);
+  delete globalThis.fetch;
+});
+
+test('shouldShowLogin remembers the guest choice and forgets it on sign out', async () => {
+  const driver = memoryDriver();
+  const store = createStorage(driver);
+  const syncClient = createSync({ fetch: async () => { throw new Error('offline'); }, storage: store, config: { url: 'https://p.supabase.co', anonKey: 'k' } });
+
+  const configured = { url: 'https://p.supabase.co', anonKey: 'k' };
+  assert.equal(await shouldShowLogin({ syncClient, store, config: configured }), true);
+
+  await store.set('meta', GUEST_KEY, true);
+  assert.equal(await shouldShowLogin({ syncClient, store, config: configured }), false);
+  assert.equal(await shouldShowLogin({ syncClient, store, config: {} }), false, 'local build never gates');
+
+  await syncClient.adoptSession({ access_token: 'AT', refresh_token: 'RT' });
+  assert.equal(await shouldShowLogin({ syncClient, store, config: configured }), false);
+
+  await syncClient.signOut();
+  assert.equal(await syncClient.getSession(), null);
+  assert.equal(await store.get('meta', GUEST_KEY), undefined, 'sign out clears the guest choice');
+  assert.equal(await shouldShowLogin({ syncClient, store, config: configured }), true, 'gate is back');
+});
+
+/* --------------------------------------------------------- login screen UI --- */
+
+function installLoginDom() {
+  const dom = installFakeDom();
+  registerLocale('en', en);
+  return dom;
+}
+
+test('the gate paints the app name, the shared form and the guest link', async () => {
+  const dom = installLoginDom();
+  try {
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, { store: createStorage(memoryDriver()), syncClient: {}, onDone() {} });
+    assert.equal(container.querySelectorAll('form.password-form').length, 1);
+    assert.match(container.textContent, /Chino/);
+    assert.match(container.textContent, /Continue without an account/);
+    assert.match(container.textContent, /If you forget your password/);
+    const alert = container.querySelector('.password-form-error');
+    assert.equal(alert.attrs.role, 'alert');
+    assert.equal(alert.attrs['aria-live'], 'assertive');
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('google disabled: the gate paints no provider button at all', async () => {
+  const dom = installLoginDom();
+  try {
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, { store: createStorage(memoryDriver()), syncClient: {}, onDone() {} });
+    assert.equal(container.querySelectorAll('.login-provider').length, 0);
+    assert.equal(container.querySelectorAll('.login-or').length, 0);
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('an enabled provider paints its button and the "or" separator', async () => {
+  const dom = installLoginDom();
+  try {
+    const providers = PROVIDERS.map((provider) => (provider.id === 'google' ? { ...provider, enabled: true } : provider));
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      providers,
+      config: { url: 'https://p.supabase.co', anonKey: 'k' },
+      onDone() {},
+    });
+    const buttons = container.querySelectorAll('.login-provider');
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].attrs['data-provider'], 'google');
+    assert.equal(container.querySelectorAll('.login-or').length, 1);
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('the password is sent once, never stored; sign in continues into the app', async () => {
+  const dom = installLoginDom();
+  try {
+    const store = createStorage(memoryDriver());
+    const config = { url: 'https://p.supabase.co', anonKey: 'k' };
+    const calls = [];
+    const syncClient = createSync({
+      storage: store,
+      config,
+      fetch: async (url, options) => {
+        calls.push({ url: String(url), body: options?.body });
+        return { ok: true, status: 200, json: async () => ({ access_token: 'AT', refresh_token: 'RT', user: { email: 'a@b.c' } }) };
+      },
+    });
+    let done = 0;
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, { store, syncClient, config, onDone: () => { done += 1; } });
+
+    const password = 'supersecret9';
+    container.querySelector('#login-email').value = 'a@b.c';
+    container.querySelector('#login-password').value = password;
+    const form = container.querySelector('form.password-form');
+    form.onsubmit({ preventDefault() {} });
+    await tick();
+
+    assert.equal(done, 1, 'sign in opens the app');
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /grant_type=password/);
+    assert.match(String(calls[0].body), /supersecret9/);
+
+    const seen = [];
+    for (const name of ['meta', 'settings', 'srs', 'progress', 'gamification']) {
+      for (const { value } of await store.list(name)) seen.push(JSON.stringify(value));
+    }
+    assert.ok(!seen.some((value) => value.includes(password)), 'the password must not be stored anywhere');
+    assert.equal(container.querySelector('#login-password').value, '', 'the field is empty after signing in');
+    assert.equal(await store.get('meta', GUEST_KEY), undefined);
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('"Continue without an account" stores the guest choice and opens the app', async () => {
+  const dom = installLoginDom();
+  try {
+    const store = createStorage(memoryDriver());
+    let done = 0;
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, { store, syncClient: {}, onDone: () => { done += 1; } });
+    container.querySelector('.login-guest').click();
+    await tick();
+    assert.equal(await store.get('meta', GUEST_KEY), true);
+    assert.equal(done, 1);
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('#/extras/account uses the same password form component', () => {
+  const account = readFileSync(new URL('../src/extras/account.js', import.meta.url), 'utf8');
+  assert.match(account, /from '\.\.\/auth\/password-form\.js'/);
+  assert.match(account, /createPasswordForm\(/);
+});

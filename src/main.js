@@ -28,7 +28,9 @@ import { attach as attachStats } from './stats.js';
 import { applySettings } from './settings.js';
 import { isConfigured } from './sync/config.js';
 import { sync } from './sync/client.js';
+import { parseOAuthReturn, cleanOAuthUrl } from './sync/providers.js';
 import './gamification-wire.js';
+import * as login from './screens/login.js';
 import * as home from './screens/home.js';
 import * as dictionary from './screens/dictionary.js';
 import * as review from './screens/review.js';
@@ -56,6 +58,7 @@ const el = {
 };
 
 let router = null;
+let appStarted = false;
 
 function pickLocale(saved) {
   if (saved && hasLocale(saved)) return saved;
@@ -98,21 +101,46 @@ function renderChrome(route = router?.current()) {
   document.documentElement.lang = getLocale();
 }
 
+/** Mounts the entry gate (full screen, no tab bar); `onDone` opens the app. */
+function showLogin() {
+  document.body.dataset.auth = 'on';
+  const cleanup = login.render(el.screen, {
+    onDone: () => {
+      if (typeof cleanup === 'function') cleanup(); // stop repainting the gate
+      delete document.body.dataset.auth;
+      startApp().catch((err) => console.error('start after login failed', err));
+    },
+  });
+  document.documentElement.dataset.ready = 'true';
+}
+
+async function startApp() {
+  appStarted = true;
+  if (!router) {
+    router = createRouter({
+      container: el.screen,
+      screens: SCREENS,
+      fallback: FALLBACK_ROUTE,
+      onRoute: (route) => {
+        renderChrome(route);
+        if (route.unknown) notice('errors.routeMissing', { screen: route.unknown });
+      },
+    });
+  }
+  renderChrome();
+  await router.start();
+  registerServiceWorker();
+  document.documentElement.dataset.ready = 'true';
+  const session = await sync.getSession();
+  if (isConfigured() && session?.access_token) sync.syncNow().catch(() => {});
+}
+
 async function boot() {
   await loadAvailableLocales();
   setLocale(pickLocale(await storage.get('settings', 'locale')));
 
-  router = createRouter({
-    container: el.screen,
-    screens: SCREENS,
-    fallback: FALLBACK_ROUTE,
-    onRoute: (route) => {
-      renderChrome(route);
-      if (route.unknown) notice('errors.routeMissing', { screen: route.unknown });
-    },
-  });
-
   subscribe(() => {
+    if (!appStarted) return; // the entry screen repaints itself
     renderChrome();
     router.render();
   });
@@ -124,11 +152,21 @@ async function boot() {
   // `settings`; move them to `meta` and tombstone their server rows before sync
   // can see (and re-write) them, so a pull cannot bring the history back.
   await retireLegacySecrets(storage, sync);
+
+  // An OAuth return (`#access_token=...&refresh_token=...` or `?code=...`) would
+  // look like a hash route to the router, so it is consumed BEFORE router.start:
+  // the session is saved here and the URL is cleaned back to #/home.
+  const returned = parseOAuthReturn({ hash: location.hash, search: location.search });
+  if (returned) {
+    if (returned.kind === 'tokens') await sync.adoptSession(returned);
+    else if (returned.kind === 'code') await sync.exchangeOAuthCode(returned.code);
+    globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname));
+  }
+
   // Sync stays off unless src/sync/config.js has a URL + anon key; then every
   // local write is queued and a pull-merge-push runs on open.
   if (isConfigured()) {
     sync.attach();
-    sync.syncNow().catch(() => {});
     // Re-sync when the network returns and as the app goes to the background
     // (docs/REVIEW-2.md I17).
     window.addEventListener('online', () => sync.syncNow().catch(() => {}));
@@ -136,10 +174,14 @@ async function boot() {
       if (document.visibilityState === 'hidden') sync.syncNow().catch(() => {});
     });
   }
-  renderChrome();
-  await router.start();
-  registerServiceWorker();
-  document.documentElement.dataset.ready = 'true';
+
+  // With sync configured and no saved session (and no remembered "without an
+  // account" choice) the app opens on the sign-in gate; otherwise as before.
+  if (await login.shouldShowLogin()) {
+    showLogin();
+    return;
+  }
+  await startApp();
 }
 
 boot().catch((err) => {

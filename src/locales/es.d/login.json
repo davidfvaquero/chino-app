@@ -1,0 +1,10 @@
+{
+  "login": {
+    "title": "Entrar",
+    "tagline": "Aprende mandarín, cinco minutos al día.",
+    "or": "o",
+    "providerGoogle": "Continuar con Google",
+    "guest": "Continuar sin cuenta",
+    "guestHint": "Tu progreso se queda en este dispositivo. Puedes crear una cuenta más adelante en Extras > Cuenta; tu progreso local se fusiona, nunca se pierde."
+  }
+}

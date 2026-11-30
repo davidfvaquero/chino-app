@@ -35,6 +35,8 @@ export { SYNC_STORES };
 
 export const SESSION_KEY = 'syncSession';
 export const STATE_KEY = 'syncState';
+/** Meta flag: the user chose "continue without an account" on the login gate. */
+export const GUEST_KEY = 'guest';
 export const TABLE = 'sync_blobs';
 /** Separator for the internal "store<SEP>key" index. Cannot appear in a key. */
 export const SEP = '\u0000';
@@ -239,6 +241,48 @@ export function createSync({
     return { ok: true, user: data.user ?? null };
   }
 
+  /**
+   * Saves a session obtained elsewhere (OAuth return). The email is filled in
+   * best-effort from /auth/v1/user so the Account screen can show it.
+   */
+  async function adoptSession({ access_token: accessToken, refresh_token: refreshToken, user = null, email = null } = {}) {
+    if (!accessToken) return { ok: false, reason: 'http', status: 400 };
+    const session = { access_token: accessToken, refresh_token: refreshToken ?? null, user, email };
+    await setSession(session);
+    if (!session.email && configured()) {
+      try {
+        const res = await fetchImpl(`${base()}/auth/v1/user`, { headers: authHeaders(session.access_token) });
+        const found = await res.json().catch(() => null);
+        if (res.ok && found?.email) {
+          session.email = found.email;
+          session.user = found.user ?? found;
+          await setSession(session);
+        }
+      } catch {
+        /* the session is valid without the email; keep what we have */
+      }
+    }
+    return { ok: true, user: session.user };
+  }
+
+  /** PKCE return (`?code=...`): swaps the code for a session. */
+  async function exchangeOAuthCode(code) {
+    const verifier = await store.get('meta', 'oauthVerifier');
+    const result = await authPost('/auth/v1/token?grant_type=pkce', {
+      auth_code: code,
+      ...(verifier ? { code_verifier: verifier } : {}),
+    });
+    if (!result.ok) return result;
+    const data = result.data ?? {};
+    if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
+    return adoptSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      user: data.user ?? null,
+      email: data.user?.email ?? null,
+    });
+  }
+
   async function signOut() {
     const session = await getSession();
     if (session?.access_token && configured()) {
@@ -252,6 +296,9 @@ export function createSync({
       }
     }
     await store.remove('meta', SESSION_KEY);
+    // Signing out forgets the "continue without an account" choice too, so the
+    // entry gate is shown again on the next open.
+    await store.remove('meta', GUEST_KEY);
     return { ok: true };
   }
 
@@ -484,6 +531,8 @@ export function createSync({
     isConfigured: configured,
     signUpWithPassword,
     signInWithPassword,
+    adoptSession,
+    exchangeOAuthCode,
     signOut,
     getSession,
     push,
