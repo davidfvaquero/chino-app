@@ -26,6 +26,12 @@
       "learn": "Explore Learn"
     },
     "hard": "Practice hard words ({n})",
+    "review": {
+      "title": "Review",
+      "due": "{n} cards due",
+      "done": "Review up to date",
+      "go": "Review"
+    },
     "wotd": {
       "title": "Word of the day",
       "audio": "Play audio",

@@ -26,6 +26,12 @@
       "learn": "Explorar Aprender"
     },
     "hard": "Practicar palabras difíciles ({n})",
+    "review": {
+      "title": "Repaso",
+      "due": "{n} tarjetas pendientes",
+      "done": "Repaso al día",
+      "go": "Repasar"
+    },
     "wotd": {
       "title": "Palabra del día",
       "audio": "Reproducir audio",

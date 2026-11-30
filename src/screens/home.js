@@ -164,6 +164,18 @@ export function nextLessonNode(groups) {
 }
 
 /**
+ * Index of the level group that holds the 'current' node (the one left open in
+ * the path); falls back to the last level when everything is finished. The
+ * other levels render folded, so their nodes are never built until opened.
+ */
+export function currentLevelIndex(groups) {
+  const list = groups ?? [];
+  const index = list.findIndex((group) => (group.nodes ?? []).some((node) => node.state === 'current'));
+  if (index >= 0) return index;
+  return Math.max(0, list.length - 1);
+}
+
+/**
  * Pure decision for the one big button: due cards → Review, else the current
  * lesson node, else the Learn menu (everything finished and nothing due).
  */
@@ -287,6 +299,28 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .path-node[data-state="current"] { animation: none; }
 }
+
+.home-review { grid-template-columns: minmax(0, 1fr); }
+.home-review .home-row { justify-self: stretch; }
+
+.path-level-fold > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.path-level-fold > summary::-webkit-details-marker { display: none; }
+.path-level-fold > summary .path-level-labels { flex: 1 1 auto; }
+.path-level-fold > summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.25rem;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.12s;
+}
+.path-level-fold[open] > summary::after { transform: rotate(-135deg); }
+.path-level-body { display: grid; gap: 0.75rem; padding-top: 0.75rem; }
 
 .path-more { margin: 0; }
 .path-more > summary {
@@ -473,6 +507,40 @@ function levelSection(group, go, due) {
   );
 }
 
+/**
+ * A non-current level: a <details> whose nodes are built lazily the first time
+ * it is opened, so a path of dozens of nodes costs nothing until asked for.
+ */
+function foldedLevel(group, go, due) {
+  const body = h('div', { class: 'path-level-body' });
+  const details = h(
+    'details',
+    { class: 'path-level path-level-fold', 'data-level': group.level },
+    h(
+      'summary',
+      { class: 'path-level-head' },
+      hanziCell(group.glyph, 'md'),
+      h(
+        'div',
+        { class: 'path-level-labels' },
+        h('h2', { class: 'path-level-title', text: group.title }),
+        h('p', {
+          class: 'path-level-progress',
+          text: t('home.path.levelProgress', { done: group.done, total: group.total }),
+        }),
+      ),
+    ),
+    body,
+  );
+  let built = false;
+  details.addEventListener('toggle', () => {
+    if (!details.open || built) return;
+    built = true;
+    body.append(h('ul', { class: 'path-nodes' }, ...group.nodes.map((node) => pathNode(node, group.title, go, due))));
+  });
+  return details;
+}
+
 function wordCard(word) {
   const add = h('button', {
     type: 'button',
@@ -548,6 +616,38 @@ function planCard(plan, go) {
   );
 }
 
+/**
+ * Review card: how many cards are due and a shortcut to #/review, or a calm
+ * "all caught up" line. Sits right under the top button so it is never buried
+ * behind the path.
+ */
+function reviewCard(due, go) {
+  const pending = due > 0;
+  return h(
+    'section',
+    { class: 'card home-review', 'data-role': 'review' },
+    h('h2', { text: t('home.review.title') }),
+    h('p', {
+      class: 'home-muted',
+      'data-role': 'review-status',
+      text: pending ? t('home.review.due', { n: due }) : t('home.review.done'),
+    }),
+    pending
+      ? h(
+          'div',
+          { class: 'home-row' },
+          h('button', {
+            type: 'button',
+            class: 'btn primary',
+            'data-role': 'review-go',
+            text: t('home.review.go'),
+            onclick: () => go('review'),
+          }),
+        )
+      : null,
+  );
+}
+
 export async function render(container, ctx = {}) {
   const go = (path) => (typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
   reset(container).append(h('p', { class: 'home-muted', text: t('common.loading') }));
@@ -588,10 +688,11 @@ export async function render(container, ctx = {}) {
       : null,
   );
 
+  const openIndex = currentLevelIndex(groups);
   const path = h(
     'nav',
     { class: 'path', 'aria-label': t('home.path.label') },
-    ...groups.map((group) => levelSection(group, go, due)),
+    ...groups.map((group, i) => (i === openIndex ? levelSection(group, go, due) : foldedLevel(group, go, due))),
   );
 
   const onPick = async (count) => {
@@ -616,18 +717,21 @@ export async function render(container, ctx = {}) {
     ),
   );
 
+  // Order matters: review, word of the day and plan come before the path, so
+  // they are visible without scrolling past dozens of lesson nodes.
   reset(container).append(
     h(
       'div',
       { class: 'home home-path' },
       top,
-      path,
+      reviewCard(due, go),
       word ? wordCard(word) : null,
       plan ? planCard(plan, go) : null,
+      path,
       more,
     ),
   );
+  // Land at the top of the page: the current node is never scrolled into view
+  // (the current level is already the open one, its nodes rendered in place).
   container.focus({ preventScroll: true });
-  const current = container.querySelector('.path-node[data-state="current"]');
-  if (current) current.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
