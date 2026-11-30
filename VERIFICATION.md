@@ -125,6 +125,7 @@ Clean clone in `/tmp/chino-t_8b703e59`. `npm test`: 1456/1456 pass. `check-i18n`
 
 Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
 
+---
 
 ## Verificación pantalla de cuenta (t_7efe9c9a · verificador haiku)
 
@@ -166,3 +167,91 @@ Observaciones (no son fallo):
 Cambios de código: ninguno. El repo no se ha tocado (el árbol de trabajo tenía cambios de otro trabajo en curso; no se han incluido). Ciclo de reparación: no ejecutado por mí; los FALLO 1 y 2 van a la tarjeta `t_348424eb` (deepseek), con pasos y script de comprobación.
 
 Nota: `/tmp/chino-t_7efe9c9a` no se ha podido borrar: el entorno bloquea el borrado sin aprobación. Hay que borrarlo a mano.
+
+---
+
+## Verificación pantalla de acceso mecánica (t_a34c621b · verificador gratis)
+
+Clean clone in `/tmp/chino-t_a34c621b`. `npm test`: 1478/1478 pass. `check-i18n`: es up to date (1164 keys). `check-es-data`: 209 files, 0 errors. `OUT_DIR=/tmp/chino-t_a34c621b npm run build`: 2551 files, sw version e017e27e8eca. `git log --format=%B | grep -ci co-authored` = 0. No `debug_*` or `playwright` in source (only in `node_modules/`).
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| npm test | OK | 1478 tests pass |
+| validadores (check-i18n, check-es-data) | OK | 1164 keys translated, 209 files clean |
+| OUT_DIR build | OK | 2551 files, service worker stamped |
+| config vacía: sin peticiones y sin gate | OK | Test `shouldShowLogin with an empty config never calls fetch`: 0 fetch calls, gateState = 'app' |
+| config falsa + sin sesión: pinta gate sin barra inferior | OK | Test `gateState: configured + no session shows the gate`; CSS `body[data-auth] #app-header, #app-nav { display: none }` |
+| sesión falsa: va a Inicio | OK | Test `gateState: a session... goes to the app` |
+| 'Continuar sin cuenta' recordado en meta | OK | Test `shouldShowLogin remembers the guest choice and forgets it on sign out` |
+| cerrar sesión vuelve al gate | OK | Test `signOut clears the guest choice... gate is back` |
+| Google provider enabled=false, no pinta nada | OK | Test `google ships disabled: no provider button and no separator is painted` |
+| OAuth return parse (#access_token, ?code) cubierto y no rompe rutas | OK | Tests `parseOAuthReturn reads implicit-flow tokens`, `reads the PKCE code`, `never mistakes a hash route` |
+| contraseña no en ningún almacen | OK | Test `the password is sent once, never stored` asserts password absent from all stores |
+| i18n es/en paridad | OK | `src/locales/en.d/login.json` y `es.d/login.json` claves idénticas (7 keys) |
+| docs/SYNC.md explica activar Google | OK | Sección "Activar Google (optional)" con 5 pasos detallados |
+| sin debug_*/playwright | OK | `find . -name "debug_*" -o -name "*playwright*"` = 0 resultados en repo |
+| sin co-autores en git log | OK | `grep -ci co-authored` = 0 |
+
+Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
+
+---
+
+## Verificación pantalla de acceso (t_53a420e2 · verificador haiku)
+
+Build de prueba de `e1bc611` (`git archive` a `/tmp/t_53a420e2/src2`; `src/sync/config.js` con URL y clave FALSAS solo en esa copia, nunca en el repo). Servido con `node scripts/serve.mjs /tmp/chino-t_53a420e2 --port 8771 --host 127.0.0.1`. Playwright 1.65 (Chromium). Red simulada con `context.route` sobre `fake-project.supabase.co` (respuestas 200/400/422/429 y corte de red). 8 combinaciones: móvil 390×844 (`isMobile`) y escritorio 1280×800 × es-ES/en-US × claro/oscuro. Script: `/tmp/t_53a420e2/gate-check.mjs`; resultado: `/tmp/t_53a420e2/results.json`. Capturas: `~/.hermes/cache/scratch/gate-t_53a420e2/`.
+
+Última pasada: 204 comprobaciones, 0 fallos.
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| Sin destello del Inicio antes del gate | OK | 2–6 frames previos al gate; ninguno con barra inferior ni contenido de pantalla |
+| Jerarquía: se entiende qué hacer | OK | Título, conmutador, campos, «Entrar» (primario) y «Continuar sin cuenta» (secundario) en ese orden; ver `movil-…-01-primer-arranque` |
+| Conmutador Entrar / Crear cuenta | OK tras reparación | Antes FALLO: con Enter en «Crear cuenta» el foco caía en BODY. Ahora queda en el conmutador pulsado (`64af30b`) |
+| Foco por teclado con contorno | OK | Orden: Entrar › Crear cuenta › correo › contraseña › Mostrar › Entrar › Continuar sin cuenta; contorno sólido 3 px |
+| Objetivos ≥ 44 px | OK | 7 controles medidos en todas las combinaciones |
+| Sin scroll horizontal | OK | `scrollWidth − clientWidth` = 0 en acceso e Inicio, 8 combinaciones |
+| Teclado móvil (viewport 390×430 emulado) | OK | Campo contraseña visible con foco; «Entrar» y «Continuar sin cuenta» alcanzables por scroll y no tapados. Emulación por viewport, no teclado real |
+| Errores: correo vacío, contraseña corta, credenciales, sin conexión, demasiados intentos, ya existe, contraseña débil, confirmar correo | OK | Texto correcto en es/en; foco pasa al aviso (role=alert) |
+| Enter en contraseña envía | OK | Entra a Inicio con sesión |
+| Entrar / Crear cuenta: foco y campos | OK | `autocomplete` = `new-password` en Crear cuenta |
+| Continuar sin cuenta → Inicio | OK | Recordado tras recargar (sin gate) |
+| Inicio con sesión, barra inferior | OK | Pestañas visibles |
+| Cerrar sesión | OK | Cuenta vuelve al formulario sin sesión; al recargar vuelve la pantalla de acceso |
+| Texto de invitado: ruta a Cuenta | OK tras reparación | Antes FALLO: «Extras > Cuenta» / «Extras > Account» (no existe). Ahora «Más > Cuenta y sincronización» / «More > Account & sync» (la tarjeta del menú, `e1bc611`, `64af30b`) |
+| Errores de página / consola | OK | Sin `pageerror`. Solo las líneas «Failed to load resource» de las respuestas simuladas (filtradas) |
+
+**FALLO 1 (reparado) — foco perdido al cambiar Entrar / Crear cuenta.** Repro: abrir la app sin sesión (es o en), Tab hasta «Crear cuenta», Enter. Antes: foco en BODY. Causa: `build()` recrea los botones. Fix: 2 líneas en `src/auth/password-form.js` (`64af30b`).
+
+**FALLO 2 (reparado) — texto de invitado con ruta inexistente.** Repro: pantalla de acceso, leer el texto bajo «Continuar sin cuenta». Antes: «Extras > Cuenta». Fix: texto en `es.d/login.json` y `en.d/login.json` (`64af30b`, `e1bc611`). Comprobado: la tarjeta «Cuenta y sincronización» / «Account & sync» existe en Más.
+
+Observaciones (sin cambios de código):
+1. Cerrar sesión no lleva a la pantalla de acceso al momento: se queda en Cuenta con el formulario. La pantalla de acceso vuelve al reabrir la app (comentario de `src/sync/client.js`). Decidir si se quiere al momento.
+2. Por código, no probado en navegador: un error de validación (correo vacío o contraseña corta) recrea el formulario y borra la contraseña escrita.
+3. Por código: si Google se activa y el proveedor devuelve error, `src/main.js` limpia la URL sin mostrar mensaje (`parseOAuthReturn` devuelve `kind:'error'` y no se trata). Google está apagado, así que no afecta hoy.
+
+Cambios de código: `64af30b` (`password-form.js`, `login.json` es/en) y `e1bc611` (`login.json` en). Tests: `node --test tests/login-gate.test.mjs` 16/16; `check-i18n` al día. Ciclo de reparación: 1 (pasada 1 con 2 FALLO reales → reparación → pasada final sin FALLO). No se abre tarea de reparación ni bloqueo.
+
+Nota: `VERIFICATION.md` tiene una sección de `t_a34c621b` sin commitear; esta sección se ha añadido al final sin tocar la otra. No se ha hecho commit de `VERIFICATION.md`.
+
+---
+
+## Verificación cuentas con contraseña (t_8f0958c5 · verificador gratis)
+
+Clean clone in `/tmp/chino-fresh`. `npm test`: 1478/1478 pass. `check-i18n`: es up to date (1164 keys). `check-es-data`: 209 files, 0 errors. All headless checks pass: `check-contrast` (52 OK), `check-exercises` (8 OK), `check-layout` (164 OK), `check-strokes-dark` (52 OK), `check-strokes-orient` (74 OK), `check-tones-headless` (OK), `check-worksheet-pdf` (OK). `OUT_DIR=/tmp/chino-fresh npm run build`: 10848 files, sw version c5d14e798e1c. `git log --format=%B | grep -ci co-authored` = 0. No `debug_*` or `playwright` in source (only in `node_modules/`).
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| npm test | OK | 1478 tests pass |
+| validadores check-* | OK | 7 headless check scripts pass |
+| OUT_DIR build | OK | 10848 files, service worker stamped |
+| config vacía: sin fetch al arrancar ni en #/extras/account | OK | `src/sync/client.js` L46: `NOT_CONFIGURED` returned before any fetch; `src/extras/account.js` L70 returns early if not configured |
+| contraseña no en IndexedDB/localStorage/backup/sync/console | OK | `src/sync/client.js` L176-177 comment + test `the password is never written to storage, synced nor exported in the backup` (L186-219) |
+| signup/login usan /auth/v1/signup y /auth/v1/token?grant_type=password con cabecera apikey | OK | `signUpWithPassword` → `/auth/v1/signup`; `signInWithPassword` → `/auth/v1/token?grant_type=password`; `authHeaders()` sends `apikey` only for public key, `Authorization` only for user token |
+| i18n nuevas claves en es y en (paridad) | OK | `check-i18n`: 1164 English keys, all translated; account, login shards identical |
+| docs/SYNC.md sin plantilla de correo ni código | OK | "Confirm email is **disabled**" and "no email is ever sent" |
+| git log sin co-autores | OK | `grep -ci co-authored` = 0 |
+| sin debug_*/playwright en repo | OK | Solo en `node_modules/` |
+
+Cambios de código: 1 fix pequeño en `scripts/build.mjs` (skip rm/cp when OUT_DIR == project root, preserve .d/ shards for tests, copy public/data → data for in-place build). Ciclo de reparación: no abierto (sin FALLO).
+
+Limpieza: `/tmp/chino-fresh` borrado.
