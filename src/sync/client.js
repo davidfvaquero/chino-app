@@ -18,8 +18,10 @@
  *    the winners locally. Called on open.
  *  - Offline: a failed request never throws; the change stays in the local
  *    queue (state.queue) and is re-sent on the next syncNow().
- *  - Login = email OTP (one-time code). The session token is kept in the local
- *    `meta` store, never synced.
+ *  - Login = email + password (Supabase auth). No email is sent: the project
+ *    has "Confirm email" disabled, so signup returns the session directly
+ *    (that is why no SMTP is needed). The password is sent once and discarded.
+ *    The session token is kept in the local `meta` store, never synced.
  *
  * createSync({ fetch, storage, now, config }) binds every dependency so the
  * whole client is testable with a fake fetch and an in-memory storage.
@@ -165,39 +167,71 @@ export function createSync({
     return out;
   }
 
-  // ---- auth (email OTP) -------------------------------------------------
+  // ---- auth (email + password) -----------------------------------------
+  //
+  // Supabase only needs `email` + `password` here: with "Confirm email" OFF the
+  // signup response already carries a session, so no email is ever sent (no
+  // SMTP to run). The password lives only in this call: it is never stored,
+  // logged, synced nor backed up.
 
-  async function signInWithOtp(email) {
+  /** POST an auth payload. Returns { ok, data } | { ok:false, ...error }. */
+  async function authPost(path, payload) {
     if (!configured()) return NOT_CONFIGURED;
-    try {
-      const res = await fetchImpl(`${base()}/auth/v1/otp`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ email, create_user: true }),
-      });
-      if (!res.ok) return { ok: false, reason: 'http', status: res.status };
-    } catch (error) {
-      return { ok: false, reason: 'offline', error };
-    }
-    return { ok: true };
-  }
-
-  async function verifyOtp(email, token) {
-    if (!configured()) return NOT_CONFIGURED;
+    let res;
     let data;
     try {
-      const res = await fetchImpl(`${base()}/auth/v1/verify`, {
+      res = await fetchImpl(`${base()}${path}`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ type: 'email', email, token }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) return { ok: false, reason: 'http', status: res.status };
-      data = await res.json();
+      data = await res.json().catch(() => null);
     } catch (error) {
       return { ok: false, reason: 'offline', error };
     }
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'http',
+        status: res.status,
+        // Supabase puts the reason in `code` (newer) or `error_code`/`error`.
+        code: data?.code ?? data?.error_code ?? data?.error ?? undefined,
+      };
+    }
+    return { ok: true, data: data ?? {} };
+  }
+
+  /**
+   * Creates the account. With "Confirm email" disabled Supabase returns the
+   * session right away; if the project still asks for confirmation there is no
+   * access_token, and we say so instead of pretending the user is signed in.
+   */
+  async function signUpWithPassword(email, password) {
+    const result = await authPost('/auth/v1/signup', { email, password });
+    if (!result.ok) return result;
+    const { data } = result;
+    if (!data.access_token) {
+      const duplicate = data.user && Array.isArray(data.user.identities) && !data.user.identities.length;
+      if (duplicate) return { ok: false, reason: 'http', status: 422, code: 'user_already_exists' };
+      return { ok: false, reason: 'confirm-email' };
+    }
     await setSession({
-      access_token: data.access_token ?? null,
+      access_token: data.access_token,
+      refresh_token: data.refresh_token ?? null,
+      user: data.user ?? null,
+      email,
+    });
+    return { ok: true, user: data.user ?? null };
+  }
+
+  /** Signs in with email + password (`grant_type=password` token endpoint). */
+  async function signInWithPassword(email, password) {
+    const result = await authPost('/auth/v1/token?grant_type=password', { email, password });
+    if (!result.ok) return result;
+    const { data } = result;
+    if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
+    await setSession({
+      access_token: data.access_token,
       refresh_token: data.refresh_token ?? null,
       user: data.user ?? null,
       email,
@@ -448,8 +482,8 @@ export function createSync({
 
   return {
     isConfigured: configured,
-    signInWithOtp,
-    verifyOtp,
+    signUpWithPassword,
+    signInWithPassword,
     signOut,
     getSession,
     push,

@@ -10,23 +10,27 @@
  * (docs/SYNC.md has the exact steps):
  *
  *   export const SUPABASE_URL = 'https://<project-ref>.supabase.co';
- *   export const ANON_KEY = '<the public anon key>';
+ *   export const ANON_KEY = 'sb_publishable_...';   // or the legacy anon JWT
  *
  * Both are PUBLIC and safe to commit — they ship in the browser bundle no
  * matter what. NEVER put the `service_role` key (or any other secret) here or
  * anywhere else in this repo. Data is protected by Row Level Security, not by
- * hiding the anon key.
+ * hiding the public key.
+ *
+ * The key goes ONLY in the `apikey` header (it is not a JWT, and it is never
+ * sent as `Authorization: Bearer`): that header carries the USER's access_token
+ * once there is a session.
  */
 
 /** Supabase project URL, e.g. 'https://abcdefgh.supabase.co'. Empty = sync off. */
 export const SUPABASE_URL = '';
-/** Supabase public `anon` key. Empty = sync off. */
+/** Supabase public key: `sb_publishable_...` (or the legacy `anon` JWT). */
 export const ANON_KEY = '';
 
 /** Bundled configuration object (pass a copy to createSync() in tests). */
 export const SYNC_CONFIG = { url: SUPABASE_URL, anonKey: ANON_KEY };
 
-/** True when a URL and an anon key are both set. */
+/** True when a URL and a public key are both set. */
 export function isConfigured(config = SYNC_CONFIG) {
   return Boolean(config && config.url && config.anonKey);
 }

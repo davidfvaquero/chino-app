@@ -28,13 +28,13 @@ function createServer({ now = () => Date.now() } = {}) {
     const method = options.method ?? 'GET';
     const body = options.body ? JSON.parse(options.body) : undefined;
     requests.push({ label, method, path: u.pathname, search: u.search, headers: options.headers ?? {}, body });
-    if (u.pathname === '/auth/v1/verify') {
+    if (u.pathname === '/auth/v1/token' && u.search.includes('grant_type=password')) {
       return respond({ access_token: `T-${label}`, refresh_token: `R-${label}`, user: { id: 'u1' } });
     }
     if (u.pathname === '/auth/v1/token') {
       return respond({ access_token: `T-${label}-new`, refresh_token: `R-${label}-new` });
     }
-    if (u.pathname === '/auth/v1/otp' || u.pathname === '/auth/v1/logout') return respond({});
+    if (u.pathname === '/auth/v1/logout') return respond({});
     if (u.pathname !== '/rest/v1/sync_blobs') return respond({}, 404);
 
     if (method === 'POST') {
@@ -93,7 +93,7 @@ function makeClient(server, label, startAt = 1000, gate = { offline: false }) {
 
 async function ready(server, label, startAt, gate) {
   const client = makeClient(server, label, startAt, gate);
-  await client.sync.verifyOtp('me@example.com', '123456');
+  await client.sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
   client.attach();
   return client;
 }
@@ -322,14 +322,14 @@ test('an expired token is refreshed once and the request retried', async () => {
     return server.fetchFor('A')(url, options);
   };
   const sync = createSync({ fetch: fetchImpl, storage: store, now: () => 1000, config: CONFIG });
-  await sync.verifyOtp('me@example.com', '123456');
+  await sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
   sync.attach();
 
   await store.set('settings', 'theme', 'dark');
   const result = await sync.syncNow();
   assert.equal(result.ok, true);
 
-  const tokenCalls = server.requests.filter((r) => r.path === '/auth/v1/token');
+  const tokenCalls = server.requests.filter((r) => r.path === '/auth/v1/token' && r.search.includes('refresh_token'));
   assert.equal(tokenCalls.length, 1, 'refreshed exactly once');
   const finalPost = server.requests.filter((r) => r.method === 'POST' && r.path === '/rest/v1/sync_blobs').at(-1);
   assert.equal(finalPost.headers.Authorization, 'Bearer T-A-new');

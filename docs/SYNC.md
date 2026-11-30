@@ -18,7 +18,7 @@ blobs is out of scope for now.
 | --- | --- | --- | --- |
 | Cost | $0 | $0 (software) + your homelab electricity | $0 |
 | Always on | Pauses after **7 days of inactivity** (manual resume) | Yes, if the homelab is up 24/7 | Yes |
-| Login without a server of our own | Email OTP / magic link, built in | Email/password + OTP, built in | Email/password + OAuth; email links need extra setup |
+| Login without a server of our own | Email **+ password**, built in (no email is sent with "Confirm email" off) | Email/password + OTP, built in | Email/password + OAuth; email links need extra setup |
 | Data access rules | Postgres **Row Level Security** (SQL policies) | Collection API rules (per-collection JS filters) | Firestore **security rules** (per-document expressions) |
 | Client integration | Plain REST + Auth over `fetch` — no SDK needed | Plain REST over `fetch` — no SDK needed | SDK is effectively required (gRPC/WebChannel); REST exists but is awkward |
 | Free quota | 2 active projects, 500 MB DB, 1 GB files, 5 GB egress, 50k monthly users | Your disk (SQLite file, a few MB here) | 1 GiB stored, 50k reads/day, 20k writes/day, 20k deletes/day, 10 GiB egress/month |
@@ -28,9 +28,9 @@ blobs is out of scope for now.
 ### Recommendation: **Supabase**
 
 - It is the only option where we **own no server** and still get real
-  per-user access control (RLS) plus built-in email OTP — and it talks plain
-  `fetch`, which is exactly what this zero-dependency PWA wants (no SDK to
-  bundle, no build step change).
+  per-user access control (RLS) plus built-in email/password accounts — and it
+  talks plain `fetch`, which is exactly what this zero-dependency PWA wants (no
+  SDK to bundle, no build step change).
 - PocketBase is excellent and cheaper on paper, but it only works while the
   homelab is reachable. Exposing it publicly means **Tailscale Funnel**, i.e.
   the study data of anyone using the app flows through the homelab, and we
@@ -50,9 +50,23 @@ blobs is out of scope for now.
 - 2 active projects, **500 MB** database (this app uses a few MB at most),
   5 GB egress/month, 1 GB file storage, 50k monthly active users.
 - The built-in email sender is **rate-limited to a few messages per hour** and
-  is meant for testing, not production. For a personal app that is plenty.
+  is meant for testing, not production. We do not send any email at all (see
+  *Limitaciones*), so this only matters if you turn email links back on.
 - No automated backups on the free plan — but the device copy is the source of
   truth and the server copy can be re-pushed at any time.
+
+## Limitaciones
+
+- **No password recovery.** There is no SMTP server (and no recovery email), so
+  a forgotten password cannot be reset from the app: sign up again with another
+  email, or ask the project owner to reset it from the Supabase dashboard. Keep
+  a backup (*Extras → Copia*) so progress is never lost.
+- **Email is not verified.** "Confirm email" is **off**, which is what makes
+  signup work without sending mail; a typo in the email still creates the
+  account, and anyone who knows an address could use it first.
+- **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
+  and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
+  wait a moment. Free projects also **pause after 7 days without activity**.
 
 ## Setup steps for David
 
@@ -68,23 +82,29 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
 3. Wait for provisioning, then open **SQL Editor**, paste the whole of
    `deploy/supabase-schema.sql` and click **Run**. It creates the
    `sync_blobs` table and turns on Row Level Security.
-4. Open **Authentication → Providers → Email** and make sure **Email** is
-   enabled. Then open **Authentication → Email Templates → Magic Link** and add
-   `{{ .Token }}` to the body if it is not already there — that is the 6-digit
-   code the app asks for (the default template only ships a magic-link URL).
+4. Open **Authentication → Sign In / Providers → Email** and make sure **Email**
+   is enabled, **Confirm email** is **disabled** (that is what lets signup return
+   a session without sending any mail) and **Allow new users to sign up** is
+   enabled. Nothing to edit in *Email Templates*: no email is ever sent.
 5. Open **Authentication → URL Configuration** and set **Site URL** to where the
    app is served, e.g. `https://<your-user>.github.io/chino-app/`.
-6. Open **Project Settings → API**, copy **Project URL** and the **anon public**
-   key, and paste them into `src/sync/config.js`:
+6. Open **Project Settings → API**, copy **Project URL** and the **publishable**
+   key (`sb_publishable_...`; the legacy `anon` JWT works too) and paste them
+   into `src/sync/config.js`:
 
    ```js
    export const SUPABASE_URL = 'https://<project-ref>.supabase.co';
-   export const ANON_KEY = '<the anon public key>';
+   export const ANON_KEY = 'sb_publishable_...';
    ```
 
-7. Rebuild/redeploy. Open `#/extras/account`, enter your email, tap **Send
-   code**, then enter the 6-digit code from the email and tap **Sign in**.
-   Use the same email on your other device and both will share the same data.
+   The key only ever travels in the `apikey` header — it is public, not a JWT,
+   and is never used as `Authorization: Bearer` (that header carries your
+   session token once you are signed in).
+
+7. Rebuild/redeploy. Open `#/extras/account`, enter your email and a password
+   (8+ characters), tap **Crear cuenta / Create account** (tap **Entrar / Sign
+   in** on your other device with the same pair). Both devices then share the
+   same data. The password is sent once to Supabase and never stored.
 
 To turn sync off again, empty the two constants and redeploy; the app goes back
 to being fully local (the server copy is untouched until you delete it from the

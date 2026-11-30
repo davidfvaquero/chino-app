@@ -187,7 +187,7 @@ test('M4: exportAll never includes the conversation history', async () => {
 test('M4: sync push never uploads the conversation history', async () => {
   const rows = [];
   const fetchImpl = async (url, options = {}) => {
-    if (String(url).includes('/auth/v1/verify')) {
+    if (String(url).includes('grant_type=password')) {
       return { ok: true, status: 200, json: async () => ({ access_token: 'T', user: { id: 'u1' } }) };
     }
     if (options.method === 'POST') {
@@ -198,7 +198,7 @@ test('M4: sync push never uploads the conversation history', async () => {
   };
   const storage = createStorage(memoryDriver());
   const sync = createSync({ fetch: fetchImpl, storage, config: { url: 'https://x.test', anonKey: 'k' } });
-  await sync.verifyOtp('a@b.c', '1');
+  await sync.signInWithPassword('a@b.c', 'hunter2-hunter2');
   await storage.set('meta', 'conversationHistory', [{ role: 'user', zh: '你好' }]);
   await storage.set('settings', 'theme', 'dark');
   const res = await sync.push();
