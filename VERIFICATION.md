@@ -104,3 +104,24 @@ Observaciones (no son fallo, sin cambios de código):
 3. La tarjeta «Palabra del día» ocupa unos 360 px de los 844; el camino (HSK 1) empieza al final de la primera pantalla. Decisión de diseño a valorar.
 
 Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
+
+---
+
+## Verificación Inicio mecánica (t_8b703e59 · verificador gratis)
+
+Clean clone in `/tmp/chino-t_8b703e59`. `npm test`: 1456/1456 pass. `check-i18n`: es up to date (1144 keys). `check-es-data`: 209 files, 0 errors. `OUT_DIR=/tmp/chino-build-output npm run build`: 2548 files, sw version 4b32550cb6e1. `git log --format=%B | grep -ci co-authored` = 0. No `debug_*` or `playwright` in source (only in `node_modules/`).
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| npm test | OK | 1456 tests pass |
+| validadores (check-i18n, check-es-data) | OK | 1144 keys translated, 209 files clean |
+| OUT_DIR build | OK | 2548 files, service worker stamped |
+| home.js sin scrollIntoView en window | OK | L734–736: `container.focus({ preventScroll: true })` |
+| DOM order .home-path | OK | Test `home-order.test.mjs`: path-top → review → wotd → plan → path → path-more |
+| Solo nivel actual desplegado, resto `<details>` lazy | OK | Test `home-order.test.mjs`: folded levels have no `.path-nodes` until opened |
+| i18n keys en/es para texto nuevo | OK | `home.review.*` keys present in both `en.d/home.json` and `es.d/home.json` |
+| Sin co-autores en git log | OK | `grep -ci co-authored` = 0 |
+| Sin debug_*/playwright en repo | OK | Solo en `node_modules/` |
+
+Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
+
