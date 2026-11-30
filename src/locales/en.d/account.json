@@ -16,7 +16,7 @@
     "passwordPlaceholder": "At least 8 characters",
     "showPassword": "Show",
     "hidePassword": "Hide",
-    "noRecovery": "If you forget your password it cannot be recovered; use the backup (Extras > Backup) so you don't lose your progress.",
+    "noRecovery": "If you forget your password it cannot be recovered. Use the backup (More > Backup & restore) so you don't lose your progress.",
     "signedInOk": "Signed in.",
     "signedInAs": "Signed in as {email}",
     "signOut": "Sign out",
