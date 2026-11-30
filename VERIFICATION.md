@@ -76,3 +76,31 @@ Each verification follows:
 ---
 
 *Index generated 2026-11-21. Full history in `docs/verification-archive.md`.*
+
+---
+
+## Verificación Inicio visual (t_e0b28477 · verificador haiku)
+
+Build: `OUT_DIR=/tmp/chino-t_e0b28477 npm run build` (commit f755c60). Servido con `node scripts/serve.mjs`. Chromium headless, 390×844, touch, DPR 2. Matriz: es/en × claro/oscuro × progreso vacío/avanzado (8 escenarios). Avanzado: 5 tarjetas SRS vencidas y HSK1 lecciones 01–03 completas (sembrado vía IndexedDB en la propia app). Capturas y datos: `~/.hermes/cache/scratch/home-t_e0b28477/`.
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| Primera pantalla sin scroll: botón Continuar | OK | Continuar/Repasar (5)/Review en y 69–125 en las 8 escenarios |
+| Racha / meta visibles | OK | y 133–154 |
+| Tarjeta de repaso visible | OK | y 174–263 (vacío) / 174–321 (avanzado) |
+| Palabra del día (al menos título) visible | OK | encabezado en y ~300 y tarjeta completa hasta y 642–700 |
+| No se desplaza sola al cargar | OK | scrollY = 0 a 0 / 300 / 1000 / 2500 ms en las 8 escenarios |
+| Solo nivel actual desplegado; demás pliegan/despliegan | OK | HSK 2–4 cerrados (0 nodos) al cargar; al tocar abren (13 nodos) y vuelven a cerrar |
+| Nodos «Repaso» conservan etiqueta | OK | «Repaso» (vacío) / «Repaso · 5» (avanzado); «Review» en en; visibles, sin recorte |
+| Hanzi ≥ 22 px | OK | mínimo 22 px (marca de nodo de repaso); cabeceras 49.6 px; palabra del día 89.3 px |
+| Sin scroll horizontal | OK | scrollWidth − clientWidth = 0 en las 8 escenarios; ningún elemento fuera del viewport |
+| Sin texto cortado | OK | revisión visual de capturas; sin elipsis ni recortes de texto (el aviso automático solo marca el contenedor de hanzi, que se ve completo) |
+| Errores de consola / página | OK | ninguno |
+| Jerarquía visual clara | OK con observaciones | «Continuar» es lo primero que se lee. Ver observaciones |
+
+Observaciones (no son fallo, sin cambios de código):
+1. La acción de repaso aparece dos veces con el mismo peso visual: botón superior («Repasar (5)») y botón dentro de la tarjeta «Repaso» («Repasar»). Pasos: abrir Inicio con 5 tarjetas vencidas. Sugerencia: dejar el botón de la tarjeta como secundario.
+2. En estado vacío, la tarjeta «Repaso» repite el título en el cuerpo («Repaso / Repaso al día»; «Review / Review up to date» en en). Solo copia.
+3. La tarjeta «Palabra del día» ocupa unos 360 px de los 844; el camino (HSK 1) empieza al final de la primera pantalla. Decisión de diseño a valorar.
+
+Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
