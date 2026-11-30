@@ -125,3 +125,44 @@ Clean clone in `/tmp/chino-t_8b703e59`. `npm test`: 1456/1456 pass. `check-i18n`
 
 Cambios de código: ninguno. Ciclo de reparación: no abierto (sin FALLO).
 
+
+## Verificación pantalla de cuenta (t_7efe9c9a · verificador haiku)
+
+Build limpio de `d44f1db` (`git archive`, copia de trabajo aparte; `src/sync/config.js` con URL y clave FALSAS solo en esa copia, nunca en el repo). Servido con `node scripts/serve.mjs` en `127.0.0.1`. Playwright (Chromium) a 390×844, DPR 2, móvil, es-ES/en-US × claro/oscuro. Red simulada con `page.route` sobre `fake-project.supabase.co`. Capturas: 56 + 4 hojas de contacto en `~/.hermes/cache/scratch/auth-t_7efe9c9a/`.
+
+| Punto | Resultado | Evidencia |
+|---|---|---|
+| Entrar: campos Correo y Contraseña con label visible | OK | `01-entrar` (es/en, claro/oscuro) |
+| Crear cuenta: mismo formulario, `autocomplete=new-password` | OK | `10-crear-vacio` |
+| Mostrar/ocultar contraseña (tipo password↔text, aria-pressed, texto) | OK | `03-contrasena-visible`; tipo `text`↔`password` verificado |
+| Error: correo vacío | OK | `05-err-correo-vacio` |
+| Error: contraseña corta (<8) | OK | `06-err-contrasena-corta` |
+| Error: credenciales incorrectas | OK | `07-err-credenciales` |
+| Error: sin conexión | OK | `08-err-sin-conexion` |
+| Error: demasiados intentos | OK | `09-err-demasiados-intentos` |
+| Error: ya existe | OK | `11-err-ya-existe` |
+| Error: contraseña débil (servidor) | OK | `12-err-debil` |
+| Error: confirmar correo | OK en UI, copy observación | `13-err-confirmar-correo` |
+| Sesión iniciada: correo, última sync, pendientes | OK | `14-sesion-iniciada` |
+| Sincronizar ahora / Cerrar sesión | OK | `15`, `16` (mensaje «Sincronizado.» y vuelta a formulario) |
+| Objetivos ≥ 44 px (botones e inputs de la pantalla) | OK | 0 de 6 controles bajo 44 px en todos los estados medidos |
+| Foco visible por teclado | OK | Tab recorre todos los controles; outline 3 px sólido, `:focus-visible` = true |
+| Sin texto cortado | OK | 0 elementos con `scrollWidth > clientWidth` |
+| Sin scroll horizontal | OK | `scrollWidth` = 390 = viewport en todos los estados |
+| Aviso de contraseña olvidada legible | OK tamaño, copy FALLO | 14,4 px, visible. Ver FALLO 2 |
+| Enter en el campo contraseña envía | FALLO | Ver FALLO 1 |
+| Copy en español natural | OK con observaciones | Ver observaciones |
+| Errores de página / consola | OK | Sin `pageerror`. Solo errores de red simulados |
+
+**FALLO 1 — Enter no envía.** Repro: abrir `#/extras/account` sin sesión, escribir correo y contraseña de 8+ caracteres, pulsar Enter (o Ir en el teclado del móvil) en el campo contraseña. Resultado: nada, ni petición ni mensaje. Causa: el contenedor es `<section>`, no `<form>`. Pasa en 4 de 4 contextos.
+
+**FALLO 2 — copy de «contraseña olvidada».** Texto actual: «usa el respaldo (Extras > Copia)». «Extras > Copia» no aparece en la UI (la pestaña es «Más»; la pantalla es «Copia de seguridad y restauración»). Falta el punto final.
+
+Observaciones (no son fallo):
+1. Mostrar/Ocultar cambia el texto y además tiene `aria-pressed`: para lector de pantalla queda doble. Sugerencia: etiqueta fija «Mostrar contraseña».
+2. «Mínimo 8 caracteres» es solo placeholder: desaparece al escribir; el mínimo se ve solo tras pulsar.
+3. «Confirmar correo» muestra al usuario final texto de configuración de Supabase («Desactiva "Confirm email"…»). Debería ser mensaje solo para el dueño del proyecto.
+
+Cambios de código: ninguno. El repo no se ha tocado (el árbol de trabajo tenía cambios de otro trabajo en curso; no se han incluido). Ciclo de reparación: no ejecutado por mí; los FALLO 1 y 2 van a la tarjeta `t_348424eb` (deepseek), con pasos y script de comprobación.
+
+Nota: `/tmp/chino-t_7efe9c9a` no se ha podido borrar: el entorno bloquea el borrado sin aprobación. Hay que borrarlo a mano.
