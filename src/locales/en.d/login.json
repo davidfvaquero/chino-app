@@ -5,6 +5,6 @@
     "or": "or",
     "providerGoogle": "Continue with Google",
     "guest": "Continue without an account",
-    "guestHint": "Your progress stays on this device. You can create an account later in Extras > Account; your local progress is then merged, never lost."
+    "guestHint": "Your progress stays on this device. You can create an account later in More > Account & Sync; your local progress is then merged, never lost."
   }
 }
