@@ -29,24 +29,10 @@
  *
  * Two layers, so the algorithm is testable on its own:
  *  - pure: `grade(card, rating, now)` -> next card, `nextDue(card, rating, now)`.
- *  - async deck API: `addToReview`, `addMany`, `getDueCards` (optional
- *    source/sourceDetail filter), `answer`, `countDue`, `countDueBySource`,
- *    `removeBySource`. Persistence goes through src/storage.js ONLY (store
- *    'srs'), never IndexedDB/localStorage directly. `createDeck(store)` binds the
- *    API to any storage instance — tests pass an in-memory one.
- *
- * CONTRACT for the "class list" screen (source/origin bookkeeping):
- *   addMany(entries, { now? })
- *     entries: [{ hanzi, pinyin, english|defs, source, sourceDetail?, ... }]
- *     `source` and `sourceDetail` are stored verbatim on the card
- *     (`sourceDetail` defaults to null). Dedupes by id, then by hanzi + reading.
- *     -> Promise<{ results: [{ card, created }], createdCards: card[] }>
- *        added = createdCards.length; already existed = results.length - added.
- *   removeBySource(source, sourceDetail = null)
- *     Removes ONLY cards with `card.source === source` AND
- *     `card.sourceDetail === sourceDetail` (both exact; pass null for cards
- *     added without a finer origin). Persists the deck.
- *     -> Promise<number> how many cards were removed (0 when none match).
+ *  - async deck API: `addToReview`, `getDueCards` (optional source/sourceDetail
+ *    filter), `answer`, `countDue`, `countDueBySource`. Persistence goes through src/storage.js ONLY (store 'srs'), never
+ *    IndexedDB/localStorage directly. `createDeck(store)` binds the API to any
+ *    storage instance — tests pass an in-memory one.
  */
 import storage from './storage.js';
 import { tonelessKey } from './pinyin.js';
@@ -269,25 +255,12 @@ export function createDeck(store = storage) {
 
   const removeCard = (id) => store.remove('srs', id);
 
-  /**
-   * Removes the cards whose `source` AND `sourceDetail` match exactly (see the
-   * contract at the top of this file). `sourceDetail` defaults to null, which is
-   * what cards added without a finer origin store. Returns the number removed.
-   */
-  const removeBySource = async (source, sourceDetail = null) => {
-    const doomed = (await listCards()).filter(
-      (card) => card.source === source && card.sourceDetail === sourceDetail,
-    );
-    for (const card of doomed) await store.remove('srs', card.id);
-    return doomed.length;
-  };
-
   const deckStats = async (now = Date.now()) => {
     const cards = await listCards();
     return { total: cards.length, due: cards.filter((card) => (card.due ?? 0) <= now).length };
   };
 
-  return { addToReview, addMany, getDueCards, answer, gradeCard: answer, countDue, countDueBySource, getCard, listCards, removeCard, removeBySource, deckStats };
+  return { addToReview, addMany, getDueCards, answer, gradeCard: answer, countDue, countDueBySource, getCard, listCards, removeCard, deckStats };
 }
 
 const deck = createDeck();
@@ -317,7 +290,6 @@ export const countDueBySource = deck.countDueBySource;
 export const getCard = deck.getCard;
 export const listCards = deck.listCards;
 export const removeCard = deck.removeCard;
-export const removeBySource = deck.removeBySource;
 export const deckStats = deck.deckStats;
 
 /* Aliases so the screens that were written against the earlier names keep working. */
