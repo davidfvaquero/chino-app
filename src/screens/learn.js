@@ -23,6 +23,7 @@ const HUB = 'learn';
 const AREAS = [
   'lessons',
   'tones',
+  'tone-pairs',
   'pinyin-chart',
   'strokes',
   'sentences',
@@ -42,9 +43,10 @@ const AREAS = [
 const load = (area) => import(`../learn/${area}.js`);
 
 /** Menu blocks, in reading order. Every area in AREAS appears exactly once.
- *  P2-1: kept to <= 4 tiles per block (chunking), so "Practice" is split. */
+ *  P2-1: kept to <= 4 tiles per block (chunking), so "Practice" is split.
+ *  `start` runs 5: tone-pairs sits right after tones, its natural contrast. */
 const GROUPS = [
-  { key: 'start', areas: ['lessons', 'tones', 'pinyin-chart', 'strokes'] },
+  { key: 'start', areas: ['lessons', 'tones', 'tone-pairs', 'pinyin-chart', 'strokes'] },
   { key: 'practice', areas: ['sentences', 'dialogues', 'themes', 'dictation'] },
   { key: 'more', areas: ['games', 'hardwords', 'typing', 'hsk-lists'] },
   { key: 'deepen', areas: ['radicals', 'grammar', 'exam', 'plan'] },

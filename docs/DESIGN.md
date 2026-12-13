@@ -247,7 +247,7 @@ every card or scroll-triggered entrances.
 6. Settings contract unchanged: `theme`, `fontScale`, `toneColors`, `dailyGoal`; modules never read them to style, the tokens react.
 7. New screen checklist: run `check-contrast.mjs` (add the route to `scripts/lib/audit.mjs`), look at 320 px es, dark.
 8. Default margins of `.screen p` / `.screen h2` are zero-specificity (`:where`): a single class always wins over them.
-9. Optional or long content goes behind a `<details>` disclosure (More › Tools, the lesson vocabulary past the first four rows, the approximate stroke types); the `<summary>` row is a ≥ 44 px target. Hub blocks stay at ≤ 4 tiles each.
+9. Optional or long content goes behind a `<details>` disclosure (More › Tools, the lesson vocabulary past the first four rows, the approximate stroke types); the `<summary>` row is a ≥ 44 px target. Hub blocks stay at ≤ 4 tiles each, except the starting "Empieza" block, which may take a fifth tile for a closely related sound area (tone pairs next to tones).
 
 ## 7. Status
 

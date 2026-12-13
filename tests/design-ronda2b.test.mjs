@@ -33,7 +33,12 @@ for (const [hub, file] of HUBS) {
     const expected = { learn: 4, extras: 3 };
     assert.equal(groups.length, expected[hub] ?? 3, `${hub}: unexpected number of blocks`);
     if (hub === 'learn') {
-      assert.ok(groups.every((g) => g.areas.length <= 4), `${hub}: a block has more than 4 tiles`);
+      // The starting block may hold one extra tile (Pares de tonos, t_a096748e);
+      // every other block stays at four.
+      assert.ok(
+        groups.every((g) => g.areas.length <= (g.key === 'start' ? 5 : 4)),
+        `${hub}: a block has more than its tile limit`,
+      );
     }
   });
 }
