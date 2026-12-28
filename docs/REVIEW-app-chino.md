@@ -62,3 +62,69 @@ Además: 5 lecciones «prácticas» (81 palabras), 1 lección de tonos, 15 punto
 - **PDF:** hoja de caligrafía con cuadrícula, con escritor de PDF propio (`src/pdf.js`, `src/extras/worksheet*.js`, ~1100 líneas).
 - **Chat con IA:** OpenRouter (con clave propia) o un modelo dentro del navegador de ~1 GB por WebGPU (`src/chat/webllm-provider.js:41-42`).
 - **Otros:** pegar texto y colorear tonos, dibujar un carácter, pronunciar con micrófono, radicales y etimología, diccionario CC-CEDICT con traducción automática al español (CC BY-SA).
+
+---
+
+## 2. Producto
+
+### La verdad en una frase
+
+La app tiene **muchísimo** (37 pantallas, 1506 pruebas, diccionario enorme, PDF, Anki, IA…), pero **le falla lo central del método Refold**: el repaso no se llena solo con lo que aprendes, repasa palabras sueltas en vez de frases con audio, y casi todo lo que se puede escuchar (lecturas) suena con la voz del navegador. Sobran cosas y falta pulir el núcleo.
+
+### Qué hacen bien otras apps y aquí falta
+
+| App o método | Lo que hace bien | Aquí |
+|---|---|---|
+| **Anki** | Lo que fallas vuelve en la misma sesión. Tope de tarjetas nuevas al día. Tarjetas de frase y de audio | Lo fallado vuelve **mañana** (`src/srs.js:96-99`). **Sin tope** de nuevas (`src/srs.js:155-163`): todo entra para hoy. Solo tarjetas de palabra (con 4 caras) |
+| **Pleco** | Toca cualquier palabra de un texto y añádela al repaso | Sí en Leer y Pegar texto. Bien hecho |
+| **HelloChinese** | Lecciones cortas, con hablar y oír, y el repaso sale solo de la lección | Lecciones cortas sí. **Acabar una lección no añade sus palabras al repaso** (`src/learn/lessons.js:600-664`: solo las falladas, o si pulsas «Añadir todas») |
+| **Dong Chinese** | Lecturas graduadas de verdad y origen de los caracteres | Etimología sí. Lecturas de HSK 1 demasiado difíciles (ver apartado 5) |
+| **Hanly** | Aprender con frases de uso real y audio | Hay 3000 frases de Tatoeba, pero 1 % con audio propio y 15 % sin traducir al español |
+| **Refold** | Minar frases (i+1), repasarlas con audio, escuchar mucho | No hay botón «guardar esta frase» en lecturas ni diálogos. No hay modo «escuchar seguido» ni velocidad lenta en Leer o Diálogos |
+
+### Ideas, de más a menos impacto por esfuerzo (12)
+
+Tamaño: **S** = una tarde, **M** = 1-3 días, **L** = una semana o más.
+
+1. **Que cada lección termine metiendo sus palabras (y su frase de ejemplo) en el repaso.** S. Hoy puedes acabar todo HSK 1 con todo bien y tener 0 tarjetas. Es el agujero más grande.
+2. **Tope de tarjetas nuevas al día** (por ejemplo 10, ajustable) y que las nuevas salgan después de las pendientes. S. Un «Añadir todas» de un tema mete 30-50 de golpe para hoy y el repaso se vuelve una montaña.
+3. **Lo que fallas vuelve en la misma sesión** (al final de la cola) y la primera vez los botones dan intervalos distintos (hoy los 4 dicen «1 d», captura `docs/review-shots/m390-17-repaso-respuesta.png`). S.
+4. **Pantalla de repaso que cabe en el móvil:** esconder los 4 modos tras un botón y que el audio suene solo al girar la tarjeta. S. Hoy los modos ocupan media pantalla y hay que bajar en **cada** tarjeta para puntuar (misma captura).
+5. **Tarjetas de frase con audio delante** («escucha y entiende»). M. Hay 289 líneas de diálogo y 293 de temas con audio propio: material listo para empezar.
+6. **Botón «Guardar frase» en cada línea de Leer y Diálogos** (minado estilo Refold). S-M. La función de añadir ya existe (`src/srs.js` `addToReview`); falta el botón y la cara de frase.
+7. **Audio propio para las 605 líneas de lectura y los ejemplos de HSK 3-4.** M. El generador Kokoro ya existe (`scripts/build-audio.py`); son ~1500 textos más, unos 4-6 MB.
+8. **«Escuchar seguido»:** reproducir un diálogo o lectura entero sin tocar, con botón de velocidad 0,75. M. Es la parte «escuchar mucho» de Refold, para el metro o la cocina.
+9. **Lista de la clase del martes:** pegar las palabras de clase y que vayan a un mazo «Clase». M. Se empezó y se deshizo (`git log`: `3dba844` y su revert `a8a4ee1`). Es lo que une la app con tu clase real.
+10. **Botón único «Sesión de hoy» en Inicio:** pendientes, luego nuevas con tope, luego un diálogo para escuchar, y vuelta a Inicio con «hecho». M. Hoy al acabar el repaso te manda al Diccionario.
+11. **Lecturas graduadas de verdad:** pasar a HSK 2-3 las 35 de HSK 1 que se pasan de nivel y escribir historias cortas narradas (no diálogos). M-L.
+12. **Barajar las opciones de las lecciones** (también en el apartado 4). S. Hoy la respuesta buena es la primera en 226 de 270 preguntas.
+
+### Candidatos a QUITAR o esconder (8)
+
+1. **La pantalla de cuenta al abrir** (`src/screens/login.js`, `src/main.js:178-182`). El servidor configurado no existe (apartado 6) y es lo primero que ves (captura `docs/review-shots/m390-01-entrada.png`). Quitar la pantalla de entrada y dejar la cuenta en Más.
+2. **Chat con IA** (`src/extras/conversation.js`, `src/chat/`, ~1250 líneas). El modelo del navegador (0,5-1,5 B, ~1 GB) escribe chino con fallos, y un principiante no los ve. OpenRouter pide una clave de pago. Esconder como «experimental».
+3. **Cuatro pantallas de estadísticas** (Perfil y progreso, Estadísticas, Calendario y progreso, Logros). Dejar una: «Progreso».
+4. **Dos caminos guiados:** el camino de Inicio (lecciones HSK) y el «Plan de 30 días» (captura `docs/review-shots/m390-11-plan.png`). Dicen cosas distintas sobre qué toca hoy. Dejar uno.
+5. **Diálogos (Aprender) y Lecturas (Leer) repetidos:** 72 de 80 lecturas son diálogos, y `reading-01` y `dialogue-01` son el mismo «你好！». Juntar en «Leer y escuchar».
+6. **Seis juegos, Dictado, Escritura de pinyin y Palabras difíciles** hacen casi lo mismo que los modos del repaso. Dejar 1-2 juegos y mover el resto a «Extra».
+7. **Hoja de caligrafía en PDF y Dibujar** (~1500 líneas). Escribir a mano no ayuda a hablar ni a entender. Refold lo deja para más tarde. Mover a «Más > Escritura».
+8. **«Código del examen»** (captura `docs/review-shots/m390-10-examen.png`). Para un solo usuario es un campo que confunde. Quitar del formulario.
+
+---
+
+## 3. Flujo diario
+
+**¿En 2 toques llegas a lo de hoy?** Casi. Al abrir, el botón grande «Continuar» lleva al repaso si hay pendientes y, si no, a la siguiente lección (`src/screens/home.js:182-186`). Es buena idea. Pero repaso y algo nuevo no van juntos, y hay roces:
+
+| # | Roce | Marca | Captura |
+|---|---|---|---|
+| 1 | En un móvil nuevo, lo primero es una pantalla de cuenta que no puede funcionar (servidor inexistente). Hay que saber pulsar «Continuar sin cuenta» | 🔴 | `docs/review-shots/m390-01-entrada.png`, `docs/review-shots/d1280-01-entrada.png` |
+| 2 | En el repaso, los 4 modos ocupan ~400 de 844 px. Los botones Otra vez/Difícil/Bien/Fácil quedan **debajo** y hay que bajar en cada tarjeta | 🟠 | `docs/review-shots/m390-17-repaso-respuesta.png` |
+| 3 | Tarjeta nueva: los 4 botones dicen «1 d». Elegir no cambia nada | 🟠 | `docs/review-shots/m390-17-repaso-respuesta.png` |
+| 4 | Al acabar el repaso, el botón principal es «Ir al diccionario» (`src/locales/es.d/review.json`, `review.done.action`; `src/screens/review.js:520-530`). Lo lógico es «Siguiente lección» o volver a Inicio. El otro botón dice «Buscar más» y en realidad recarga la cola | 🟠 | `docs/review-shots/m390-06-repasar-vacio.png` |
+| 5 | «Terminar» una lección vuelve a la lista de lecciones, no a Inicio (`src/learn/lessons.js:657-664`). Y no añade las palabras al repaso | 🟠 | `docs/review-shots/m390-07-leccion.png` |
+| 6 | Aprender tiene 17 tarjetas (1422 px). El Plan de 30 días, que es «la guía», está la última | ⚪ | `docs/review-shots/m390-04-aprender.png` |
+| 7 | Más tiene 13 tarjetas, 4 de ellas de estadísticas | ⚪ | `docs/review-shots/m390-05-mas.png` |
+| 8 | Inicio: palabra del día y camino de lecciones bien; en el ordenador es la misma columna de móvil con la barra abajo. Se usa bien, solo desaprovecha espacio | ⚪ | `docs/review-shots/m390-02-inicio.png`, `docs/review-shots/d1280-02-inicio.png` |
+
+Lo bueno: carga rápida (216 KB), sin errores en consola en todo el recorrido, letra grande y botones de 44 px.
