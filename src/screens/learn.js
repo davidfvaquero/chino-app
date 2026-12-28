@@ -74,6 +74,7 @@ const descriptionKey = (area) => `hubs.${HUB}.descriptions.${area}`;
 
 export async function render(container, ctx) {
   const area = ctx?.route?.segments?.[0];
+  if (area === 'hanzi-del-dia') return (await load(area)).render(container, ctx);
   if (area === 'placement') return (await load(area)).render(container, ctx);
   if (area === 'tone-trainer') return (await load(area)).render(container, ctx);
   if (AREAS.includes(area)) return (await load(area)).render(container, ctx);

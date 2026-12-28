@@ -27,6 +27,7 @@ import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
 import { loadPlan, getProgress as getPlanProgress, currentDay } from '../learn/plan.js';
 import { fetchData } from '../data-url.js';
 import { localDayKey, localDayNumber } from '../day.js';
+import { hanziHomeCard } from '../learn/hanzi-dia-practice.js';
 
 export const titleKey = 'screens.home.title';
 
@@ -651,9 +652,10 @@ function reviewCard(due, go) {
 export async function render(container, ctx = {}) {
   const go = (path) => (typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
   reset(container).append(h('p', { class: 'home-muted', text: t('common.loading') }));
+  const now = new Date();
   let state;
   try {
-    state = await gather(new Date());
+    state = await gather(now);
   } catch (err) {
     console.error('home screen', err);
     reset(container).append(h('p', { class: 'home-muted', text: t('home.error') }));
@@ -687,6 +689,7 @@ export async function render(container, ctx = {}) {
     stats.streakAtRisk
       ? h('p', { class: 'path-meta', text: t(pluralKey('home.streak.risk', streak), { n: streak }) })
       : null,
+    hanziHomeCard(now),
   );
 
   const openIndex = currentLevelIndex(groups);
