@@ -75,6 +75,7 @@ const descriptionKey = (area) => `hubs.${HUB}.descriptions.${area}`;
 export async function render(container, ctx) {
   const area = ctx?.route?.segments?.[0];
   if (area === 'placement') return (await load(area)).render(container, ctx);
+  if (area === 'tone-trainer') return (await load(area)).render(container, ctx);
   if (AREAS.includes(area)) return (await load(area)).render(container, ctx);
 
   const modules = await Promise.all(AREAS.map((name) => load(name)));
@@ -88,6 +89,15 @@ export async function render(container, ctx) {
         'section',
         { class: 'menu-group', 'aria-labelledby': `learn-group-${group.key}` },
         h('h2', { class: 'menu-group-title', id: `learn-group-${group.key}`, text: t(`hubs.${HUB}.groups.${group.key}`) }),
+        group.key === 'start'
+          ? h('button', {
+            type: 'button',
+            class: 'btn primary block',
+            'data-area': 'tone-trainer',
+            text: t('toneTrainer.title'),
+            onclick: () => ctx.navigate('learn/tone-trainer'),
+          })
+          : null,
         h(
           'div',
           { class: 'menu' },

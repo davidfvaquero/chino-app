@@ -83,6 +83,8 @@ const CSS = `
 .tp-option.bad { border-color: var(--danger); background: var(--danger-wash); }
 .tp-status { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; font-size: var(--fs-sm); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .tp-lead { margin: 0; }
+.tp-trainer-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1.5px solid var(--accent); border-radius: var(--r-md); background: var(--accent-wash); }
+.tp-trainer-box .tp-lead { flex: 1 1 12rem; }
 `;
 
 function ensureStyles() {
@@ -244,6 +246,14 @@ export async function render(container, ctx) {
       'section',
       { class: 'tp card' },
       h('p', { class: 'tp-lead', text: t('tonePairs.intro') }),
+      h('div', { class: 'tp-trainer-box' },
+        h('p', { class: 'hint tp-lead', text: t('toneTrainer.openHint') }),
+        h('button', {
+          type: 'button',
+          class: 'btn primary',
+          text: t('toneTrainer.open'),
+          onclick: () => ctx.navigate('learn/tone-trainer'),
+        })),
       h('h2', { text: t('tonePairs.gridTitle') }),
       h('p', { class: 'hint tp-lead', text: t('tonePairs.gridHint') }),
       grid,
