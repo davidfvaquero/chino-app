@@ -7,7 +7,21 @@
 
 ## Resumen para David (15 líneas)
 
-_(se rellena al final)_
+1. La app es rápida (abre en 1-2 segundos), bonita y no da errores. Tiene muchísimo: 37 pantallas.
+2. Problema grave 1: el servidor de cuentas configurado ya no existe. Al abrir, te pide entrar en una cuenta que no puede funcionar.
+3. Problema grave 2: tu progreso solo está en el navegador. Nadie lo protege, y la copia de seguridad es a mano y no te la recuerda.
+4. Problema grave 3: en las lecciones, la respuesta buena es la primera en 226 de 270 preguntas. Se acierta sin saber.
+5. Acabar una lección no mete sus palabras en el repaso. Puedes terminar HSK 1 y tener 0 tarjetas.
+6. En el repaso, lo que fallas no vuelve hasta mañana, y en una tarjeta nueva los 4 botones dan lo mismo («1 d»).
+7. En el móvil, los modos del repaso ocupan media pantalla. Hay que bajar en cada tarjeta para puntuar.
+8. Las lecturas casi no tienen voz propia (2 %): suenan con la voz del móvil, que cambia en cada aparato.
+9. Las lecturas de HSK 1 tienen un 27 % de caracteres de niveles más altos. Para Refold son demasiado difíciles.
+10. Unas 440 de las 3000 frases «en español» siguen en inglés.
+11. Sobra o se repite: el chat con IA, 4 pantallas de estadísticas, 2 caminos guiados (Inicio y Plan de 30 días), diálogos que son lecturas.
+12. Falta lo de Refold: guardar frases que lees y repasarlas oyendo el audio, y un modo de escuchar seguido y más lento.
+13. Lo que mejor ayudaría a tu clase de los martes: pegar la lista de palabras de clase y que entren solas al repaso.
+14. Haz primero: arreglar o quitar las cuentas, proteger el progreso, barajar respuestas, repaso con tope de nuevas y repetición de fallos.
+15. En resumen: menos pantallas nuevas y más calidad en repaso, audio y lecturas. Detalle con archivos y capturas abajo.
 
 ---
 
