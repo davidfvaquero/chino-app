@@ -153,7 +153,7 @@ Lo bueno: carga rápida (216 KB), sin errores en consola en todo el recorrido, l
 
 En `main` el examen sí baraja (`uniqueOptions`, `src/learn/exam-gen.js:150-163`). La buena es la más larga en 3 de 15 (lo normal por azar). Fallos vistos:
 
-- 🟠 **«Falta una palabra» ofrece signos como respuesta:** «你要____？» con opciones «什么 / 。 / 中 / 在»; «这____» con «？ / 再 / 些 / 。». La frase «这些» partida en dos no es una pregunta de examen. Origen: `readingQuestion` corta en caracteres sueltos lo que no está en la lista HSK y no quita la puntuación (`src/learn/exam-gen.js:126-140`, `229-245`).
+- 🟠 **«Falta una palabra» ofrece signos como respuesta:** «你要____？» con opciones «什么 / 。 / 中 / 在»; «这____» con «？ / 再 / 些 / 。». La frase «这些» partida en dos no es una pregunta de examen. Origen: `readingQuestion` corta en caracteres sueltos lo que no está en la lista HSK y no quita la puntuación (`src/learn/exam-gen.js:126-140`, `237-252`).
 - 🟠 **Ordenar con 13-16 fichas de un carácter** y tres «。» iguales para HSK 1: «这件合适。我买这件。给你一百块。». Usa 合适, 礼物, 联系, que no son de HSK 1.
 - ⚪ En «qué significa la frase», una opción es una frase larga y otra es «febrero» o «¿Cuál?». Se descarta por tamaño.
 - ⚪ Si el navegador no tiene voz, la pregunta de escuchar enseña el hanzi y las opciones son hanzi: se responde sola (`src/learn/exam.js:449`, en `HEAD`).
@@ -175,3 +175,40 @@ En `main` el examen sí baraja (`uniqueOptions`, `src/learn/exam-gen.js:150-163`
 - ⚪ No hay velocidad lenta en Leer, Diálogos ni Repaso (solo en Pegar texto y Pronunciar, `src/extras/paste.js:184`).
 - ⚪ Sandhi del pinyin desigual: las lecciones escriben «bú kèqi» y «yí jiàn»; las frases de Tatoeba, «bù» y «yī ge» (61 frases con «bù» delante de cuarto tono); `reading-17` dice «yīdiǎn» y `reading-29` «yìdiǎnr».
 - Bien: las dos voces de los diálogos (A y B distintas), mp3 de 24 kbps que pesan poco.
+
+---
+
+## 5. Contenido (muestra aleatoria de 40, semilla 20261229)
+
+Referencia: CC-CEDICT (el diccionario de la propia app), MDBG y criterio de profesor para el español. Muestra: 14 palabras HSK (español), 6 palabras de lección con su ejemplo, 8 frases de Tatoeba (español), 6 líneas de lectura y 6 de diálogo.
+
+**Resultado: 31 bien, 2 errores, 1 mala traducción y 6 menores.** Pinyin y tonos: 40 de 40 bien en las palabras; el fallo está en el sandhi de las frases.
+
+### Errores
+
+| Id | Texto | Problema | Arreglo | Marca |
+|---|---|---|---|---|
+| `readings/hsk3/reading-04` línea 5 (`.json:33`, también en `es/`) | 你觉得最重要是什么？ | Gramática: falta 的 | 你觉得最重要的是什么？ | 🟠 |
+| `es/sentences` `#1946795` | 这不公平。 = «It is unfair.» | **Sin traducir.** Y el pinyin «bu» debe ser «bù» | «No es justo.» | 🟠 |
+| `es/sentences` `#1670073` | 我去买！ = «¡Me voy de compras!» | Mala traducción | «¡Voy yo a comprarlo!» | ⚪ |
+
+**Lo de Tatoeba no es un caso suelto:** medido con un filtro sencillo, **439 de las 3000** frases «en español» siguen en inglés (`public/data/es/sentences/shards/*.json`, por ejemplo `#330585` 十分感谢 = «Thank you very much.», `#336262` 现在就做！ = «Do it now!»). 🟠
+
+### Menores
+
+| Id | Qué | Mejor |
+|---|---|---|
+| `es/sentences` `#4504367` | 我喜欢花 = «Adoro las flores» | «Me gustan las flores» |
+| `es/sentences` `#630268` | huà yī ge quān | yí ge (las lecciones sí aplican el sandhi) |
+| `es/hsk/3.json#43` | 带 = «cinta; correa; cinturón; llevar; traer…» | Poner primero «llevar; traer», que es lo de HSK 3 |
+| `es/hsk/3.json#100` | 换 = «…; trocar; comerciar» | Quitar «comerciar» |
+| `es/hsk/1.json#54` | 了 = «indica una acción completada» | Añadir «o un cambio de estado» |
+| lección `hsk4-03`, vocabulario 27 | 地点在哪里 = «¿dónde está la ubicación?» | Chino y español poco naturales: 见面的地点在哪儿？ |
+
+Además, en el diccionario español **9511 de 125 427** entradas llevan la notación cruda de CC-CEDICT, por ejemplo «clasificador: 個\|个[ge4], 位[wei4]» en 朋友 (captura `docs/review-shots/m390-12-diccionario.png`). Un principiante no entiende «[ge4]». ⚪
+
+### Bien (31)
+
+Palabras: `es/hsk/4.json#425` 讨厌, `#327` 乒乓球, `#263` 垃圾桶, `#396` 售货员, `#422` 躺; `es/hsk/3.json#240` 小心, `#226` 为, `#277` 照片, `#17` 比较; `es/hsk/2.json#102` 题, `#106` 玩. Lecciones: `hsk4-06` 国际, `hsk2-01` 百 y 从, `hsk2-10` 早上, `hsk3-10` 愿意. Tatoeba: `#916645`, `#351044`, `#4887717`, `#5092470`. Lecturas: `hsk1/reading-17#2`, `hsk3/reading-16#2`, `hsk1/reading-28#4`, `hsk3/reading-03#2`, `hsk1/reading-29#3`. Diálogos: `dialogue-07#9`, `dialogue-27#4`, `dialogue-22#4`, `dialogue-25#5`, `dialogue-25#3`, `dialogue-14#2`.
+
+Lo escrito a mano (lecciones, diálogos, lecturas) es bueno. Lo flojo es lo importado de forma automática (Tatoeba y la traducción del diccionario).
