@@ -182,13 +182,13 @@ En `main` el examen sí baraja (`uniqueOptions`, `src/learn/exam-gen.js:150-163`
 
 Referencia: CC-CEDICT (el diccionario de la propia app), MDBG y criterio de profesor para el español. Muestra: 14 palabras HSK (español), 6 palabras de lección con su ejemplo, 8 frases de Tatoeba (español), 6 líneas de lectura y 6 de diálogo.
 
-**Resultado: 31 bien, 2 errores, 1 mala traducción y 6 menores.** Pinyin y tonos: 40 de 40 bien en las palabras; el fallo está en el sandhi de las frases.
+**Resultado: 32 bien, 1 error, 1 mala traducción y 6 menores** (más 1 error de gramática encontrado justo al lado de la muestra). Pinyin y tonos: 20 de 20 bien en las palabras sueltas; el fallo está en el sandhi de las frases.
 
 ### Errores
 
 | Id | Texto | Problema | Arreglo | Marca |
 |---|---|---|---|---|
-| `readings/hsk3/reading-04` línea 5 (`.json:33`, también en `es/`) | 你觉得最重要是什么？ | Gramática: falta 的 | 你觉得最重要的是什么？ | 🟠 |
+| `readings/hsk3/reading-04` línea 5 (`.json:33`, también en `es/`). Fuera de la muestra: salió al leer entera la lectura de la línea 0 | 你觉得最重要是什么？ | Gramática: falta 的 | 你觉得最重要的是什么？ | 🟠 |
 | `es/sentences` `#1946795` | 这不公平。 = «It is unfair.» | **Sin traducir.** Y el pinyin «bu» debe ser «bù» | «No es justo.» | 🟠 |
 | `es/sentences` `#1670073` | 我去买！ = «¡Me voy de compras!» | Mala traducción | «¡Voy yo a comprarlo!» | ⚪ |
 
@@ -207,8 +207,8 @@ Referencia: CC-CEDICT (el diccionario de la propia app), MDBG y criterio de prof
 
 Además, en el diccionario español **9511 de 125 427** entradas llevan la notación cruda de CC-CEDICT, por ejemplo «clasificador: 個\|个[ge4], 位[wei4]» en 朋友 (captura `docs/review-shots/m390-12-diccionario.png`). Un principiante no entiende «[ge4]». ⚪
 
-### Bien (31)
+### Bien (32)
 
-Palabras: `es/hsk/4.json#425` 讨厌, `#327` 乒乓球, `#263` 垃圾桶, `#396` 售货员, `#422` 躺; `es/hsk/3.json#240` 小心, `#226` 为, `#277` 照片, `#17` 比较; `es/hsk/2.json#102` 题, `#106` 玩. Lecciones: `hsk4-06` 国际, `hsk2-01` 百 y 从, `hsk2-10` 早上, `hsk3-10` 愿意. Tatoeba: `#916645`, `#351044`, `#4887717`, `#5092470`. Lecturas: `hsk1/reading-17#2`, `hsk3/reading-16#2`, `hsk1/reading-28#4`, `hsk3/reading-03#2`, `hsk1/reading-29#3`. Diálogos: `dialogue-07#9`, `dialogue-27#4`, `dialogue-22#4`, `dialogue-25#5`, `dialogue-25#3`, `dialogue-14#2`.
+Palabras: `es/hsk/4.json#425` 讨厌, `#327` 乒乓球, `#263` 垃圾桶, `#396` 售货员, `#422` 躺; `es/hsk/3.json#240` 小心, `#226` 为, `#277` 照片, `#17` 比较; `es/hsk/2.json#102` 题, `#106` 玩. Lecciones: `hsk4-06` 国际, `hsk2-01` 百 y 从, `hsk2-10` 早上, `hsk3-10` 愿意. Tatoeba: `#916645`, `#351044`, `#4887717`, `#5092470`. Lecturas: `hsk1/reading-17#2`, `hsk3/reading-16#2`, `hsk1/reading-28#4`, `hsk3/reading-04#0`, `hsk3/reading-03#2`, `hsk1/reading-29#3`. Diálogos: `dialogue-07#9`, `dialogue-27#4`, `dialogue-22#4`, `dialogue-25#5`, `dialogue-25#3`, `dialogue-14#2`.
 
 Lo escrito a mano (lecciones, diálogos, lecturas) es bueno. Lo flojo es lo importado de forma automática (Tatoeba y la traducción del diccionario).
