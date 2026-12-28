@@ -212,3 +212,83 @@ Además, en el diccionario español **9511 de 125 427** entradas llevan la notac
 Palabras: `es/hsk/4.json#425` 讨厌, `#327` 乒乓球, `#263` 垃圾桶, `#396` 售货员, `#422` 躺; `es/hsk/3.json#240` 小心, `#226` 为, `#277` 照片, `#17` 比较; `es/hsk/2.json#102` 题, `#106` 玩. Lecciones: `hsk4-06` 国际, `hsk2-01` 百 y 从, `hsk2-10` 早上, `hsk3-10` 愿意. Tatoeba: `#916645`, `#351044`, `#4887717`, `#5092470`. Lecturas: `hsk1/reading-17#2`, `hsk3/reading-16#2`, `hsk1/reading-28#4`, `hsk3/reading-04#0`, `hsk3/reading-03#2`, `hsk1/reading-29#3`. Diálogos: `dialogue-07#9`, `dialogue-27#4`, `dialogue-22#4`, `dialogue-25#5`, `dialogue-25#3`, `dialogue-14#2`.
 
 Lo escrito a mano (lecciones, diálogos, lecturas) es bueno. Lo flojo es lo importado de forma automática (Tatoeba y la traducción del diccionario).
+
+---
+
+## 6. Código y mantenimiento (revisión «thermo-nuclear»)
+
+### Lo que está bien
+
+- Módulos JS sencillos, sin framework y **sin dependencias** al ejecutar. Router por `#`, un solo módulo toca el almacenamiento (`src/storage.js`), la lógica pura va aparte de la pantalla (`exam-gen.js` / `exam.js`, `anki.js` / `extras/anki.js`). Ningún archivo pasa de 1000 líneas (el mayor, `src/learn/dictation.js`, 774).
+- Pantallas cargadas al entrar en ellas. Primera carga de 216 KB. Política de seguridad del contenido (CSP) en `index.html:13`. La clave de OpenRouter y el historial del chat no salen del aparato (`src/secrets.js:7-10`).
+- Accesibilidad básica bien (medido en el navegador): 0 botones sin nombre, campos con etiqueta, foco visible de 3 px al tabular, `lang` en la página.
+
+### Hallazgos
+
+**🔴 C1. El servidor de cuentas no existe.** `src/sync/config.js:26` apunta a `hlnobuhxrcwbuunguokw.supabase.co`, y ese nombre no resuelve (NXDOMAIN el 29-dic-2026). La web publicada lleva esa configuración. Por eso:
+- al abrir sale la pantalla de cuenta (`src/main.js:180`, `src/screens/login.js`) y entrar o crear cuenta falla;
+- la promesa «sincronización entre dispositivos» es falsa hoy;
+- si alguna vez hubo datos en ese servidor, ya no están.
+Comprobar: `curl -s "https://dns.google/resolve?name=hlnobuhxrcwbuunguokw.supabase.co"` da `"Status":3`. Arreglo: reactivar o crear el proyecto Supabase, o vaciar las dos constantes (la app pasa a modo local y la pantalla de cuenta desaparece sola, `src/screens/login.js` `gateState`).
+
+**🔴 C2. El progreso solo vive en el navegador y nada lo protege.** No se pide almacenamiento persistente (`grep -rn "storage.persist" src` vacío). La sincronización no funciona (C1). La copia de seguridad es manual y no avisa nunca (`grep -rn lastBackup src` vacío). Safari en iPhone borra los datos de una web tras 7 días sin abrirla si no está instalada en la pantalla de inicio. Chrome puede borrarlos si falta espacio. Arreglo S: `navigator.storage.persist()` al arrancar, y un aviso semanal «descarga tu copia».
+
+**🟠 I1. Usuario sin cuenta: cada escritura se copia en una cola que nunca se vacía.** Con la sincronización configurada, `sync.attach()` se engancha aunque no haya sesión (`src/main.js:169`). Cada respuesta del repaso copia la tarjeta entera en `syncState.queue` y reescribe todo ese estado (`src/sync/client.js:470-482`, `mutate` en `:62`). Sin sesión, la cola no se envía nunca. Con 1000 tarjetas, cada respuesta reescribe un bloque de cientos de KB. Comprobar: DevTools → IndexedDB → `meta/syncState` tras 50 respuestas. Arreglo: enganchar solo con sesión.
+
+**🟠 I2. Las pruebas son muchas, pero no protegen lo didáctico.** Las 1506 pasan con la respuesta buena primera en el 84 % de las preguntas (apartado 4). No hay prueba de barajado, de tope de nuevas ni de repetición en la sesión. Y **26 archivos de prueba leen el código como texto** y lo analizan con expresiones regulares, por ejemplo `tests/design-ronda2b.test.mjs:8-16` busca `const AREAS = [...]` dentro de `src/screens/learn.js`. Cambiar el nombre de una constante rompe la prueba sin cambiar nada de lo que ve el usuario. Varios se llaman por la ronda de revisión que los creó (`review2-critical`, `review3-critical`, `review7`, `review8`, `final-minors-b`, `design-ronda2b/c`, `regression-round1`): nadie sabe qué protegen. Arreglo: pruebas por comportamiento y unas pocas de calidad de datos (posición de la respuesta, % de caracteres sobre el nivel, frases sin traducir).
+
+**🟠 I3. El estilo está repartido en 41 módulos.** `styles.css` se declaró «congelado» (`src/screens/learn.js:56`). Desde entonces cada pantalla mete su CSS como texto desde JS (`grep -rln "createElement('style')\|STYLE_ID" src | wc -l` = 41). `learn.js` y `extras.js` inyectan hasta los emblemas de las tarjetas así (`addEmblems`, `src/screens/learn.js:59`, `src/screens/extras.js:50`). Cambiar un color o el modo oscuro obliga a tocar decenas de archivos. Arreglo: descongelar `styles.css` y mover el CSS a archivos por zona.
+
+**🟠 I4. La CSP abre la puerta a todo jsDelivr** (`script-src 'self' https://cdn.jsdelivr.net`, `index.html:13`) solo para cargar el chat WebLLM (`src/chat/webllm-provider.js:34`). Si alguna vez hubiera una inyección, cualquier paquete de jsDelivr podría ejecutarse. Se arregla quitando el chat o sirviendo WebLLM desde el propio sitio.
+
+**⚪ M1. El menú de Aprender descarga los 17 módulos solo para leer sus títulos** (`src/screens/learn.js:81`, `Promise.all(AREAS.map(load))`). Medido: 26 archivos JS y 104 KB en la primera visita; Más, 23 archivos y 78 KB. Los títulos ya están en `hubs.learn.<zona>` del idioma.
+
+**⚪ M2. `learn.js` y `extras.js` repiten el mismo código de menú** (`addEmblems`, `labelKey`, `descriptionKey` y el pintado, unas 60 líneas cada uno). Un `hub.js` común lo deja en una sola copia.
+
+**⚪ M3. Sin red no hay audio nuevo.** El service worker precarga 525 archivos pero 0 mp3 (`sw.js` publicado); un audio solo funciona sin conexión si ya se oyó con red.
+
+**⚪ M4. Lector de pantalla:** en Leer, los 40 títulos en chino no llevan `lang="zh"` (medido en `#/read`), así que se leen con voz española.
+
+**⚪ M5. Herramientas sin declarar:** `package.json` no tiene `devDependencies`, pero `scripts/check-*.mjs` necesitan puppeteer (en `node_modules` hay puppeteer **y** playwright). En otra máquina, `npm install` no deja listas las comprobaciones.
+
+**⚪ M6. El tamaño ya es un coste:** 26 106 líneas de app, 18 233 de pruebas y 2 idiomas para cada texto. Cada función nueva suma unas 700 líneas, sus pruebas y dos archivos de traducción. Quitar lo del apartado 2 es también mantenimiento.
+
+**En curso (no se juzga):** t_69edde60 añade `src/learn/placement*.js`, `src/learn/hanzi-dia*.js` y toca `home.js`, `learn.js` y `exam.js`. t_5415a0fd añade `src/learn/tone-trainer.js` (commit `6e90484`). Ojo: `home.js` (737 líneas) y `learn.js` los tocan las dos tarjetas a la vez.
+
+---
+
+## 7. Veredicto
+
+### Haz esto primero (5)
+
+1. 🔴 **Arregla o apaga la sincronización** (C1) y **quita la pantalla de cuenta al abrir**. S.
+2. 🔴 **Protege el progreso:** almacenamiento persistente y aviso semanal de copia (C2). S.
+3. 🔴 **Baraja las opciones de las lecciones** (apartado 4). S.
+4. 🟠 **Repaso que de verdad funcione:** la lección termina metiendo sus palabras al repaso, tope de nuevas al día y lo fallado vuelve en la misma sesión. S-M.
+5. 🟠 **Pantalla de repaso que cabe en el móvil:** modos plegados, botones a la vista y audio automático. S.
+
+### Quita esto (3)
+
+1. **La pantalla de cuenta al abrir** (y la cuenta entera si solo usas un aparato: la copia de seguridad basta).
+2. **El chat con IA**, y con él la excepción de jsDelivr en la CSP.
+3. **Los duplicados:** 4 pantallas de estadísticas a 1, plan de 30 días o camino (uno solo), y diálogos junto con lecturas.
+
+### Cambia el enfoque (3)
+
+1. **De palabras sueltas a frases con audio:** tarjeta «oigo y entiendo» y botón «guardar frase» en Leer y Diálogos. Es el corazón de Refold.
+2. **De muchas pantallas a una sesión diaria:** un botón «Sesión de hoy» (repaso, nuevas, escuchar un diálogo) que termina en Inicio.
+3. **De más funciones a mejor contenido:** voz propia para las lecturas, lecturas de HSK 1 que sean de HSK 1, terminar de traducir Tatoeba, y pruebas que vigilen eso en vez de leer el código como texto.
+
+### Riesgos
+
+| Riesgo | Marca |
+|---|---|
+| Perder todo el progreso (navegador borra datos, sin sync y sin copia automática) | 🔴 |
+| Abrir la app y quedarse en una pantalla de cuenta que no funciona | 🔴 |
+| Creer que se aprende porque las lecciones salen bien, cuando se acierta eligiendo siempre la primera | 🔴 |
+| Montaña de repasos el día que se pulsa «Añadir todas» en varios temas | 🟠 |
+| Malos hábitos de pronunciación por la voz del navegador en las lecturas | 🟠 |
+| Frustración con lecturas de HSK 1 que tienen un 27 % de caracteres de otros niveles | 🟠 |
+| Chino incorrecto del chat con IA que un principiante no detecta | 🟠 |
+| Cada función nueva cuesta más por la dispersión del CSS y las pruebas atadas al texto del código | 🟠 |
+| `home.js` y `learn.js` tocados por dos tarjetas a la vez (choques al unir) | ⚪ |
