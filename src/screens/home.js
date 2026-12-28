@@ -674,6 +674,7 @@ export async function render(container, ctx = {}) {
       text: continueLabel(next),
       onclick: () => go(next.path),
     }),
+    h('button', { type: 'button', class: 'btn block', 'data-role': 'placement-go', text: t('placement.title'), onclick: () => go('learn/placement') }),
     h(
       'p',
       { class: 'path-meta' },

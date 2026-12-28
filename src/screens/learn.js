@@ -74,6 +74,7 @@ const descriptionKey = (area) => `hubs.${HUB}.descriptions.${area}`;
 
 export async function render(container, ctx) {
   const area = ctx?.route?.segments?.[0];
+  if (area === 'placement') return (await load(area)).render(container, ctx);
   if (AREAS.includes(area)) return (await load(area)).render(container, ctx);
 
   const modules = await Promise.all(AREAS.map((name) => load(name)));
@@ -81,6 +82,7 @@ export async function render(container, ctx) {
   addEmblems();
   reset(container);
   container.append(
+    h('button', { type: 'button', class: 'btn block', 'data-area': 'placement', text: t('placement.title'), onclick: () => ctx.navigate('learn/placement') }),
     ...GROUPS.map((group) =>
       h(
         'section',

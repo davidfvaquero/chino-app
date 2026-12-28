@@ -147,7 +147,7 @@ const CSS = `
 .exam-missed .expected { color: var(--ink-soft); }
 `;
 
-function ensureStyles(doc) {
+export function ensureExamStyles(doc) {
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = STYLE_ID;
@@ -169,7 +169,7 @@ const sectionKey = (question) => `exam.section.${question.section}`;
 /* --------------------------------------------------------------- the screen -- */
 
 export async function render(container, ctx = {}) {
-  ensureStyles(container.ownerDocument ?? document);
+  ensureExamStyles(container.ownerDocument ?? document);
 
   const state = {
     phase: 'setup',
