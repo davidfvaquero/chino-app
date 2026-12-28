@@ -128,3 +128,50 @@ Tamaño: **S** = una tarde, **M** = 1-3 días, **L** = una semana o más.
 | 8 | Inicio: palabra del día y camino de lecciones bien; en el ordenador es la misma columna de móvil con la barra abajo. Se usa bien, solo desaprovecha espacio | ⚪ | `docs/review-shots/m390-02-inicio.png`, `docs/review-shots/d1280-02-inicio.png` |
 
 Lo bueno: carga rápida (216 KB), sin errores en consola en todo el recorrido, letra grande y botones de 44 px.
+
+---
+
+## 4. Didáctica
+
+### Repaso (SRS)
+
+- 🟠 **Lo fallado no vuelve hoy.** «Otra vez» pone la tarjeta a 1 día (`src/srs.js:96-99`) y la cola pasa a la siguiente (`src/screens/review.js` `rate()`). Comprobado en el navegador: tras «Otra vez», 15 pendientes pasan a 14 y la tarjeta no reaparece. Anki la repite a los pocos minutos. Sin eso, una palabra nueva fallada espera un día entero sin un segundo intento.
+- 🟠 **Tarjeta nueva: los 4 botones valen lo mismo.** Con `reps === 1` el intervalo es 1 día para Difícil, Bien y Fácil (`src/srs.js:102`), y «Otra vez» también da 1 día. Medido: «1 d / 1 d / 1 d / 1 d».
+- 🟠 **Sin tope de nuevas.** Todo lo añadido entra con `due = ahora` y `getDueCards` lo da todo (`src/srs.js:155-163`). Medido: un «Añadir todas» en la lección HSK 1-03 puso 15 tarjetas para hoy.
+- ⚪ **Solo hay tarjetas de palabra.** Delante sale el hanzi grande; el audio no suena solo. Para «entender chino hablado» falta la cara «oigo y entiendo».
+- Bien: algoritmo SM-2 correcto y probado, 4 modos (clásico, inversa, escribir pinyin, solo fallos), filtro por origen, el error de guardado no avanza la tarjeta.
+
+### Lecciones (270 preguntas de opción, 106 de ordenar, 55 de unir)
+
+- 🔴 **La respuesta buena es casi siempre la primera.** En los datos la correcta está en la posición 1 en **226 de 270** preguntas (84 %), en la 2 en 42 y en la 3 en 2. La pantalla no baraja las opciones: `choiceBody` pinta `exercise.options` tal cual (`src/learn/exercise-view.js:130-140`); solo se barajan las de ordenar (`src/learn/lessons.js:48-52`). Comprobado en el navegador (lección `hsk1-03`): pulsando siempre la primera, 2 de 3 bien. Cómo comprobarlo: `grep -c` no basta; contar `options.indexOf(answer)` en `public/data/es/lessons/*/lesson-*.json`.
+- 🟠 **Siempre 3 opciones** (160 de 160 «elige»), y los distractores no se parecen: «愿意 = estar dispuesto / la luna / aún más» (`hsk3-10#0`). Se adivina sin saber.
+- 🟠 **Ordenar trocea palabras, no frases:** «注 / 意 / 安全» (`hsk3-10#5`), «生 / 病 / 了» (`hsk2-07#4`), «大夫 / 看» (`hsk4-03#5`). Ordenar caracteres de una palabra no enseña orden de la frase.
+- ⚪ «Escucha y elige»: en 18 de 110 la buena es la única con ese número de sílabas («服务员 / 弟弟 / 哥哥», `hsk2-02#6`). Se acierta contando sílabas.
+- ⚪ Fallo con buena explicación («Incorrecto. La respuesta es perro.», captura `docs/review-shots/m390-14-ejercicio-feedback.png`), pero sin botón de audio en la pregunta.
+
+### Examen de práctica (20 preguntas; muestra con semilla 1234, HSK 1)
+
+En `main` el examen sí baraja (`uniqueOptions`, `src/learn/exam-gen.js:150-163`). La buena es la más larga en 3 de 15 (lo normal por azar). Fallos vistos:
+
+- 🟠 **«Falta una palabra» ofrece signos como respuesta:** «你要____？» con opciones «什么 / 。 / 中 / 在»; «这____» con «？ / 再 / 些 / 。». La frase «这些» partida en dos no es una pregunta de examen. Origen: `readingQuestion` corta en caracteres sueltos lo que no está en la lista HSK y no quita la puntuación (`src/learn/exam-gen.js:126-140`, `229-245`).
+- 🟠 **Ordenar con 13-16 fichas de un carácter** y tres «。» iguales para HSK 1: «这件合适。我买这件。给你一百块。». Usa 合适, 礼物, 联系, que no son de HSK 1.
+- ⚪ En «qué significa la frase», una opción es una frase larga y otra es «febrero» o «¿Cuál?». Se descarta por tamaño.
+- ⚪ Si el navegador no tiene voz, la pregunta de escuchar enseña el hanzi y las opciones son hanzi: se responde sola (`src/learn/exam.js:449`, en `HEAD`).
+- El examen de nivel nuevo (t_69edde60) está en curso: no se juzga.
+
+### Muestra de 30 preguntas y tarjetas con ojo de profesor
+
+| Tipo | Cuántas | Bien | Con problema |
+|---|---|---|---|
+| Examen HSK 1 (semilla 1234) | 20 | 13 | 7: 2 de signos, 3 de ordenar demasiado largas, 2 con distractor de otro tamaño |
+| Lecciones (muestra aleatoria) | 8 | 3 | 5: 3 de ordenar que trocean palabras, 1 de sílabas, 1 de distractores sin relación |
+| Tarjetas de repaso (高兴, 个) | 2 | 2 | 0 (traducción y pinyin bien) |
+| **Total** | **30** | **18** | **12** |
+
+### Dificultad y audio
+
+- 🟠 **Las lecturas de HSK 1 no son de HSK 1.** De media, el **27 %** de sus caracteres no está en la lista HSK 1, y 35 de 40 pasan del 10 % (`readings/hsk1/reading-14` y `reading-17`: 45 %, con 师傅, 系好安全带, 高速, 钥匙, 早餐). Refold pide entender el 95-98 %. Las de HSK 2 y 3 sí están a su nivel (0-6 %).
+- 🟠 **Las lecturas casi no tienen voz propia** (2 %, apartado 1). Suenan con la voz del navegador, distinta en cada móvil y a veces mala con los tonos.
+- ⚪ No hay velocidad lenta en Leer, Diálogos ni Repaso (solo en Pegar texto y Pronunciar, `src/extras/paste.js:184`).
+- ⚪ Sandhi del pinyin desigual: las lecciones escriben «bú kèqi» y «yí jiàn»; las frases de Tatoeba, «bù» y «yī ge» (61 frases con «bù» delante de cuarto tono); `reading-17` dice «yīdiǎn» y `reading-29` «yìdiǎnr».
+- Bien: las dos voces de los diálogos (A y B distintas), mp3 de 24 kbps que pesan poco.
