@@ -271,6 +271,30 @@ async function renderReader(container, ctx, id, level) {
 
   const article = h('article', { class: 'reading', 'data-reading': reading.id }, ...lines);
   const pinyinButton = pinyinToggle();
+  let playing = false;
+  let playTimer = null;
+  const stopPlay = () => {
+    playing = false;
+    if (playTimer) clearTimeout(playTimer);
+    playTimer = null;
+  };
+  const playAll = async () => {
+    if (playing) {
+      stopPlay();
+      return;
+    }
+    playing = true;
+    for (const line of reading.lines) {
+      if (!playing) break;
+      await speak(line.hanzi, { voice: line.speaker === 'B' ? 'b' : 'a' });
+      if (!playing) break;
+      await new Promise((resolve) => {
+        playTimer = setTimeout(resolve, 400 + line.hanzi.length * 180);
+      });
+    }
+    playing = false;
+    playTimer = null;
+  };
 
   container.append(
     h(
@@ -294,7 +318,7 @@ async function renderReader(container, ctx, id, level) {
               class: 'btn ghost sm',
               'data-action': 'play-all',
               text: t('read.playAll'),
-              onclick: () => speak(reading.lines.map((l) => l.hanzi).join(' ')),
+              onclick: () => playAll(),
             })
           : null,
       ),
@@ -318,6 +342,7 @@ async function renderReader(container, ctx, id, level) {
     ),
   );
   container.focus({ preventScroll: true });
+  return stopPlay;
 }
 
 async function buildLine(line, index, ttsOk, showWord) {
@@ -348,7 +373,7 @@ async function buildLine(line, index, ttsOk, showWord) {
           'data-action': 'play-line',
           'aria-label': t('read.playLine', { n: index + 1 }),
           text: '▶',
-          onclick: () => speak(line.hanzi),
+          onclick: () => speak(line.hanzi, { voice: line.speaker === 'B' ? 'b' : 'a' }),
         })
       : null,
   );

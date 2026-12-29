@@ -16,18 +16,19 @@ the fix: **the audio is pre-generated and shipped with the app**.
 
 | | |
 | --- | --- |
-| Unique texts | 1 381 (1 245 default voice + 136 speaker-B) |
-| Audio files | 1 381 (one per text/voice) |
-| Total size | **6.21 MB** (6 515 396 bytes; 8.4 MB of disk blocks) |
-| `index.json` | 50 KB, 1 381 entries |
+| Unique texts | 1 921 (1 557 default voice + 364 speaker-B) |
+| Audio files | 1 921 (one per text/voice) |
+| Total size | **10.71 MB** (11 230 028 bytes) |
+| `index.json` | 79 KB, 1 921 entries |
 | Audio length | 1 979 s (33.0 min); mean 1.43 s, min 0.53 s, max 4.30 s |
 | Format | MP3, mono, 24 kbps, 24 kHz, peak-normalised to −1 dBFS |
 | Budget | < 60 MB — used ~10 % |
 
 Coverage: every word of HSK 1–3 (`public/data/hsk/{1,2,3}.json`), the example
 sentence of every lesson vocabulary entry (`public/data/lessons/{hsk1,hsk2,practical}/lesson-*.json`),
-every word + phrase of the themes (`public/data/themes/theme-*.json`) and every
-line of every dialogue (`public/data/dialogues/dialogue-*.json`) — speaker A
+every word + phrase of the themes (`public/data/themes/theme-*.json`), every
+line of every dialogue (`public/data/dialogues/dialogue-*.json`) and every line
+of every reading (`public/data/readings/hsk{1,2,3}/reading-*.json`) — speaker A
 under the default voice, speaker B under the `b:` variant.
 
 MP3 rather than Ogg/Opus on purpose: it is the only low-bitrate voice codec that
@@ -64,8 +65,9 @@ if (file) audio.src = new URL(file, indexUrl).href; // -> .../audio/abc123.mp3
 
 `src/audio.js` does exactly this: `speak(text, { voice })` resolves the key,
 falling back to `speechSynthesis` when the text (or that voice) has no file. The
-dialogues pass `voice: 'b'` for a speaker-B line (`src/learn/dialogues.js`), so
-"play all" alternates the two voices.
+dialogues (`src/learn/dialogues.js`) and the readings' play buttons
+(`src/screens/read.js`) pass `voice: 'b'` for a speaker-B line, so "play all"
+alternates the two voices.
 
 - A text that is **not** in the index has no file: the caller must fall back to
   `speechSynthesis` (see `src/audio.js`). The pipeline has no English voice, so

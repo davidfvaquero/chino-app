@@ -87,6 +87,23 @@ test('covers the texts the app shows (HSK 1-3, lesson examples, themes)', () => 
   assert.ok(missing.length <= 5, `not covered: ${missing.slice(0, 10).join(' | ')}`);
 });
 
+test('covers every line of the HSK 1-3 readings (speaker B under b:)', () => {
+  const missing = [];
+  for (const level of [1, 2, 3]) {
+    const dir = path.join(DATA, 'readings', `hsk${level}`);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir).filter((f) => /^reading-.*\.json$/.test(f))) {
+      for (const line of read(path.join(dir, name)).lines || []) {
+        const zh = line.hanzi;
+        if (typeof zh !== 'string' || !CJK.test(zh)) continue;
+        const key = line.speaker === 'B' ? `b:${zh.trim()}` : zh.trim();
+        if (!(key in index)) missing.push(`${level}/${name}: ${key}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, [], `reading lines without audio: ${missing.slice(0, 10).join(' | ')}`);
+});
+
 test('stays inside the size budget and the index stays small', () => {
   let bytes = 0;
   for (const file of fs.readdirSync(AUDIO)) {

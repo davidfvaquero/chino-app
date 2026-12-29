@@ -109,6 +109,17 @@ def dialogue_lines() -> list[tuple[str, str, object]]:
     return out
 
 
+def reading_lines() -> list[tuple[str, str, object]]:
+    """(source, speaker, hanzi) for every line of every reading (HSK 1-3)."""
+    out: list[tuple[str, str, object]] = []
+    for level in (1, 2, 3):
+        for path in sorted((ROOT / "public" / "data" / "readings" / f"hsk{level}").glob("reading-*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for line in data.get("lines", []):
+                out.append((f"readings/hsk{level}/{path.name}", str(line.get("speaker") or ""), line.get("hanzi")))
+    return out
+
+
 def collect_texts() -> dict[str, list[str]]:
     """{text: [source file, ...]} for every default-voice Chinese text."""
     texts: dict[str, list[str]] = {}
@@ -141,6 +152,12 @@ def collect_texts() -> dict[str, list[str]]:
         if speaker != "B":
             add(zh, source)
 
+    # Readings (HSK 1-3): narration and speaker A use the default voice;
+    # speaker B is collected by collect_variant_texts() (like dialogues).
+    for source, speaker, zh in reading_lines():
+        if speaker != "B":
+            add(zh, source)
+
     return texts
 
 
@@ -154,6 +171,9 @@ def collect_variant_texts(voice: str) -> dict[str, list[str]]:
     if voice == DEFAULT_VOICE:
         return texts
     for source, speaker, zh in dialogue_lines():
+        if speaker == "B":
+            _add(texts, zh, source)
+    for source, speaker, zh in reading_lines():
         if speaker == "B":
             _add(texts, zh, source)
     return texts
