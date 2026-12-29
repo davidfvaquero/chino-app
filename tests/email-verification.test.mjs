@@ -91,6 +91,18 @@ test('signing in with email_not_confirmed says confirm-email, never «wrong pass
   assert.equal(await sync.getSession(), null);
 });
 
+test('GoTrue real body: code is the HTTP status, error_code is the reason', async () => {
+  const fetchImpl = makeFetch([
+    { match: 'grant_type=password', ok: false, status: 400, json: { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' } },
+    { match: '/auth/v1/signup', ok: false, status: 422, json: { code: 422, error_code: 'user_already_exists', msg: 'User already registered' } },
+  ]);
+  const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
+  const unconfirmed = await sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
+  assert.equal(unconfirmed.reason, 'confirm-email');
+  const taken = await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2');
+  assert.equal(taken.code, 'user_already_exists');
+});
+
 test('resend posts {type:signup, email}; a 429 is reported as a rate limit', async () => {
   const fetchImpl = makeFetch([
     { match: '/auth/v1/resend', ok: false, status: 429, json: { code: 'over_email_send_rate_limit' } },

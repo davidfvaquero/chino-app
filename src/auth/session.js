@@ -71,8 +71,8 @@ export function createSession({
   const save = (session) => store.set('meta', SESSION_KEY, session);
   const remove = () => store.remove('meta', SESSION_KEY);
 
-  /** Supabase puts the reason in `code` (newer) or `error_code`/`error`. */
-  const errorCode = (data) => data?.code ?? data?.error_code ?? data?.error ?? undefined;
+  /** GoTrue sends `{ code: <HTTP status>, error_code: 'reason', msg }`: the reason is the string, `code` is a number. */
+  const errorCode = (data) => [data?.error_code, data?.code, data?.error].find((value) => typeof value === 'string');
 
   /** POST an auth payload. Returns { ok, data } | { ok:false, ...error }. */
   async function authPost(path, payload) {
