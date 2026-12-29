@@ -35,9 +35,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 /* ------------------------------------------------------------- providers --- */
 
-test('google ships disabled: no provider button and no separator is painted', () => {
-  assert.deepEqual(enabledOAuthProviders(), []);
-  assert.equal(PROVIDERS.find((provider) => provider.id === 'google')?.enabled, false);
+test('google is enabled: its button is the one the gate paints', () => {
+  assert.equal(PROVIDERS.find((provider) => provider.id === 'google')?.enabled, true);
+  assert.deepEqual(enabledOAuthProviders().map((provider) => provider.id), ['google']);
 });
 
 test('oauthAuthorizeUrl points at the Supabase authorize endpoint', () => {
@@ -149,13 +149,45 @@ test('the gate paints the app name, the shared form and the guest link', async (
   }
 });
 
-test('google disabled: the gate paints no provider button at all', async () => {
+test('a disabled provider paints no button and no separator', async () => {
+  const dom = installLoginDom();
+  try {
+    const providers = PROVIDERS.map((provider) => ({ ...provider, enabled: false }));
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      providers,
+      config: { url: 'https://p.supabase.co', anonKey: 'k' },
+      onDone() {},
+    });
+    assert.equal(container.querySelectorAll('.login-provider').length, 0);
+    assert.equal(container.querySelectorAll('.login-or').length, 0);
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('the Google button sits above the email form and uses the provider label', async () => {
   const dom = installLoginDom();
   try {
     const container = new dom.FakeNode('div');
-    const cleanup = render(container, { store: createStorage(memoryDriver()), syncClient: {}, onDone() {} });
-    assert.equal(container.querySelectorAll('.login-provider').length, 0);
-    assert.equal(container.querySelectorAll('.login-or').length, 0);
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      config: { url: 'https://p.supabase.co', anonKey: 'k' },
+      onDone() {},
+    });
+    const buttons = container.querySelectorAll('.login-provider');
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].attrs['data-provider'], 'google');
+    assert.equal(buttons[0].textContent.trim(), 'Continue with Google');
+    const order = container
+      .descendants()
+      .filter((node) => node.classList?.contains('login-provider') || node.classList?.contains('password-form'))
+      .map((node) => (node.classList.contains('login-provider') ? 'button' : 'form'));
+    assert.deepEqual(order, ['button', 'form'], 'Google above, email form below');
     cleanup();
   } finally {
     dom.restore();

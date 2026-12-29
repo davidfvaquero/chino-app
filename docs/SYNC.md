@@ -142,13 +142,15 @@ full-width **Continue without an account** button.
   `fetch` (the app starts exactly as before).
 
 The providers live in one place, `src/sync/providers.js`
-(`[{id:'password',…}, {id:'google', enabled:false, …}]`). The gate paints one
+(`[{id:'password',…}, {id:'google', enabled:true, …}]`). The gate paints one
 button per provider with `enabled: true` above the email form, separated by an
-"or". Google ships ready but **disabled**, so today no button is drawn.
+"or". Google is **enabled**, so **Continuar con Google / Continue with Google**
+is the first thing on the entry screen, with the email form below it.
 
-### Activar Google (optional)
+### Activar Google (ya hecho; pasos por si hay que rehacerlo)
 
-The OAuth code is written but off. Steps to turn it on:
+The OAuth code is live. Steps it was turned on with (and what to repeat on a
+new Supabase project):
 
 1. In <https://console.cloud.google.com> create (or pick) a project, then
    **APIs & Services → OAuth consent screen**: External, app name, your email,
@@ -165,9 +167,9 @@ The OAuth code is written but off. Steps to turn it on:
    Configuration**, add the app URL (with its path) to **Redirect URLs**, e.g.
    `https://<your-user>.github.io/chino-app/` and
    `http://localhost:<port>/`.
-4. Edit `src/sync/providers.js` and set the Google entry to
-   `enabled: true`; rebuild/redeploy. The gate now shows **Continue with
-   Google** above the email form.
+4. `src/sync/providers.js` has the Google entry at `enabled: true`, so the
+   build shows **Continue with Google** above the email form. Setting it back
+   to `false` hides the button without touching the screen.
 5. How the return is handled: the app routes live in the hash (`#/home`), so
    `src/sync/providers.js` parses the URL **before** `router.start()`. A hash
    that does not start with `/` and carries `access_token` (implicit flow) or a

@@ -6,9 +6,9 @@
  * src/sync/config.js (local-only build) the gate is skipped and the app opens
  * as always, with no request.
  *
- * The provider buttons come from src/sync/providers.js: today only `password`
- * is enabled, so no button is painted; flipping `google` to enabled paints its
- * button above the email form without touching this file.
+ * The provider buttons come from src/sync/providers.js: `password` is the form
+ * itself and `google` is enabled, so its button is painted above the email
+ * form (with the "or" separator) without this file knowing about Google.
  *
  * Guest choice = meta `guest` (private store, never synced). It survives
  * reloads; signing out clears it, so the gate comes back.

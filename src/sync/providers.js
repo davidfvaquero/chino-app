@@ -5,15 +5,17 @@
  *   { id, kind: 'form' | 'oauth', enabled, labelKey }
  *
  * `password` is the email + password form the login screen always draws.
- * `google` ships DISABLED: its code is ready, but no button is painted until
- * someone flips `enabled` to true (docs/SYNC.md, "Activar Google").
+ * `google` is ENABLED (Google Cloud + Supabase configured by the project
+ * owner, docs/SYNC.md "Activar Google"): the entry screen paints its button
+ * above the email form. Flip `enabled` back to false to hide it without
+ * touching the screen.
  *
  * This module is dependency-free so it can be unit-tested on its own.
  */
 
 export const PROVIDERS = [
   { id: 'password', kind: 'form', enabled: true },
-  { id: 'google', kind: 'oauth', enabled: false, labelKey: 'login.providerGoogle' },
+  { id: 'google', kind: 'oauth', enabled: true, labelKey: 'login.providerGoogle' },
 ];
 
 /** The providers whose button the login screen must paint. */
