@@ -184,6 +184,9 @@ test('shortGloss picks one short sense, never a pointer or a raw gloss', () => {
   assert.equal(shortGloss('width of cloth; size; (mw for pictures, paintings, textiles)'), 'width of cloth');
   assert.equal(shortGloss('transcurrir / pasar (el tiempo) / sobrevivir'), 'transcurrir');
   assert.equal(shortGloss('a b c d e f g'), 'a b c d e');
+  // La nota entre paréntesis ES el significado: no se tira la palabra.
+  assert.equal(shortGloss('(clasificador para vehículos)'), 'clasificador para vehículos');
+  assert.equal(shortGloss('apellido'), 'apellido');
   assert.equal(shortGloss('véase 比如縣|比如县[Bi3 ru2 Xian4]'), '');
   assert.equal(shortGloss('安宁区'), '');
   assert.equal(shortGloss(''), '');

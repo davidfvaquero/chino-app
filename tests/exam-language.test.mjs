@@ -68,21 +68,21 @@ const assertNoEnglish = (label, text) => {
 
 test('las glosas en español no tienen inglés, ni paréntesis técnicos, ni hanzi', () => {
   let words = 0;
-  let withGloss = 0;
+  let usable = 0;
   for (const level of [1, 2, 3, 4, 5, 6]) {
     assert.ok(exists(root('es', `hsk/${level}.json`)), `falta public/data/es/hsk/${level}.json`);
     for (const item of hskByLevel('es')[level].items) {
       words += 1;
       const gloss = String(item.english ?? '').trim();
       if (!gloss) continue;
-      withGloss += 1;
       assertNoEnglish(`hsk${level} ${item.hanzi}`, gloss);
       assert.ok(!/\(mw\b|\bmw for\b/iu.test(gloss), `${item.hanzi}: glosa técnica «${gloss}»`);
       assert.ok(!/\p{Script=Han}/u.test(gloss), `${item.hanzi}: glosa con hanzi «${gloss}»`);
+      if (isWord(normalizeWord(item))) usable += 1;
     }
   }
-  // Las palabras sin glosa en español se descartan del examen; hoy son pocas.
-  assert.ok(withGloss / words > 0.99, `solo ${withGloss} de ${words} palabras tienen glosa en español`);
+  // Una palabra sin glosa utilizable se descarta del examen: hoy no queda ninguna.
+  assert.equal(usable, words, `${words - usable} palabras de HSK 1-6 se quedarían fuera del examen`);
 });
 
 test('la opción de significado que ve el usuario es una sola glosa corta', () => {

@@ -89,7 +89,7 @@ const text = (value) => (value === undefined || value === null ? '' : String(val
  * Cross-reference definitions ("see 比如縣", "variant of 岸") are not meanings:
  * they are dropped so the exam never shows a pointer instead of a translation.
  */
-const CROSS_REFERENCE = /^(see\b|see also\b|variant of\b|also written\b|used in\b|surname\b|véase\b|variante\b|también escrito\b|apellido\b|forma de\b)/iu;
+const CROSS_REFERENCE = /^(see\b|see also\b|variant of\b|also written\b|used in\b|véase\b|variante\b|también escrito\b|forma de\b)/iu;
 const MAX_GLOSS_WORDS = 5;
 
 /**
@@ -102,7 +102,9 @@ const MAX_GLOSS_WORDS = 5;
 export function shortGloss(value) {
   const candidates = [];
   for (const sense of text(value).split(/[;|]|\s\/\s/)) {
-    const gloss = sense.replace(/\([^)]*\)|\[[^\]]*\]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    let gloss = sense.replace(/\([^)]*\)|\[[^\]]*\]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    // «(clasificador para vehículos)»: the note IS the meaning, keep its text.
+    if (!gloss) gloss = sense.replace(/[()[\]{}]/gu, ' ').replace(/\s+/gu, ' ').trim();
     if (!gloss || CROSS_REFERENCE.test(gloss) || /\p{Script=Han}/u.test(gloss)) continue;
     const beforeComma = gloss.split(/\s*,\s*/u)[0].trim();
     candidates.push(beforeComma && beforeComma.split(' ').length <= MAX_GLOSS_WORDS ? beforeComma : gloss);
