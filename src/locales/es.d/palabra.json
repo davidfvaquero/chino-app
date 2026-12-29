@@ -1,0 +1,49 @@
+{
+  "palabra": {
+    "title": "Descomponer una palabra",
+    "homeTitle": "Escribe una palabra",
+    "homeHint": "Mira de qué hanzis está hecha y escríbelos uno a uno.",
+    "homeGo": "Ver sus hanzis",
+    "hint": "Escribe una palabra en chino, su pinyin o lo que significa. Te diré de qué hanzis está hecha.",
+    "inputLabel": "Escribe una palabra, pinyin o significado",
+    "placeholder": "你好 · tushuguan · biblioteca",
+    "submit": "Descomponer",
+    "empty": "Escribe una palabra para empezar.",
+    "loading": "Buscando…",
+    "error": "No se pudo buscar. Vuelve a intentarlo.",
+    "notFound": "No he encontrado «{query}».",
+    "choose": "Varias coincidencias para «{query}». Elige una.",
+    "meaningMissing": "Todavía no hay traducción de esta palabra.",
+    "englishOnly": "Traducción en inglés (aún no hay en español).",
+    "single": "Un solo hanzi",
+    "formedBy": {
+      "one": "Está formada por 1 hanzi",
+      "other": "Está formada por {n} hanzis"
+    },
+    "audio": "Escuchar",
+    "addShort": "Añadir al repaso",
+    "addWord": "Añadir esta palabra al repaso",
+    "addChar": "Añadir este hanzi al repaso",
+    "added": "En el repaso ✓",
+    "addErrorShort": "No se pudo añadir",
+    "radical": "Radical {symbol} ({pinyin})",
+    "radicalNoPinyin": "Radical {symbol}",
+    "noStrokes": "sin datos de trazos",
+    "strokes": {
+      "one": "1 trazo",
+      "other": "{n} trazos"
+    },
+    "parts": "Componentes: {parts}",
+    "writeThis": "Escribir este hanzi",
+    "writeAll": "Escribir todos, uno a uno",
+    "writing": "Escribiendo {hanzi} ({current}/{total})",
+    "skip": "Saltar",
+    "repeat": "Repetir",
+    "next": "Siguiente",
+    "close": "Cerrar",
+    "summary": "Has escrito {chars}",
+    "summaryNone": "No has escrito ningún hanzi.",
+    "addWritten": "Añadir al repaso",
+    "written": "Añadidos al repaso ✓"
+  }
+}

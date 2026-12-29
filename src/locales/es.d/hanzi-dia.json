@@ -1,7 +1,6 @@
 {
   "hanziDia": {
     "title": "Hanzi del día",
-    "homeOpen": "Practicar escritura",
     "audio": "Escuchar pronunciación",
     "audioUnavailable": "No se pudo reproducir la pronunciación.",
     "another": "Otro hanzi",

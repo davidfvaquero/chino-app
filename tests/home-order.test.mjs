@@ -1,6 +1,6 @@
 /**
  * home-order.test.mjs — Home screen layout contract:
- *   1) review + word of the day + plan come BEFORE the path (nothing is buried
+ *   1) review + the word field + plan come BEFORE the path (nothing is buried
  *      behind dozens of lesson nodes),
  *   2) only the current level is open; the other levels are folded <details>
  *      whose nodes are not built until opened,
@@ -61,7 +61,7 @@ const fetchStub = async (url) => {
   return { ok: false, status: 404, json: async () => ({}) };
 };
 
-test('Home renders review and word of the day before the path, path last before More', async () => {
+test('Home renders review and the word field before the path, path last before More', async () => {
   const dom = installFakeDom();
   try {
     registerLocale('en', await loadMergedLocale(new URL('../src/locales/', import.meta.url), 'en'));
@@ -73,14 +73,45 @@ test('Home renders review and word of the day before the path, path last before 
 
     const blocks = container.querySelector('.home').children.map((node) => node.dataset.role ?? node.className.split(' ')[0]);
     // The 30-day plan card is gone: the lesson path is the only guided path.
-    const order = ['path-top', 'review', 'wotd', 'path', 'path-more'];
+    const order = ['path-top', 'review', 'palabra', 'path', 'path-more'];
     assert.deepEqual(blocks, order, `Home order must be ${order.join(' > ')}`);
 
-    // The review card and the word of the day are before the path, so the first
+    // The review card and the word field are before the path, so the first
     // screen shows them without scrolling past the lesson nodes.
     assert.ok(blocks.indexOf('review') < blocks.indexOf('path'), 'review before path');
-    assert.ok(blocks.indexOf('wotd') < blocks.indexOf('path'), 'word of the day before path');
+    assert.ok(blocks.indexOf('palabra') < blocks.indexOf('path'), 'word field before path');
     assert.ok(!blocks.includes('plan'), 'no plan card on Home any more');
+    // The word of the day is gone: no daily card, and the field leads to the
+    // word breakdown screen.
+    assert.ok(!blocks.includes('wotd'), 'no word-of-the-day card any more');
+    const field = container.querySelector('.home-palabra').querySelector('input');
+    assert.ok(field, 'Home has a word text field');
+    assert.equal(field.getAttribute('type'), 'text');
+  } finally {
+    dom.restore();
+  }
+});
+
+test('the Home word field opens the word breakdown screen with what was typed', async () => {
+  const dom = installFakeDom();
+  try {
+    registerLocale('en', await loadMergedLocale(new URL('../src/locales/', import.meta.url), 'en'));
+    configure({ base: new URL('../public/data/', import.meta.url).href, fetch: fetchStub });
+
+    const { render } = await import('../src/screens/home.js');
+    const container = new dom.FakeNode('div');
+    const moves = [];
+    await render(container, { navigate: (path) => moves.push(path) });
+
+    const card = container.querySelector('.home-palabra');
+    card.querySelector('input').value = '你好';
+    card.querySelector('form').dispatch('submit', { preventDefault() {} });
+    assert.deepEqual(moves, [`learn/palabra?q=${encodeURIComponent('你好')}`]);
+
+    // Empty field: still opens the screen, it asks for a word there.
+    card.querySelector('input').value = '  ';
+    card.querySelector('form').dispatch('submit', { preventDefault() {} });
+    assert.deepEqual(moves.at(-1), 'learn/palabra');
   } finally {
     dom.restore();
   }

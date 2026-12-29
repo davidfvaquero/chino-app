@@ -44,12 +44,6 @@
       "done": "Review up to date",
       "go": "Review"
     },
-    "wotd": {
-      "title": "Word of the day",
-      "audio": "Play audio",
-      "add": "Add to review",
-      "added": "Added ✓"
-    },
     "goal": {
       "title": "Daily goal",
       "progress": "{done} / {goal} cards today",

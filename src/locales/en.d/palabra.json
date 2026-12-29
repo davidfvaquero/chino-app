@@ -1,0 +1,49 @@
+{
+  "palabra": {
+    "title": "Break down a word",
+    "homeTitle": "Type a word",
+    "homeHint": "See which hanzis it is made of and write them one by one.",
+    "homeGo": "See its hanzis",
+    "hint": "Type a word in Chinese, its pinyin or what it means. I'll show which hanzis it is made of.",
+    "inputLabel": "Type a word, pinyin or meaning",
+    "placeholder": "你好 · tushuguan · library",
+    "submit": "Break down",
+    "empty": "Type a word to start.",
+    "loading": "Searching…",
+    "error": "The search failed. Try again.",
+    "notFound": "I could not find “{query}”.",
+    "choose": "Several matches for “{query}”. Pick one.",
+    "meaningMissing": "No translation for this word yet.",
+    "englishOnly": "English translation (no Spanish one yet).",
+    "single": "A single hanzi",
+    "formedBy": {
+      "one": "It is made of 1 hanzi",
+      "other": "It is made of {n} hanzis"
+    },
+    "audio": "Listen",
+    "addShort": "Add to review",
+    "addWord": "Add this word to review",
+    "addChar": "Add this hanzi to review",
+    "added": "In review ✓",
+    "addErrorShort": "Could not add",
+    "radical": "Radical {symbol} ({pinyin})",
+    "radicalNoPinyin": "Radical {symbol}",
+    "noStrokes": "no stroke data",
+    "strokes": {
+      "one": "1 stroke",
+      "other": "{n} strokes"
+    },
+    "parts": "Components: {parts}",
+    "writeThis": "Write this hanzi",
+    "writeAll": "Write them all, one by one",
+    "writing": "Writing {hanzi} ({current}/{total})",
+    "skip": "Skip",
+    "repeat": "Repeat",
+    "next": "Next",
+    "close": "Close",
+    "summary": "You wrote {chars}",
+    "summaryNone": "You did not write any hanzi.",
+    "addWritten": "Add to review",
+    "written": "Added to review ✓"
+  }
+}

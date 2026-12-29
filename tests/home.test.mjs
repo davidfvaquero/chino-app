@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadMergedLocale } from '../scripts/build-locales.mjs';
-import { dayKey, dayNumber, pickWordOfDay, goalProgress, findNextLesson, chooseNextStep } from '../src/screens/home.js';
+import { dayKey, dayNumber, goalProgress, findNextLesson, chooseNextStep } from '../src/screens/home.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -23,17 +23,6 @@ test('findNextLesson skips completed lessons and returns null when all are done'
   done.add('b');
   assert.equal((await findNextLesson(index, async () => ({ completed: true }))), null);
   assert.equal(await findNextLesson(null, progressOf), null);
-});
-
-test('word of the day: deterministic per date, changes next day, covers all words over a cycle', () => {
-  const items = Array.from({ length: 150 }, (_, i) => ({ hanzi: `w${i}` }));
-  const d = new Date(2026, 10, 18, 3);
-  assert.equal(pickWordOfDay(items, d), pickWordOfDay(items, new Date(2026, 10, 18, 23)));
-  assert.notEqual(pickWordOfDay(items, d), pickWordOfDay(items, new Date(2026, 10, 19)));
-  const seen = new Set();
-  for (let i = 0; i < 150; i += 1) seen.add(pickWordOfDay(items, new Date(2026, 0, 1 + i)).hanzi);
-  assert.equal(seen.size, 150);
-  assert.equal(pickWordOfDay([], d), null);
 });
 
 test('dayKey / dayNumber use the local date', () => {
@@ -59,7 +48,7 @@ test('every hub area has a resolvable title and Home keys exist', async () => {
       assert.equal(typeof get(key), 'string', `${hub}/${area} titleKey ${key} missing in locale`);
     }
   }
-  for (const key of ['screens.home.title', 'nav.home', 'nav.more', 'home.next.title', 'home.wotd.title', 'home.goal.title', 'home.level.hsk1', 'home.level.practical']) {
+  for (const key of ['screens.home.title', 'nav.home', 'nav.more', 'home.next.title', 'palabra.homeTitle', 'home.goal.title', 'home.level.hsk1', 'home.level.practical']) {
     assert.equal(typeof get(key), 'string', key);
   }
 });

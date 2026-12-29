@@ -2,7 +2,7 @@
  * Home screen (`#/home`, default route): the lesson PATH (HSK1 → HSK4), the
  * next step, streak and daily goal.
  *
- * Pure helpers (tested without DOM): dayKey, dayNumber, pickWordOfDay,
+ * Pure helpers (tested without DOM): dayKey, dayNumber,
  * goalProgress, findNextLesson, chooseNextStep, buildPath, flattenPath,
  * nextLessonNode, continueTarget. Contract: titleKey + render(container, ctx).
  *
@@ -15,9 +15,7 @@
  */
 import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { countDue, addToReview } from '../srs.js';
-import { speak } from '../audio.js';
-import { pinyinHtml } from '../tone.js';
+import { countDue } from '../srs.js';
 import { hanziCell } from '../hanzi.js';
 import { getDay } from '../stats.js';
 import { getStats } from '../gamification.js';
@@ -26,25 +24,15 @@ import { getHardWords } from '../hardwords.js';
 import { exportAll, saveBackup, markBackupTaken, getLastBackupAt, backupReminder } from '../backup.js';
 import { notice } from '../notice.js';
 import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
-import { fetchData } from '../data-url.js';
 import { localDayKey, localDayNumber } from '../day.js';
-import { hanziHomeCard } from '../learn/hanzi-dia-practice.js';
 
 export const titleKey = 'screens.home.title';
-
-const WOTD_STEP = 37; // coprime with 150 words: visits every word, no neighbours on consecutive days
 
 /** Local 'YYYY-MM-DD' (same key format as src/stats.js). */
 export const dayKey = localDayKey;
 
 /** Whole local days since 1970-01-01 (stable across the local day). */
 export const dayNumber = localDayNumber;
-
-/** Deterministic word for a date; null when the list is empty. */
-export function pickWordOfDay(items, date = new Date()) {
-  if (!Array.isArray(items) || !items.length) return null;
-  return items[(dayNumber(date) * WOTD_STEP) % items.length];
-}
 
 /** {done, goal, pct (0-100), reached} for the daily-goal bar. */
 export function goalProgress(done, goal) {
@@ -305,6 +293,11 @@ const CSS = `
 .home-review { grid-template-columns: minmax(0, 1fr); }
 .home-review .home-row { justify-self: stretch; }
 
+/* «Escribe una palabra»: the field is the point, so keep it full width. */
+.home-palabra { justify-items: stretch; }
+.home-palabra .palabra-form { display: grid; gap: 0.5rem; }
+.home-palabra h2, .home-palabra p { margin: 0; }
+
 .path-level-fold > summary {
   cursor: pointer;
   list-style: none;
@@ -360,11 +353,6 @@ function ensureStyles(doc) {
 
 const safe = (promise, fallback) => Promise.resolve(promise).catch(() => fallback);
 
-async function loadWordList() {
-  const data = await fetchData('hsk/1.json');
-  return data.items ?? [];
-}
-
 /** Loads the four level indices (never the lesson files themselves). */
 async function loadPathLevels() {
   const levels = [];
@@ -395,13 +383,12 @@ async function gather(now) {
   const levels = await loadPathLevels();
   const progress = await progressMapOf(levels);
   const groups = buildPath(levels, (id) => progress.get(id) ?? null);
-  const [due, hard, day, stats, settings, words] = await Promise.all([
+  const [due, hard, day, stats, settings] = await Promise.all([
     safe(countDue(), 0),
     safe(getHardWords(), []),
     safe(getDay(dayKey(now)), { reviews: 0 }),
     safe(getStats(), EMPTY_STATS),
     safe(getSettings(), DEFAULTS),
-    safe(loadWordList(), []),
   ]);
   // Only nag about backups once there is something to lose (points earned).
   const lastBackup = await safe(getLastBackupAt(), null);
@@ -414,7 +401,6 @@ async function gather(now) {
     dailyGoal: settings.dailyGoal,
     stats,
     backup: backupReminder(lastBackup, now.getTime(), { hasData: (stats.points ?? 0) > 0 }),
-    word: pickWordOfDay(words, now),
   };
 }
 
@@ -539,30 +525,36 @@ function foldedLevel(group, go, due) {
   return details;
 }
 
-function wordCard(word) {
-  const add = h('button', {
-    type: 'button',
-    class: 'btn',
-    'data-role': 'wotd-add',
-    text: t('home.wotd.add'),
-    onclick: async () => {
-      add.disabled = true;
-      await addToReview({ hanzi: word.hanzi, trad: word.trad, pinyin: word.pinyin, pinyinNumeric: word.pinyinNumeric, english: word.english, source: 'wotd' });
-      add.textContent = t('home.wotd.added');
-    },
+/**
+ * «Escribe una palabra»: the entry point to #/learn/palabra. A field, not a
+ * daily pick: type anything and the screen breaks the word into hanzis.
+ */
+function palabraCard(go) {
+  const input = h('input', {
+    class: 'field',
+    id: 'home-palabra-input',
+    type: 'text',
+    autocomplete: 'off',
+    autocapitalize: 'off',
+    spellcheck: 'false',
+    'aria-label': t('palabra.inputLabel'),
+    placeholder: t('palabra.placeholder'),
+    'data-role': 'palabra-input',
   });
+  const open = () => {
+    const text = input.value.trim();
+    go(`learn/palabra${text ? `?q=${encodeURIComponent(text)}` : ''}`);
+  };
   return h(
     'section',
-    { class: 'card home-wotd', 'data-role': 'wotd' },
-    h('h2', { text: t('home.wotd.title') }),
-    hanziCell(word.hanzi, 'lg'),
-    h('div', { class: 'pinyin', html: pinyinHtml(word.pinyin) }),
-    h('p', { class: 'home-muted', text: word.english }),
+    { class: 'card home-palabra stack', 'data-role': 'palabra' },
+    h('h2', { text: t('palabra.homeTitle') }),
+    h('p', { class: 'home-muted', text: t('palabra.homeHint') }),
     h(
-      'div',
-      { class: 'home-row' },
-      h('button', { type: 'button', class: 'btn', 'data-role': 'wotd-audio', text: t('home.wotd.audio'), onclick: () => speak(word.hanzi) }),
-      add,
+      'form',
+      { class: 'palabra-form', onsubmit: (event) => { event.preventDefault(); open(); } },
+      input,
+      h('button', { type: 'submit', class: 'btn primary block', 'data-role': 'palabra-go', text: t('palabra.homeGo') }),
     ),
   );
 }
@@ -704,7 +696,7 @@ export async function render(container, ctx = {}) {
   }
 
   ensureStyles(document);
-  const { groups, due, next, hard, goal, stats, dailyGoal, word, backup } = state;
+  const { groups, due, next, hard, goal, stats, dailyGoal, backup } = state;
   const streak = stats.streak ?? 0;
 
   const top = h(
@@ -740,7 +732,6 @@ export async function render(container, ctx = {}) {
     stats.streakAtRisk
       ? h('p', { class: 'path-meta', text: t(pluralKey('home.streak.risk', streak), { n: streak }) })
       : null,
-    hanziHomeCard(now),
   );
 
   const openIndex = currentLevelIndex(groups);
@@ -772,8 +763,8 @@ export async function render(container, ctx = {}) {
     ),
   );
 
-  // Order matters: review and word of the day come before the path, so they are
-  // visible without scrolling past dozens of lesson nodes.
+  // Order matters: review and «Escribe una palabra» come before the path, so
+  // they are visible without scrolling past dozens of lesson nodes.
   reset(container).append(
     h(
       'div',
@@ -781,7 +772,7 @@ export async function render(container, ctx = {}) {
       top,
       reviewCard(due, go),
       backup.due ? backupCard(backup, container, ctx) : null,
-      word ? wordCard(word) : null,
+      palabraCard(go),
       path,
       more,
     ),

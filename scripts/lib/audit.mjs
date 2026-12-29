@@ -266,7 +266,7 @@ export async function runScenarios(dir, { widths = [390, 320], themes = ['light'
             try { await fn(); } catch (err) { failures.push(`${label} ${locale} ${width} ${theme}: ${err.message}`); }
           };
 
-          await run('home', async () => { await go('#/', '.home [data-role="wotd"]'); await view('home'); });
+          await run('home', async () => { await go('#/', '.home [data-role="palabra"]'); await view('home'); });
           await run('dictionary', async () => {
             await go('#/dictionary', '.dict-search input');
             await cdp.eval(`(()=>{const i=document.querySelector('.dict-search input');i.value='你';i.dispatchEvent(new Event('input',{bubbles:true}));})()`);

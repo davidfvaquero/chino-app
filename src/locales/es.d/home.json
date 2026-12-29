@@ -44,12 +44,6 @@
       "done": "Repaso al día",
       "go": "Repasar"
     },
-    "wotd": {
-      "title": "Palabra del día",
-      "audio": "Reproducir audio",
-      "add": "Añadir al repaso",
-      "added": "Añadida ✓"
-    },
     "goal": {
       "title": "Meta diaria",
       "progress": "{done} / {goal} tarjetas hoy",

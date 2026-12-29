@@ -27,6 +27,7 @@ const AREAS = [
   'tone-pairs',
   'pinyin-chart',
   'strokes',
+  'palabra',
   'sentences',
   'dialogues',
   'themes',
@@ -50,6 +51,8 @@ const load = (area) => import(`../learn/${area}.js`);
  */
 export const REDIRECTS = {
   plan: () => 'home',
+  // «Hanzi del día» is gone: the route now opens «Descomponer una palabra».
+  'hanzi-del-dia': () => 'learn/palabra',
   dialogues: (ctx) => {
     const id = ctx?.route?.segments?.[1];
     const level = ctx?.route?.params?.level;
@@ -64,7 +67,7 @@ export const REDIRECTS = {
  *  `start` runs 5: tone-pairs sits right after tones, its natural contrast. */
 const GROUPS = [
   { key: 'start', areas: ['lessons', 'tones', 'tone-pairs', 'pinyin-chart', 'strokes'] },
-  { key: 'practice', areas: ['sentences', 'themes', 'dictation'] },
+  { key: 'practice', areas: ['palabra', 'sentences', 'themes', 'dictation'] },
   { key: 'more', areas: ['games', 'hardwords', 'typing', 'hsk-lists'] },
   { key: 'deepen', areas: ['radicals', 'grammar', 'exam'] },
 ];

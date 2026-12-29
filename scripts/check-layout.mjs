@@ -47,7 +47,7 @@ const CHROME_CANDIDATES = [
  */
 const ROUTES = [
   { name: 'home', hash: '#/', waitFor: '.home', cards: [
-    { card: '.home [data-role="wotd"]', pinyin: '.pinyin', english: '.home-muted' },
+    { card: '.home [data-role="palabra"]', pinyin: '.pinyin', english: '.home-muted' },
   ] },
   { name: 'dictionary', hash: '#/dictionary', waitFor: '.dict-search', optional: true,
     steps: [{ fill: '.dict-search input', value: '你' }], waitFor2: '.dict-row',
