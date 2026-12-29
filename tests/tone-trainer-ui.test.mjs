@@ -336,6 +336,34 @@ test('el crédito del audio está al pie de la tarjeta en los dos modos, antes y
   }
 });
 
+test('los botones de la ronda y el crédito fijan min-height >= 48 px', async () => {
+  // The design system sets .btn.sm to 44 px; the round actions must be taller.
+  const source = readFileSync(new URL('../src/learn/tone-trainer.js', import.meta.url), 'utf8');
+  const rule = source.match(/([^{}]*\.tt-feedback \.btn[^{}]*)\{([^}]*)\}/s);
+  assert.ok(rule, 'a rule styles the round buttons');
+  assert.ok(rule[1].includes('.tt-credit .btn'), 'the credit link is covered too');
+  const height = Number(rule[2].match(/min-height:\s*(\d+)px/)?.[1]);
+  assert.ok(height >= 48, `round buttons are >= 48 px, got ${height}`);
+
+  // And the rendered nodes carry the class the selector needs.
+  const dom = installFakeDom();
+  const restoreFetch = stubFetch();
+  const speech = stubSpeech();
+  try {
+    const container = await startSession(await mount());
+    for (const column of all(container, '.tt-col')) all(column, '.tt-tone')[0].click();
+    const feedback = all(container, '.tt-feedback')[0];
+    const add = all(feedback, '.btn').find((node) => node.tagName === 'button');
+    assert.ok(add, 'the add-to-review button is a .btn inside .tt-feedback');
+    const link = container.querySelector('.tt-credit').descendants().find((node) => node.tagName === 'a');
+    assert.ok(link.classList.contains('btn'), 'the credit link is a .btn inside .tt-credit');
+  } finally {
+    speech.restore();
+    restoreFetch();
+    dom.restore();
+  }
+});
+
 test('una sesión de 10 rondas termina y dispara chino:lesson_done', async () => {
   const dom = installFakeDom();
   const restoreFetch = stubFetch();
