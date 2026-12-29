@@ -83,6 +83,7 @@ const CSS = `
 .tt-syl.ok { border-color: var(--ok); background: var(--ok-wash); }
 .tt-syl.bad { border-color: var(--danger); background: var(--danger-wash); }
 .tt-note { margin: 0; font-size: var(--fs-sm); color: var(--ink-soft); }
+.tt-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: var(--fs-sm); color: var(--ink-soft); }
 .tt-heat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
 .tt-heat-cell { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-height: 52px; padding: 0.35rem 0.2rem; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--inset); font: inherit; color: inherit; }
 .tt-heat-cell[data-level="bad"] { background: var(--danger-wash); border-color: var(--danger); }
@@ -541,7 +542,15 @@ export async function render(container, ctx) {
         style: `grid-template-columns: repeat(${round.columns.length}, minmax(0, 1fr))`,
       }, ...columns),
       result ? feedbackView() : null,
+      creditView(),
     );
+  }
+
+  /** Where the audio comes from, always at the foot of the game card. */
+  function creditView() {
+    return h('p', { class: 'tt-credit' },
+      h('span', { text: t('toneTrainer.audioCredit') }),
+      h('a', { href: 'CREDITS.md', target: '_blank', rel: 'noopener', class: 'btn sm', text: t('toneTrainer.viewCredits') }));
   }
 
   /* --- done --- */

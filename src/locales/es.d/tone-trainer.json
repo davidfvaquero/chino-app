@@ -11,6 +11,8 @@
     "modeEarHint": "Sin hanzi ni pinyin hasta contestar: solo el oído y las columnas de tonos.",
     "dictionaryNote": "La respuesta correcta es el tono de diccionario de cada sílaba. Si al hablar la palabra cambia de tono (一, 不, dos terceros), te lo avisamos al contestar.",
     "playAudio": "Escuchar",
+    "audioCredit": "Audio de Kokoro-82M (Apache 2.0)",
+    "viewCredits": "Ver créditos",
     "chooseTones": "Elige un tono en cada columna.",
     "chooseTonesEar": "Escucha y elige un tono en cada columna.",
     "correctAll": "¡Todo bien!",

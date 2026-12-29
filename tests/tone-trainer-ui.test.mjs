@@ -306,6 +306,36 @@ test('el modo «solo oído» esconde hanzi y pinyin hasta contestar', async () =
   }
 });
 
+test('el crédito del audio está al pie de la tarjeta en los dos modos, antes y después de contestar', async () => {
+  for (const mode of ['With hanzi', 'Ear only']) {
+    const dom = installFakeDom();
+    const restoreFetch = stubFetch();
+    const speech = stubSpeech();
+    try {
+      const container = await startSession(await mount(), { mode });
+      const credit = () => {
+        const node = container.querySelector('.tt-credit');
+        assert.ok(node, `credit line (${mode})`);
+        assert.ok(node.textContent.includes('Kokoro-82M'), `names the audio source (${mode})`);
+        const link = node.descendants().find((child) => child.tagName === 'a');
+        assert.ok(link, `credit link (${mode})`);
+        assert.equal(link.getAttribute('href'), 'CREDITS.md');
+        assert.equal(link.textContent.trim(), 'View credits');
+        return node;
+      };
+      credit();
+      assert.ok(all(container, '.tt-tone').length > 0, 'still on the game screen');
+      for (const column of all(container, '.tt-col')) all(column, '.tt-tone')[0].click();
+      assert.equal(all(container, '.tt-feedback').length, 1, 'answered');
+      credit();
+    } finally {
+      speech.restore();
+      restoreFetch();
+      dom.restore();
+    }
+  }
+});
+
 test('una sesión de 10 rondas termina y dispara chino:lesson_done', async () => {
   const dom = installFakeDom();
   const restoreFetch = stubFetch();
