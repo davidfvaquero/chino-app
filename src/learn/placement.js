@@ -5,7 +5,7 @@ import { addToReview } from '../srs.js';
 import storage from '../storage.js';
 import { fetchData } from '../data-url.js';
 import { ensureExamStyles } from './exam.js';
-import { createPlacement, nextQuestion, recordAnswer, estimateLevel, recommendStart } from './placement-gen.js';
+import { createPlacement, nextQuestion, recordAnswer, estimateLevel, recommendStart, normalizeHistory } from './placement-gen.js';
 
 export const titleKey = 'placement.title';
 export const appendHistory = (history, entry) => [...(Array.isArray(history) ? history : []), entry];
@@ -26,7 +26,7 @@ async function loadData() {
 
 export async function render(container, ctx = {}) {
   ensureExamStyles(container.ownerDocument ?? document);
-  const state = { phase: 'setup', answers: [], chosen: [], exam: null, result: null, data: null, history: [], error: false, saving: false };
+  const state = { phase: 'setup', answers: [], chosen: [], exam: null, result: null, data: null, history: [], loadError: false, startError: false, saveError: false, saving: false };
   let alive = true;
   const current = () => state.exam ? nextQuestion(state.exam, state.answers) : null;
   const historyView = () => h('p', { class: 'exam-hint', text: state.history.length ? t('placement.historyLine', { entries: state.history.map(({ date, level }) => `${new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date))}: ${levelLabel(level)}`).join(' → ') }) : t('placement.noHistory') });
@@ -41,15 +41,16 @@ export async function render(container, ctx = {}) {
     return h('section', { class: 'card exam-setup' },
       h('h2', { tabindex: '-1', 'data-focus': '', text: t('placement.title') }),
       h('p', { text: t('placement.intro') }), historyView(),
-      state.error ? h('p', { role: 'alert', text: t('placement.error') }) : null,
+      state.loadError ? h('p', { role: 'alert', text: t('placement.error') }) : null,
+      state.startError ? h('p', { role: 'alert', text: t('placement.startError') }) : null,
       h('button', { type: 'button', class: 'btn primary', text: t('placement.start'), disabled: !state.data, onclick: start }));
   }
   function start() {
     try {
       state.exam = createPlacement({ ...state.data, seed: Date.now(), playable: canSpeak });
-      state.answers = []; state.chosen = []; state.phase = 'question'; state.error = false;
+      state.answers = []; state.chosen = []; state.phase = 'question'; state.startError = false;
       draw();
-    } catch { state.error = true; draw(); }
+    } catch { state.startError = true; draw(); }
   }
   async function answer(response) {
     const question = current();
@@ -61,7 +62,12 @@ export async function render(container, ctx = {}) {
     state.result = estimateLevel(state.answers);
     state.recommendation = recommendStart(state.result, state.data.lessons);
     state.history = appendHistory(state.history, { date: new Date().toISOString(), level: state.result.level });
-    try { await storage.set('progress', HISTORY_KEY, state.history); } catch { state.error = true; }
+    try {
+      await storage.set('progress', HISTORY_KEY, state.history);
+      state.saveError = false;
+    } catch {
+      state.saveError = true;
+    }
     state.phase = 'result'; state.saving = false;
     draw();
     // All-skipped is not an estimate: no points, no streak day (hallazgo 1).
@@ -119,12 +125,12 @@ export async function render(container, ctx = {}) {
       list.append(h('li', {}, h('span', { text: `${word.hanzi} · ${word.pinyin} · ${word.english}` }), add));
     }
     section.append(list, historyView());
-    if (state.error) section.append(h('p', { role: 'alert', text: t('placement.historyError') }));
+    if (state.saveError) section.append(h('p', { role: 'alert', text: t('placement.historyError') }));
     section.append(h('button', { type: 'button', class: 'btn primary', text: t('placement.again'), onclick: () => { state.phase = 'setup'; draw(); } }), h('button', { type: 'button', class: 'btn', text: t('placement.back'), onclick: () => ctx.navigate?.('learn') }));
     return section;
   }
   reset(container).append(h('p', { text: t('common.loading') }));
-  try { [state.data, state.history] = await Promise.all([loadData(), storage.get('progress', HISTORY_KEY).then((value) => Array.isArray(value) ? value : [])]); } catch { state.error = true; }
+  try { [state.data, state.history] = await Promise.all([loadData(), storage.get('progress', HISTORY_KEY).then(normalizeHistory)]); } catch { state.loadError = true; }
   draw();
   container.placementApi = { state: () => ({ phase: state.phase, current: current(), result: state.result, count: state.answers.length }) };
   return () => { alive = false; };

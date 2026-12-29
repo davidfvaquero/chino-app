@@ -131,6 +131,20 @@ export function createPlacement({ seed = 1, hskByLevel, sentences = [], playable
   return { size: SIZE, banks };
 }
 
+// History rows: the store is synced, so another device (or an old version) can
+// leave anything here. One bad row used to blank the whole screen (hallazgo 10).
+export function normalizeHistory(value) {
+  const rows = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const row of rows) {
+    const at = row?.date == null ? NaN : new Date(row.date).getTime();
+    const level = Number(row?.level);
+    if (!Number.isFinite(at) || !Number.isInteger(level) || level < 0 || level > 6) continue;
+    out.push({ date: new Date(at).toISOString(), level });
+  }
+  return out;
+}
+
 export function nextQuestion(exam, answers = []) {
   if (answers.length >= exam.size) return null;
   const last = answers.at(-1);
