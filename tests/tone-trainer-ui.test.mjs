@@ -419,6 +419,8 @@ test('terminar sin contestar no dispara la lección: ni puntos ni racha (hallazg
     assert.equal(lesson()[0].detail.examLevel, 'tone-trainer');
     assert.equal(lesson()[0].detail.level, undefined);
     assert.equal(lesson()[0].detail.total, 1);
+    // It says it is practice, so gamification files it under `practice_done`.
+    assert.equal(lesson()[0].detail.practice, true);
   } finally {
     speech.restore();
     restoreFetch();
@@ -435,7 +437,9 @@ test('el teclado no le roba Enter a los botones y el foco sigue la ronda (hallaz
     // Focus a tone, pick it with the keyboard: the focus lands on the next
     // column instead of going back to the top of the page.
     let columns = all(container, '.tt-col');
-    for (let guard = 0; columns.length < 2 && guard < 10; guard += 1) {
+    // The session order is random: 10 tries left a 1-in-60 chance of only
+    // one-syllable words (the full suite hit it once). 60 tries is not luck.
+    for (let guard = 0; columns.length < 2 && guard < 60; guard += 1) {
       pick(container, currentTones(container));
       next(container);
       columns = all(container, '.tt-col');
