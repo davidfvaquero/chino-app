@@ -849,3 +849,28 @@ test('M1: cerrar sesion vacia sellos, borrados y cola del motor de sincronizacio
   assert.deepEqual(state.deleted, {}, 'sin borrados de la cuenta anterior');
   assert.deepEqual(state.queue, [], 'sin claves pendientes');
 });
+
+// --------------------------------------------------------------------------
+// N5 (REVIEW-thermo-cuentas-ronda-3): one placement exam on each device must
+// end up as TWO results everywhere once they sync, not as the longest side.
+// --------------------------------------------------------------------------
+
+test('N5: un examen de nivel en cada aparato sobrevive a la sincronizacion', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 2000);
+
+  const a1 = { date: '2026-12-01T10:00:00.000Z', level: 2 };
+  const b1 = { date: '2026-12-02T10:00:00.000Z', level: 3 };
+  await A.store.set('progress', 'placement:history', [a1]);
+  await B.store.set('progress', 'placement:history', [b1]);
+
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal((await B.sync.syncNow()).ok, true);
+  assert.equal((await A.sync.syncNow()).ok, true);
+
+  const expected = [a1, b1];
+  assert.deepEqual(await A.store.get('progress', 'placement:history'), expected, 'A conserva los dos');
+  assert.deepEqual(await B.store.get('progress', 'placement:history'), expected, 'B tambien');
+  assert.deepEqual(server.rows.get(idOf('progress', 'placement:history')).value, expected, 'y el servidor');
+});

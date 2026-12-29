@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeRecord, mergeAll, recordKey, SYNC_STORES } from '../src/sync/merge.js';
+import { mergeRecord, mergeAll, recordKey, SYNC_STORES, mergeProgressList } from '../src/sync/merge.js';
 
 const blob = (over = {}) => ({ store: 'settings', key: 'theme', value: 'light', updated_at: 100, deleted: false, ...over });
 const card = (reviews, updated_at, key = 'd1') => ({
@@ -107,4 +107,35 @@ test('two devices, many keys: a realistic merge picks the right winner per key',
   assert.equal(byKey.get(recordKey({ store: 'srs', key: 'd1' })).value.reviews, 7, 'more reviews wins despite older stamp');
   assert.equal(byKey.get(recordKey({ store: 'srs', key: 'd2' })).value.reviews, 5);
   assert.equal(byKey.get(recordKey(blob({ key: 'dailyGoal' }))).value, 20, 'newer local setting kept');
+});
+
+// --------------------------------------------------------------------------
+// N5 (REVIEW-thermo-cuentas-ronda-3): the union of two progress lists must not
+// be trimmed. Two devices doing a placement exam each used to end with 1.
+// --------------------------------------------------------------------------
+
+const exam = (date, level) => ({ date, level });
+
+test('mergeProgressList keeps the union of two placement histories', () => {
+  const a1 = exam('2026-12-01T10:00:00.000Z', 2);
+  const b1 = exam('2026-12-02T10:00:00.000Z', 3);
+  assert.equal(mergeProgressList([a1], [b1]).length, 2, '1 + 1 = 2, not the longest side');
+  assert.deepEqual(mergeProgressList([a1], [b1]), [a1, b1], 'ordered by date');
+});
+
+test('mergeProgressList does not drop the older entry when the lists overlap', () => {
+  const a1 = exam('2026-12-01T10:00:00.000Z', 2);
+  const a2 = exam('2026-12-02T10:00:00.000Z', 3);
+  const b1 = exam('2026-12-03T10:00:00.000Z', 4);
+  const merged = mergeProgressList([a1, a2], [a1, b1]);
+  assert.equal(merged.length, 3, 'a1 + a2 + b1 (a1 only once)');
+  assert.deepEqual(merged, [a1, a2, b1], 'a1 survives and order is by date');
+});
+
+test('mergeProgressList de-duplicates equal entries and is order-independent', () => {
+  const a1 = exam('2026-12-01T10:00:00.000Z', 2);
+  const b1 = exam('2026-12-02T10:00:00.000Z', 3);
+  assert.deepEqual(mergeProgressList([a1, b1], [a1]), mergeProgressList([a1], [a1, b1]));
+  assert.deepEqual(mergeProgressList([a1], [b1]), [a1, b1]);
+  assert.deepEqual(mergeProgressList([b1], [a1]), [a1, b1], 'same result either direction');
 });

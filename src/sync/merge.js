@@ -147,16 +147,17 @@ export function mergeGamification(local, remote) {
 
 /**
  * Progress lists (placement history, hanzi alternates): union, de-duplicated by
- * value and ordered by date/day so every device keeps the same list. The length
- * never grows past the longest side (the app trims these lists itself).
+ * value and ordered by date/day so every device keeps the same list.
+ * No trimming: nothing in the app caps these lists, so a `slice` here only
+ * dropped real results (two placement exams, one per device, merged to one —
+ * REVIEW-thermo-cuentas-ronda-3 N5). A future cap belongs in the list's owner.
  */
 export function mergeProgressList(local, remote) {
   if (!Array.isArray(local) || !Array.isArray(remote)) return null;
   const seen = new Map();
   for (const item of [...local, ...remote]) seen.set(JSON.stringify(item), item);
   const when = (item) => String(item?.date ?? item?.day ?? '');
-  const list = [...seen.values()].sort((x, y) => when(x).localeCompare(when(y)));
-  return list.slice(-Math.max(local.length, remote.length));
+  return [...seen.values()].sort((x, y) => when(x).localeCompare(when(y)));
 }
 
 /** Value merger per store (only for two live records of the same key). */
