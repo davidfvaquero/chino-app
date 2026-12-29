@@ -3,6 +3,7 @@
     "remaining": "{count} due",
     "showAnswer": "Show answer",
     "audio": "Play audio",
+    "audioShort": "Listen",
     "audioUnavailable": "Audio is not available in this browser",
     "rate": "How well did you know it?",
     "ratings": {

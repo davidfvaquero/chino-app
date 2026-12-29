@@ -23,9 +23,15 @@ test('every review mode has a one-line hint in both languages', () => {
   assert.deepEqual(Object.keys(es.reviewMode.hint).sort(), Object.keys(en.reviewMode.hint).sort());
 });
 
-test('the review screen builds the hint key from the mode (no static literal)', () => {
+test('the review screen labels its modes from the locale shards (compact picker)', () => {
+  const en = readJson(new URL('../src/locales/en.d/review-modes.json', import.meta.url));
+  const es = readJson(new URL('../src/locales/es.d/review-modes.json', import.meta.url));
+  for (const mode of REVIEW_MODES) {
+    assert.ok(en.reviewMode.mode[mode]?.trim(), `en label missing for ${mode}`);
+    assert.ok(es.reviewMode.mode[mode]?.trim(), `es label missing for ${mode}`);
+  }
   const source = src('src/screens/review.js');
-  assert.match(source, /hintKey\s*=\s*\(mode\)/);
+  assert.match(source, /REVIEW_MODES\.map\(/);
   assert.match(source, /class: 'hint'/);
 });
 

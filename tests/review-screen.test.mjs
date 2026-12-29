@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { previewIntervals, intervalText, titleKey, render } from '../src/screens/review.js';
+import { previewIntervals, intervalText, titleKey, render, ratingFromKey } from '../src/screens/review.js';
 import { grade, DAY_MS, newCardState, DEFAULT_EASE } from '../src/srs.js';
 
 const T0 = 1_700_000_000_000;
@@ -26,6 +26,16 @@ const shell = readJson(new URL('../src/locales/en.json', import.meta.url));
 test('module keeps the screen contract', () => {
   assert.equal(titleKey, 'screens.review.title');
   assert.equal(typeof render, 'function');
+});
+
+test('keyboard shortcuts 1-4 map to again/hard/good/easy and nothing else', () => {
+  assert.equal(ratingFromKey('1'), 'again');
+  assert.equal(ratingFromKey('2'), 'hard');
+  assert.equal(ratingFromKey('3'), 'good');
+  assert.equal(ratingFromKey('4'), 'easy');
+  assert.equal(ratingFromKey('5'), null);
+  assert.equal(ratingFromKey(' '), null);
+  assert.equal(ratingFromKey('Enter'), null);
 });
 
 test('a brand new card shows four different real intervals: 1 min / 10 min / 1 d / 4 d', () => {

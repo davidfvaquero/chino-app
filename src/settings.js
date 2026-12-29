@@ -19,6 +19,8 @@
  *   the review session introduces; the rest wait for the following days.
  * Lesson words to review: boolean (default true). When true, finishing a
  *   lesson adds its vocabulary to the review deck (addToReview, idempotent).
+ * Review audio: boolean (default true). When true, the review card plays its
+ *   audio as soon as it is shown; the card keeps a repeat button either way.
  * Reading level: 'hsk1' | 'hsk2' | 'hsk3' (default 'hsk1'), the last level
  *   opened on the Read screen
  * HSK version: '2.0' | '3.0' (default '3.0', the official syllabus). Chooses
@@ -43,6 +45,7 @@ export const DEFAULTS = {
   dailyGoal: 20,
   newPerDay: 15,
   reviewFromLessons: true,
+  reviewAudio: true,
   readingLevel: 'hsk1',
   hskVersion: '3.0',
 };
@@ -55,6 +58,7 @@ const ALLOWED = {
   dailyGoal: [10, 20, 30, 50],
   newPerDay: [5, 10, 15, 20, 30, 50],
   reviewFromLessons: [true, false],
+  reviewAudio: [true, false],
   readingLevel: ['hsk1', 'hsk2', 'hsk3'],
   hskVersion: ['2.0', '3.0'],
 };

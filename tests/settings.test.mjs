@@ -76,7 +76,7 @@ const settingsModule = await import('../src/settings.js');
 const { getSettings, setSetting, applySettings, DEFAULTS } = settingsModule;
 
 test('DEFAULTS exports expected keys and values', () => {
-  assert.deepEqual(Object.keys(DEFAULTS).sort(), ['dailyGoal', 'fontScale', 'hskVersion', 'newPerDay', 'pinyin', 'readingLevel', 'reviewFromLessons', 'theme', 'toneColors']);
+  assert.deepEqual(Object.keys(DEFAULTS).sort(), ['dailyGoal', 'fontScale', 'hskVersion', 'newPerDay', 'pinyin', 'readingLevel', 'reviewAudio', 'reviewFromLessons', 'theme', 'toneColors']);
   assert.equal(DEFAULTS.theme, 'auto');
   assert.equal(DEFAULTS.fontScale, 1);
   assert.equal(DEFAULTS.toneColors, true);
@@ -84,6 +84,7 @@ test('DEFAULTS exports expected keys and values', () => {
   assert.equal(DEFAULTS.dailyGoal, 20);
   assert.equal(DEFAULTS.newPerDay, 15, 'daily cap of new cards defaults to 15');
   assert.equal(DEFAULTS.reviewFromLessons, true, 'lesson words go to review by default');
+  assert.equal(DEFAULTS.reviewAudio, true, 'review cards play their audio by default');
 });
 
 test('setSetting validates newPerDay (integers from the list) and reviewFromLessons (boolean)', async () => {
@@ -98,6 +99,10 @@ test('setSetting validates newPerDay (integers from the list) and reviewFromLess
   await setSetting('reviewFromLessons', false);
   assert.equal((await getSettings()).reviewFromLessons, false);
   await setSetting('reviewFromLessons', true);
+  await assert.rejects(() => setSetting('reviewAudio', 'on'), /Invalid value/);
+  await setSetting('reviewAudio', false);
+  assert.equal((await getSettings()).reviewAudio, false);
+  await setSetting('reviewAudio', true);
 });
 
 test('getSettings returns defaults when storage is empty', async () => {

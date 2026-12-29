@@ -68,7 +68,6 @@ const KEY = {
   hint: 'reviewMode.hint',
 };
 const modeKey = (mode) => `reviewMode.mode.${mode}`;
-const hintKey = (mode) => `${KEY.hint}.${mode}`;
 
 /** Pure: how many days each rating would push the card out (fractional while
  * it is on a learning step of minutes). `{again, hard, good, easy}` — the
@@ -97,6 +96,12 @@ export function intervalText(days) {
 /** Pure: coerce any stored value into one of REVIEW_MODES. */
 export function normalizeMode(mode) {
   return REVIEW_MODES.includes(mode) ? mode : DEFAULT_REVIEW_MODE;
+}
+
+/** Pure: keyboard shortcut key ("1".."4") -> rating, or null. */
+const RATING_KEYS = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' };
+export function ratingFromKey(key) {
+  return RATING_KEYS[String(key)] ?? null;
 }
 
 /** Pure: tone numbers of every syllable, joined ("nǐ hǎo" -> "3-3"). */
@@ -198,6 +203,7 @@ export function render(container, ctx = {}) {
     filter: null, counts: {}, saved: null,
     mode: DEFAULT_REVIEW_MODE, checked: false, input: '', answer: null,
     settings: {}, newToday: 0, newLimit: DEFAULT_NEW_PER_DAY, skippedNew: 0,
+    cardSeq: 0, audioKey: '',
   };
   const go = (path) =>
     typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`);
@@ -230,6 +236,7 @@ export function render(container, ctx = {}) {
     state.checked = false;
     state.input = '';
     state.answer = null;
+    state.audioKey = '';
     paint();
 
     const now = Date.now();
@@ -277,26 +284,21 @@ export function render(container, ctx = {}) {
     load();
   }
 
-  function paintModeBar() {
-    return h(
-      'div',
-      { class: 'review-modes', role: 'group', 'aria-label': t(KEY.label) },
+  /** Compact mode selector: the four modes folded into one picker (44px tall). */
+  function paintModeSelect() {
+    const select = h(
+      'select',
+      {
+        class: 'field rv-mode-select',
+        'aria-label': t(KEY.label),
+        onchange: (e) => setMode(e.target.value),
+      },
       ...REVIEW_MODES.map((mode) =>
-        h(
-          'div',
-          { class: 'stack', style: 'flex: 1 1 100%' },
-          h('button', {
-            type: 'button',
-            class: 'chip',
-            'aria-pressed': state.mode === mode ? 'true' : 'false',
-            dataset: { mode },
-            text: t(modeKey(mode)),
-            onclick: () => setMode(mode),
-          }),
-          h('span', { class: 'hint', text: t(hintKey(mode)) }),
-        ),
+        h('option', { value: mode, selected: mode === state.mode }, t(modeKey(mode))),
       ),
     );
+    select.value = state.mode;
+    return select;
   }
 
   function paintPicker() {
@@ -314,7 +316,7 @@ export function render(container, ctx = {}) {
         onclick: () => pick({ source: src }),
       });
     root.append(
-      paintModeBar(),
+      h('div', { class: 'rv-top' }, paintModeSelect()),
       h('h2', { text: t('reviewFilter.title') }),
       h(
         'div',
@@ -335,37 +337,23 @@ export function render(container, ctx = {}) {
     if (state.filter === null) return paintPicker();
     if (!state.ready) return root.append(h('p', { class: 'muted', text: t('reviewFilter.loading') }));
 
-    // P2-6: the mode chips are noise when nothing is due, so only show them
-    // while there is a card to review.
+    // The mode picker is noise when nothing is due, so it only shows with a card.
     const card = state.queue[0];
-    if (card) {
-      root.append(paintModeBar());
-      return paintCard(card);
-    }
+    if (card) return paintCard(card);
     return paintEnd();
   }
 
   function audioButton(hanzi) {
     return h('button', {
       type: 'button',
-      class: 'btn ghost sm',
-      text: t('review.audio'),
+      class: 'btn ghost sm rv-audio',
+      text: t('review.audioShort'),
+      'aria-label': t('review.audio'),
       onclick: async () => {
         const result = await speak(hanzi);
         if (!result.ok) notice('review.audioUnavailable');
       },
     });
-  }
-
-  function paintBack(pinyin, defs, hanzi) {
-    return h(
-      'div',
-      { class: 'card rv-card' },
-      ...(hanzi ? [hanziCell(hanzi, 'lg')] : []),
-      h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }),
-      ...(defs.length ? [h('p', { class: 'rv-defs', text: defs.join('; ') })] : []),
-      ...(hanzi ? [audioButton(hanzi)] : []),
-    );
   }
 
   function paintRatings(card, suggested) {
@@ -376,7 +364,7 @@ export function render(container, ctx = {}) {
         'aria-label': t('review.rate'),
         class: 'rv-ratings',
       },
-        ...RATINGS.map((rating) => {
+        ...RATINGS.map((rating, i) => {
           const { key, params } = intervalText(preview[rating]);
           const isSuggested = suggested === rating;
           return h(
@@ -385,6 +373,7 @@ export function render(container, ctx = {}) {
               type: 'button',
               class: `btn rv-rate${isSuggested ? ' is-suggested' : ''}`,
               dataset: { rating },
+              'aria-keyshortcuts': String(i + 1),
               onclick: () => rate(card, rating),
             },
             h('span', { text: t(`review.ratings.${rating}`) }),
@@ -411,6 +400,7 @@ export function render(container, ctx = {}) {
     paint();
   }
 
+  /** Pinyin mode body: the input, or the graded feedback once checked. */
   function paintTyping(card, pinyin, defs) {
     if (!state.checked) {
       const input = h('input', {
@@ -422,44 +412,87 @@ export function render(container, ctx = {}) {
         spellcheck: 'false',
         'aria-label': t(KEY.answerLabel),
         placeholder: t(KEY.answerPlaceholder),
+        oninput: (e) => {
+          state.input = e.target.value;
+        },
+        onkeydown: (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitAnswer(card, e.target.value);
+          }
+        },
       });
       input.value = state.input ?? '';
-      const submit = () => submitAnswer(card, input.value);
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          submit();
-        }
-      });
-      root.append(
-        h(
-          'div',
-          { class: 'stack' },
-          input,
-          h('button', { type: 'button', class: 'btn primary lg block', text: t(KEY.check), onclick: submit }),
-        ),
-      );
       if (typeof setTimeout === 'function') {
         setTimeout(() => {
           if (state.alive) input.focus();
         }, 0);
       }
-      return;
+      return [input];
     }
 
     const { match, toneMatch } = state.answer ?? { match: false, toneMatch: false };
     const cls = match ? (toneMatch ? 'is-correct' : 'is-close') : 'is-wrong';
     const text = match ? (toneMatch ? t(KEY.correct) : t(KEY.close)) : t(KEY.wrong);
-    root.append(
-      h(
-        'div',
-        { class: 'card rv-card' },
-        h('p', { class: `review-feedback ${cls}`, text }),
-        h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }),
-        ...(defs.length ? [h('p', { class: 'rv-defs', text: defs.join('; ') })] : []),
-      ),
-      ...paintRatings(card, match ? 'good' : 'again'),
-    );
+    return [
+      h('p', { class: `review-feedback ${cls}`, text }),
+      h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }),
+      ...(defs.length ? [h('p', { class: 'rv-defs', text: defs.join('; ') })] : []),
+    ];
+  }
+
+  function showAnswer() {
+    if (state.flipped) return;
+    state.flipped = true;
+    paint();
+  }
+
+  /** A rating can be given once the answer (and feedback, in pinyin mode) is up. */
+  function ratingsVisible() {
+    return state.mode === 'pinyin' ? state.checked : state.flipped;
+  }
+
+  /** Fixed thumb bar: the one action for this card, always on screen. */
+  function paintBar(card) {
+    const bar = h('div', { class: 'rv-bar' });
+    if (state.mode === 'pinyin' && !state.checked) {
+      bar.append(h('button', {
+        type: 'button',
+        class: 'btn primary lg block',
+        text: t(KEY.check),
+        onclick: () => submitAnswer(card, state.input ?? ''),
+      }));
+      return bar;
+    }
+    if (!ratingsVisible()) {
+      bar.append(h('button', {
+        type: 'button',
+        class: 'btn primary lg block',
+        text: t('review.showAnswer'),
+        'aria-keyshortcuts': 'Space',
+        onclick: showAnswer,
+      }));
+      return bar;
+    }
+    const suggested = state.mode === 'pinyin' ? (state.answer?.match ? 'good' : 'again') : null;
+    bar.append(...paintRatings(card, suggested));
+    return bar;
+  }
+
+  /**
+   * Play the card's audio the first time it is shown (setting reviewAudio,
+   * default on). In reverse mode the hanzi IS the answer, so it waits for the
+   * flip instead of giving it away.
+   */
+  function maybeAutoSpeak(card) {
+    if (state.settings?.reviewAudio === false) return;
+    if (!state.flipped && state.mode === 'reverse') return;
+    const hanzi = card.hanzi ?? card.simp ?? '';
+    if (!hanzi) return;
+    const key = `${state.cardSeq}:${card.id}`;
+    if (state.audioKey === key) return;
+    state.audioKey = key;
+    Promise.resolve(speak(hanzi)).catch(() => {});
   }
 
   function paintCard(card) {
@@ -469,49 +502,55 @@ export function render(container, ctx = {}) {
       : null;
     const defs = meaningEs ?? card.defs ?? card.english ?? [];
     const pinyin = card.pinyin ?? '';
-    const remaining = state.queue.length;
     const reverse = state.mode === 'reverse';
     const typing = state.mode === 'pinyin';
+    const front = !state.flipped;
+
+    const parts = [];
+    if (reverse && front) {
+      parts.push(h('p', { class: 'rv-meaning', text: defs.length ? defs.join('; ') : hanzi }));
+    }
+    if (!reverse || !front) parts.push(hanziCell(hanzi, 'lg'));
+    if (!front) {
+      parts.push(h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }));
+      if (defs.length) parts.push(h('p', { class: 'rv-defs', text: defs.join('; ') }));
+    }
+    if (typing) parts.push(...paintTyping(card, pinyin, defs));
 
     root.append(
       h(
         'div',
         { class: 'rv-top' },
-        h('span', { class: 'pill', text: t('review.remaining', { count: remaining }) }),
-        reverse ? h('span') : audioButton(hanzi),
+        h('span', { class: 'pill', text: t('review.remaining', { count: state.queue.length }) }),
+        paintModeSelect(),
+        audioButton(hanzi),
       ),
+      h('div', { class: 'card rv-card rv-card-area' }, ...parts),
+      paintBar(card),
     );
+    maybeAutoSpeak(card);
+  }
 
-    if (reverse) {
-      root.append(
-        h(
-          'div',
-          { class: 'card rv-card' },
-          h('p', { class: 'rv-meaning', text: defs.length ? defs.join('; ') : '' }, ...(defs.length ? [] : [h('span', { lang: 'zh-Hans', text: hanzi })])),
-        ),
-      );
-    } else {
-      root.append(h('div', { class: 'card rv-card' }, hanziCell(hanzi, 'lg')));
-    }
-
-    if (typing) return paintTyping(card, pinyin, defs);
-
-    if (!state.flipped) {
-      root.append(
-        h('button', {
-          type: 'button',
-          class: 'btn primary lg block',
-          text: t('review.showAnswer'),
-          onclick: () => {
-            state.flipped = true;
-            paint();
-          },
-        }),
-      );
+  /** Keyboard: 1-4 rate, Space shows the answer (typing keeps its keys). */
+  function onKeydown(e) {
+    if (!state.alive || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const target = e.target;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+    const card = state.queue[0];
+    if (!card) return;
+    const rating = ratingFromKey(e.key);
+    if (rating) {
+      if (!ratingsVisible()) return;
+      e.preventDefault();
+      rate(card, rating);
       return;
     }
-
-    root.append(paintBack(pinyin, defs, reverse ? hanzi : null), ...paintRatings(card, null));
+    // Space shows the answer; a focused button keeps its native activation.
+    if ((e.key === ' ' || e.code === 'Space') && !state.flipped && state.mode !== 'pinyin' && tag !== 'BUTTON') {
+      e.preventDefault();
+      showAnswer();
+    }
   }
 
   async function rate(card, rating) {
@@ -539,6 +578,7 @@ export function render(container, ctx = {}) {
     state.checked = false;
     state.input = '';
     state.answer = null;
+    state.cardSeq += 1;
     state.busy = false;
     paint();
   }
@@ -588,8 +628,10 @@ export function render(container, ctx = {}) {
     );
   }
 
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeydown);
   init();
   return () => {
     state.alive = false;
+    if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeydown);
   };
 }

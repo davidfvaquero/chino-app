@@ -65,6 +65,7 @@ export async function render(container, ctx) {
     // Review: daily cap of new cards + lesson words into review
     main.append(renderNewPerDaySection(settings.newPerDay));
     main.append(renderReviewFromLessonsSection(settings.reviewFromLessons));
+    main.append(renderReviewAudioSection(settings.reviewAudio));
 
     // HSK version (level labels and vocabulary list)
     main.append(renderHskVersionSection(settings.hskVersion));
@@ -217,6 +218,22 @@ export async function render(container, ctx) {
       'aria-labelledby': 'settings-reviewFromLessons-title',
       text: `${t('settings.reviewFromLessons.title')}: ${t(current ? 'settings.reviewFromLessons.on' : 'settings.reviewFromLessons.off')}`,
       onclick: () => setSetting('reviewFromLessons', !current),
+    }));
+    return section;
+  }
+
+  function renderReviewAudioSection(current) {
+    const section = h('section', { class: 'card' });
+    section.append(h('h2', { id: 'settings-reviewAudio-title', text: t('settings.reviewAudio.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.reviewAudio.hint') }));
+    section.append(h('button', {
+      type: 'button',
+      class: 'chip',
+      'data-action': 'settings-reviewAudio',
+      'aria-pressed': String(current),
+      'aria-labelledby': 'settings-reviewAudio-title',
+      text: `${t('settings.reviewAudio.title')}: ${t(current ? 'settings.reviewAudio.on' : 'settings.reviewAudio.off')}`,
+      onclick: () => setSetting('reviewAudio', !current),
     }));
     return section;
   }

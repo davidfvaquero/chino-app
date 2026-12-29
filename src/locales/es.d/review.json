@@ -3,6 +3,7 @@
     "remaining": "{count} pendientes",
     "showAnswer": "Ver respuesta",
     "audio": "Reproducir audio",
+    "audioShort": "Oír",
     "audioUnavailable": "El audio no está disponible en este navegador",
     "rate": "¿Qué tal la sabías?",
     "ratings": {

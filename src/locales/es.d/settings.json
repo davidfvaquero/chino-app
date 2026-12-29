@@ -45,6 +45,12 @@
       "on": "Sí",
       "off": "No"
     },
+    "reviewAudio": {
+      "title": "Audio automático en el repaso",
+      "hint": "Al aparecer una tarjeta con audio, suena sola. Siempre puedes repetirlo con el botón «Oír».",
+      "on": "Sí",
+      "off": "No"
+    },
     "hskVersion": {
       "title": "Versión de HSK",
       "hint": "Qué lista usan las etiquetas de nivel y la pantalla de vocabulario HSK. Las lecciones siguen el HSK 2.0.",

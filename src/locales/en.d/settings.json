@@ -45,6 +45,12 @@
       "on": "On",
       "off": "Off"
     },
+    "reviewAudio": {
+      "title": "Automatic audio in review",
+      "hint": "A card with audio plays as soon as it appears. You can always replay it with the Listen button.",
+      "on": "On",
+      "off": "Off"
+    },
     "hskVersion": {
       "title": "HSK version",
       "hint": "Which word list the level labels and the HSK vocabulary screen use. Lessons still follow HSK 2.0.",
