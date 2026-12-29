@@ -49,6 +49,19 @@ const emptyState = () => ({ updatedAt: {}, deleted: {}, lastSync: null, queue: [
 const NOT_CONFIGURED = { ok: false, reason: 'not-configured' };
 
 /**
+ * JSON with object keys sorted. The server stores `value` as Postgres `jsonb`,
+ * which does NOT keep key order, so a plain `JSON.stringify` would call every
+ * pulled row different and re-upload it on every sync.
+ */
+const canonical = (value) => {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+};
+
+/**
  * The queue is the set of keys with an unsynced local change (REVIEW-
  * thermo-cuentas 8): ids only, no values — the value is read from the store
  * when it is sent. Older builds queued whole values; those are folded into ids.
@@ -250,7 +263,7 @@ export function createSync({
           if (state.updatedAt[id] !== original.at) continue;
           const same = back &&
             back.deleted === original.deleted &&
-            JSON.stringify(back.value ?? null) === JSON.stringify(original.value ?? null);
+            canonical(back.value ?? null) === canonical(original.value ?? null);
           if (same) {
             state.queue = state.queue.filter((item) => item !== id);
             // Adopt the server stamp only when it pulled ours back (clock cap),
@@ -338,11 +351,11 @@ export function createSync({
       // instead of writing stale remote data over it (REVIEW-thermo-cuentas 3).
       const live = await store.get(record.store, record.key);
       const seen = previous && !previous.deleted ? previous.value : undefined;
-      if (JSON.stringify(live) !== JSON.stringify(seen)) continue;
+      if (canonical(live) !== canonical(seen)) continue;
 
       const changed = record.deleted
         ? Boolean(previous)
-        : !previous || JSON.stringify(previous.value) !== JSON.stringify(record.value);
+        : !previous || canonical(previous.value) !== canonical(record.value);
       if (record.deleted) await store.remove(record.store, record.key, { origin: 'sync' });
       else if (changed) await store.set(record.store, record.key, record.value, { origin: 'sync' });
       if (changed) applied += 1;
@@ -375,7 +388,7 @@ export function createSync({
         // a newer server row): it has to go back up. Before, only a key that
         // was already queued was re-sent, so a merged winner stayed on this
         // device and the two sides diverged for good (REVIEW-thermo-cuentas N1).
-        const same = JSON.stringify(record.value) === JSON.stringify(remoteRow.value);
+        const same = canonical(record.value) === canonical(remoteRow.value);
         if (same) drop();
         else if (!state.queue.includes(id)) state.queue.push(id);
       }

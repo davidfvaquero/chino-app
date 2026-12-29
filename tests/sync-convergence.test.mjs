@@ -712,6 +712,27 @@ test('N1: no se pisa lo que el otro aparato sube durante el pull; lo fusionado v
   assert.equal(await A.sync.pending(), 0, 'A no deja nada pendiente');
 });
 
+test('N1b: reordenar las claves en el servidor (jsonb) no se toma por un cambio', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+
+  await A.store.set('settings', 'config', { theme: 'dark', fontScale: 1.2, accent: 'blue' });
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal(await A.sync.pending(), 0);
+
+  // Postgres jsonb no conserva el orden de las claves: al bajar la fila puede
+  // venir reordenada. Eso no es un cambio y no debe reenviarse en cada sync.
+  const row = server.rows.get(idOf('settings', 'config'));
+  server.rows.set(idOf('settings', 'config'), {
+    ...row,
+    value: Object.fromEntries(Object.entries(row.value).reverse()),
+  });
+  const before = server.requests.filter((r) => r.method === 'POST').length;
+  assert.equal((await A.sync.syncNow()).ok, true);
+  const posts = server.requests.filter((r) => r.method === 'POST').length - before;
+  assert.equal(posts, 0, 'ningun envio por el reordenado');
+});
+
 test('N3: tras borrar la copia del servidor, B vuelve a subir sus tarjetas y C las recibe', async () => {
   const server = createServer();
   const A = await ready(server, 'A', 1000);
