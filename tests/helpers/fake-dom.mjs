@@ -61,6 +61,7 @@ export function installFakeDom(events = []) {
       }
     }
     getAttribute(name) { return this.attrs[name]; }
+    removeAttribute(name) { delete this.attrs[name]; }
     append(...nodes) {
       for (const node of nodes) {
         if (node && typeof node === 'object') node.parent = this;

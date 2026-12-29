@@ -43,7 +43,14 @@
     "close": "Cerrar",
     "summary": "Has escrito {chars}",
     "summaryNone": "No has escrito ningún hanzi.",
-    "addWritten": "Añadir al repaso",
+    "addWordAndChars": "Añadir la palabra y sus hanzis al repaso",
+    "repeatSolo": "Repetir en modo Solo",
+    "backToCard": "Volver a la palabra del día",
+    "writtenToday": "Escrita hoy ✓",
+    "writtenTimes": {
+      "one": "Escrito 1 vez",
+      "other": "Escrito {n} veces"
+    },
     "written": "Añadidos al repaso ✓"
   }
 }

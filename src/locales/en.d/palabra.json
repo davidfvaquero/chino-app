@@ -43,7 +43,14 @@
     "close": "Close",
     "summary": "You wrote {chars}",
     "summaryNone": "You did not write any hanzi.",
-    "addWritten": "Add to review",
+    "addWordAndChars": "Add the word and its characters to review",
+    "repeatSolo": "Repeat in Solo mode",
+    "backToCard": "Back to the word of the day",
+    "writtenToday": "Written today ✓",
+    "writtenTimes": {
+      "one": "Written once",
+      "other": "Written {n} times"
+    },
     "written": "Added to review ✓"
   }
 }

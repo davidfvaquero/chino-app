@@ -137,3 +137,38 @@ export function wordCard({ word, entry = null, chars = [] } = {}) {
 export function joinWritten(chars) {
   return (Array.isArray(chars) ? chars : []).filter(Boolean).join(', ');
 }
+
+/* ------------------------------------------------ escritura (memorizar) --- */
+
+/** Clave (ajustes) del registro «Escrita hoy»: `{ day, words }`. */
+export const WRITTEN_TODAY_KEY = 'wotdWritten';
+
+/**
+ * Suma una escritura al contador de un hanzi: `{ [hanzi]: { ok, bad } }`.
+ * `kind` es 'ok' (lo terminó) o 'bad' (trazo fallido / intento «Solo» con
+ * errores). Devuelve un mapa nuevo; el que entra no se toca.
+ */
+export function countWrite(counts, hanzi, kind = 'ok') {
+  const map = counts && typeof counts === 'object' ? counts : {};
+  const current = map[hanzi] ?? {};
+  const next = { ok: Number(current.ok) || 0, bad: Number(current.bad) || 0 };
+  if (kind === 'bad') next.bad += 1;
+  else next.ok += 1;
+  return { ...map, [hanzi]: next };
+}
+
+/** Cuántas veces se ha escrito bien ese hanzi («Escrito N veces»). */
+export function writtenTimes(counts, hanzi) {
+  return Number(counts?.[hanzi]?.ok) || 0;
+}
+
+/** Registro de «Escrita hoy»: `{ day, words: [...] }` con la palabra añadida. */
+export function markWrittenToday(record, word, day) {
+  const words = record?.day === day && Array.isArray(record.words) ? record.words : [];
+  return { day, words: words.includes(word) ? words : [...words, word] };
+}
+
+/** true si esa palabra ya se escribió hoy (la tarjeta enseña «Escrita hoy ✓»). */
+export function isWrittenToday(record, word, day) {
+  return Boolean(record?.day === day && Array.isArray(record.words) && record.words.includes(word));
+}

@@ -4,14 +4,15 @@
  * medianas, animación al terminar y teclado (Enter/Espacio escribe el trazo
  * actual con el lienzo enfocado).
  *
- * createWritingBoard({ set, hanzi, onComplete, onReset }) ->
+ * createWritingBoard({ set, hanzi, mode, onComplete, onReset, onMiss }) ->
  *   { element, reset(), focus(), dispose() }
  * `set` es lo que devuelve loadStrokes(): { strokes: [svgPath], medians: [[[x,y]]] }.
+ * `mode` ('guided' | 'hint' | 'solo') es el modo con el que empieza el lienzo;
+ * por defecto 'guided'. `onComplete({hanzi, mode})` al acabar el hanzi y
+ * `onMiss()` en cada trazo fallido o intento «Solo» con errores (para contar
+ * cuántas veces se escribe bien o mal).
  * Los textos son los de `hanziDia.*` (mismos modos y mensajes que la pantalla
  * antigua); el CSS sale de hanzi-dia.css.js, que la pantalla ya inyecta.
- *
- * La pantalla del día (src/learn/hanzi-del-dia.js) conserva su copia propia:
- * su flujo depende de la elección diaria y no se toca aquí.
  */
 import { h } from '../dom.js';
 import { t } from '../i18n.js';
@@ -42,12 +43,12 @@ function arrow(median) {
     svgEl('path', { d: 'M 0 0 L -32 -23 L -32 23 Z', transform: `translate(${x} ${y}) rotate(${angle * 180 / Math.PI})` }));
 }
 
-export function createWritingBoard({ set, hanzi, onComplete, onReset } = {}) {
+export function createWritingBoard({ set, hanzi, mode: startMode = 'guided', onComplete, onReset, onMiss } = {}) {
   const suffix = String((boards += 1));
   const modeId = `hanzi-write-mode-${suffix}`;
   const helpId = `hanzi-write-help-${suffix}`;
   let disposed = false;
-  let mode = 'guided';
+  let mode = MODES.includes(startMode) ? startMode : 'guided';
   let strokes = [];
   let pointer = null;
   let live = null;
@@ -59,7 +60,7 @@ export function createWritingBoard({ set, hanzi, onComplete, onReset } = {}) {
   let audio;
 
   const canvas = h('canvas', { width: SIZE, height: SIZE, tabindex: '0', role: 'application', 'aria-describedby': helpId });
-  const ink = canvas.getContext('2d');
+  const ink = canvas.getContext?.('2d') ?? null;
   const guide = svgEl('g', { class: 'hanzi-dia-guide' });
   const accepted = svgEl('g');
   const diagrams = svgEl('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-hidden': 'true' }, accepted, guide);
@@ -69,6 +70,7 @@ export function createWritingBoard({ set, hanzi, onComplete, onReset } = {}) {
   const status = (key, params) => { message.textContent = key ? label(key, params) : ''; };
   const modeSelect = h('select', { class: 'field', id: modeId, onchange: () => { mode = modeSelect.value; resetAttempt(); } },
     ...MODES.map((value) => h('option', { value, text: label(value) })));
+  modeSelect.value = mode;
   const watch = h('button', { type: 'button', class: 'btn sm', text: label('watch'), onclick: () => (animation.state() === 'playing' ? stopAnimation() : playAnimation()) });
   const clear = h('button', { type: 'button', class: 'btn sm', text: label('clear'), onclick: resetAttempt });
   const element = h('div', { class: 'hanzi-dia stack palabra-board' },
@@ -221,12 +223,13 @@ export function createWritingBoard({ set, hanzi, onComplete, onReset } = {}) {
       if (strokes.length < set.strokes.length) { drawInk(); sayProgress(); return; }
       const { errors, score } = gradeAttempt(strokes, set.medians);
       if (!errors) { tick(); finish(); }
-      else { soloScore = score; navigator.vibrate?.(35); drawInk(); sayProgress(); }
+      else { soloScore = score; onMiss?.(); navigator.vibrate?.(35); drawInk(); sayProgress(); }
       return;
     }
     const result = validateStroke(attempt, set.medians[index]);
     if (!result.ok) {
       failures++;
+      onMiss?.();
       hint ||= modeFeedback(mode, { failures }).showHint;
       if (hint) clearTimeout(hintTimer);
       drawGuide();

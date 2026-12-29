@@ -15,6 +15,9 @@
  *   .dict-hsk                "HSK 3.0 · level N (· before HSK M | · new in 3.0)";
  *                            the level list is fetched lazily, one level at a time
  *   .dict-level-filter       results filter, its options follow settings.hskVersion
+ *   .dict-decompose          "Ver sus hanzis" link to #/learn/palabra?q=<word>
+ *                            (only words of 2+ hanzis, the word of the day included)
+ *   .dict-wotd-char          one chip per hanzi of the word of the day, same link
  */
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
@@ -28,6 +31,8 @@ import { fetchData } from '../data-url.js';
 import storage from '../storage.js';
 import { getSettings } from '../settings.js';
 import { levelsFor, lookupTag, hskLabelParts } from '../hsk-levels.js';
+import { localDayNumber } from '../day.js';
+import { isWrittenToday, WRITTEN_TODAY_KEY } from '../learn/palabra-logic.js';
 
 export const titleKey = 'screens.dictionary.title';
 
@@ -56,6 +61,13 @@ const CSS = `
 .dict-example-lang { margin-inline-end: 0.25rem; font-size: var(--fs-sm); }
 .dict-example-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.15rem; }
 .dict-examples-attribution { margin: 0.5rem 0 0; }
+.dict-decompose, .dict-write { text-decoration: none; }
+.dict-wotd-chars { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.5rem; }
+.dict-wotd-char { font-family: var(--font-hanzi); font-size: 1.6rem; text-decoration: none; }
+.dict-wotd-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.dict-wotd-actions > * { flex: 1 1 10rem; justify-content: center; }
+.dict-wotd-written { margin-top: 0.75rem; }
+.dict-other-word { margin-top: 0.5rem; }
 `;
 
 function ensureStyles() {
@@ -142,8 +154,8 @@ async function clearRecentSearches() {
   await saveRecentSearches([]);
 }
 
-/** Get a random word for "word of the day" from HSK 1. */
-async function getWordOfTheDay() {
+/** Get the "word of the day" from HSK 1 (deterministic per day; `offset` = another word). */
+async function getWordOfTheDay(offset = 0) {
   try {
     const list = await fetchData('hsk/1.json');
     const items = list?.items ?? [];
@@ -151,17 +163,76 @@ async function getWordOfTheDay() {
     // Use date-based seed for consistent "word of the day"
     const today = new Date();
     const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
-    const idx = dayOfYear % items.length;
+    const idx = (dayOfYear + Math.max(0, Number(offset) || 0)) % items.length;
     return items[idx];
   } catch {
     return null;
   }
 }
 
+/** `#/learn/palabra` with the word (or one hanzi) already loaded. */
+export function palabraHref(text) {
+  return `${href('learn/palabra')}?q=${encodeURIComponent(text)}`;
+}
+
+/**
+ * «Ver sus hanzis»: a plain link, so the router opens «Descomponer una palabra»
+ * with the word loaded and the browser's back button returns to the dictionary.
+ * Only a word of 2+ hanzis can be broken down (one hanzi is already its card),
+ * so a single hanzi gets no control at all.
+ */
+export function decomposeControl(hanzi, className = 'btn sm') {
+  const chars = [...String(hanzi ?? '')].filter((char) => char.trim());
+  if (chars.length < 2) return null;
+  return h('a', {
+    class: `${className} dict-decompose`,
+    href: palabraHref(hanzi),
+    'data-role': 'dict-decompose',
+    'data-hanzi': hanzi,
+    'aria-label': t('dict.decomposeFor', { hanzi }),
+    text: t('dict.decompose'),
+  });
+}
+
+/** One tappable chip per hanzi of the word of the day: opens that hanzi's card. */
+export function hanziChips(word) {
+  const chars = [...String(word ?? '')].filter((char) => char.trim());
+  return h(
+    'div',
+    { class: 'dict-wotd-chars', 'data-role': 'dict-wotd-chars' },
+    ...chars.map((char) => h('a', {
+      class: 'chip dict-wotd-char',
+      href: palabraHref(char),
+      lang: 'zh-Hans',
+      'data-hanzi': char,
+      'aria-label': t('dict.hanziCard', { char }),
+      text: char,
+    })),
+  );
+}
+
+/**
+ * «Escribir sus hanzis»: opens «Descomponer una palabra» already in the writing
+ * walkthrough (`&write=1`), so the first hanzi is ready to write — no
+ * intermediate button. Same 2+ hanzi rule as `decomposeControl`.
+ */
+export function writeControl(hanzi, className = 'btn') {
+  const chars = [...String(hanzi ?? '')].filter((char) => char.trim());
+  if (chars.length < 2) return null;
+  return h('a', {
+    class: `${className} dict-write`,
+    href: `${palabraHref(hanzi)}&write=1`,
+    'data-role': 'dict-write',
+    'data-hanzi': hanzi,
+    'aria-label': t('dict.writeFor', { hanzi }),
+    text: t('dict.writeHanzis'),
+  });
+}
+
 export async function render(container, ctx = {}) {
   ensureStyles();
   const { hskVersion = '3.0' } = await getSettings();
-  const state = { seq: 0, timer: null, alive: true, chosenLevel: '', rowLevels: [] };
+  const state = { seq: 0, timer: null, alive: true, chosenLevel: '', rowLevels: [], wotdOffset: 0 };
 
   const input = h('input', {
     type: 'search',
@@ -392,7 +463,7 @@ export async function render(container, ctx = {}) {
       ...(gloss ? [h('p', { class: 'dict-gloss', text: gloss })] : []),
       ...defsBlock,
       examplesBlock(hanzi),
-      h('div', { class: 'dict-actions' }, h('span', { class: 'hint dict-strokes-label', text: t('dict.strokesLabel') }), ...strokes, add),
+      h('div', { class: 'dict-actions' }, h('span', { class: 'hint dict-strokes-label', text: t('dict.strokesLabel') }), ...strokes, decomposeControl(hanzi), add),
     );
     // Level label, then the level filter can use it (data-hsk-level).
     state.rowLevels.push(
@@ -422,10 +493,48 @@ export async function render(container, ctx = {}) {
     }
   }
 
+  /**
+   * «Palabra del día»: la palabra, sus hanzis como fichas, «Ver sus hanzis» y
+   * «Escribir sus hanzis» (el recorrido de escritura ya empezado), «Escrita
+   * hoy ✓» cuando ya se escribió, y «Otra palabra» para escribir más.
+   */
+  async function wordOfTheDayCard(host) {
+    const word = await getWordOfTheDay(state.wotdOffset);
+    if (!word) return null;
+    const stored = await storage.get('settings', WRITTEN_TODAY_KEY).catch(() => null);
+    const written = isWrittenToday(stored, word.hanzi, localDayNumber());
+    const decompose = decomposeControl(word.hanzi, 'btn');
+    const write = writeControl(word.hanzi, 'btn');
+    const card = h('div', { class: 'dict-empty-wotd', 'data-role': 'dict-wotd' });
+    card.append(
+      h('h3', { class: 'dict-empty-wotd-title', text: t('dict.wordOfTheDay') }),
+      h('p', { class: 'dict-empty-wotd-hanzi', lang: 'zh-Hans', text: word.hanzi }),
+      h('p', { class: 'dict-empty-wotd-pinyin pinyin', html: pinyinHtml(word.pinyin) }),
+      h('p', { class: 'dict-empty-wotd-def', text: word.english }),
+      // Only a word of 2+ hanzis can be broken down: its hanzis as chips, then
+      // the two big buttons (see them / write them).
+      ...(decompose ? [hanziChips(word.hanzi), h('div', { class: 'dict-wotd-actions' }, decompose, write)] : []),
+      ...(written
+        ? [h('p', { class: 'pill dict-wotd-written', 'data-role': 'dict-wotd-written', text: t('dict.writtenToday') })]
+        : []),
+      h('button', {
+        type: 'button',
+        class: 'btn ghost sm dict-other-word',
+        'data-role': 'dict-other-word',
+        text: t('dict.otherWord'),
+        onclick: async () => {
+          state.wotdOffset += 1;
+          const next = await wordOfTheDayCard(host);
+          host.replaceChildren(...(next ? [next] : []));
+        },
+      }),
+    );
+    return card;
+  }
+
   /** Render the empty state with recent searches, word of the day, and shortcuts. */
   async function renderEmptyState() {
     const recent = await loadRecentSearches();
-    const wotd = await getWordOfTheDay();
 
     const emptySection = h('div', { class: 'dict-empty' });
 
@@ -487,15 +596,11 @@ export async function render(container, ctx = {}) {
     }
 
     // Word of the day
+    const wotdHost = h('div', { class: 'dict-wotd-host', 'data-role': 'dict-wotd-host' });
+    const wotd = await wordOfTheDayCard(wotdHost);
     if (wotd) {
-      const wotdSection = h('div', { class: 'dict-empty-wotd' });
-      wotdSection.append(
-        h('h3', { class: 'dict-empty-wotd-title', text: t('dict.wordOfTheDay') }),
-        h('p', { class: 'dict-empty-wotd-hanzi', lang: 'zh-Hans', text: wotd.hanzi }),
-        h('p', { class: 'dict-empty-wotd-pinyin pinyin', html: pinyinHtml(wotd.pinyin) }),
-        h('p', { class: 'dict-empty-wotd-def', text: wotd.english }),
-      );
-      emptySection.append(wotdSection);
+      wotdHost.append(wotd);
+      emptySection.append(wotdHost);
     }
 
     // Shortcuts

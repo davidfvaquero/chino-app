@@ -10,10 +10,19 @@
  * Sustituye a «Palabra del día» y «Hanzi del día» (docs/REVIEW-app-chino.md):
  * `#/learn/hanzi-del-dia` redirige aquí (src/screens/learn.js).
  *
+ * `#/learn/palabra?q=没有` carga la palabra; `&write=1` (el botón «Escribir sus
+ * hanzis» de la tarjeta del diccionario) abre directamente el recorrido de
+ * escritura, hanzi a hanzi (1/2, 2/2…). Al acabar: «Añadir la palabra y sus
+ * hanzis al repaso», «Repetir en modo Solo» (segunda vuelta sin ayuda) y
+ * «Volver a la palabra del día». Cuenta las veces que se escribe bien/mal cada
+ * hanzi (storage 'progress' 'hanziWrites') y la ficha enseña «Escrito N veces»;
+ * marca la palabra como escrita hoy ('settings' 'wotdWritten').
+ *
  * Contract: titleKey + render(container, ctx); textos en palabra.*
  * (src/locales/{es,en}.d/palabra.json). Ganchos para pruebas: `[data-role=...]`
  * palabra / palabra-input / palabra-word / palabra-char / palabra-choice /
- * palabra-count / palabra-writer; el contenedor expone data-state.
+ * palabra-count / palabra-writer / palabra-char-written / palabra-repeat-solo /
+ * palabra-back-card / palabra-written-today; el contenedor expone data-state.
  */
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
@@ -23,16 +32,23 @@ import { speak } from '../audio.js';
 import { lookup, search, segment } from '../dictionary.js';
 import { tonelessKey } from '../pinyin.js';
 import { addToReview } from '../srs.js';
+import { localDayNumber } from '../day.js';
+import storage from '../storage.js';
 import { loadStrokes } from './strokes-data.js';
 import { getDecomposition, loadRadicalIndex } from './radicals.js';
 import { createWritingBoard } from './hanzi-write-board.js';
 import { ensureDailyHanziStyles } from './hanzi-dia.css.js';
-import { splitQuery, charsOf, isHanziChar, charCard, wordCard, glossOf, glossIsReference, joinWritten } from './palabra-logic.js';
+import {
+  splitQuery, charsOf, isHanziChar, charCard, wordCard, glossOf, glossIsReference, joinWritten,
+  countWrite, writtenTimes, markWrittenToday, WRITTEN_TODAY_KEY,
+} from './palabra-logic.js';
 
 export const titleKey = 'palabra.title';
 
 const plural = (base, n) => `${base}.${Number(n) === 1 ? 'one' : 'other'}`;
 const SOURCE = 'palabra';
+/** Veces que se ha escrito bien/mal cada hanzi (almacenamiento local). */
+const WRITES_KEY = 'hanziWrites';
 
 const STYLE_ID = 'palabra-style';
 const CSS = `
@@ -52,6 +68,9 @@ const CSS = `
 .palabra-choice .hanzi { font-family: var(--font-hanzi); font-size: 1.3em; }
 .palabra-writer:empty { display: none; }
 .palabra-writer h3 { margin: 0; }
+/* El resumen: «Añadir la palabra y sus hanzis» ocupa su propia fila (texto largo). */
+.palabra-writer .palabra-add-written { flex: 1 1 100%; }
+.palabra-char-written { margin: 0; color: var(--accent); font-weight: 600; }
 `;
 
 function ensureStyles(doc) {
@@ -172,7 +191,7 @@ function addButton(entry, labelKey) {
   return button;
 }
 
-function charNode(card) {
+function charNode(card, times = 0, registerWritten = () => {}) {
   const meta = [];
   if (card.radical) {
     meta.push(card.radical.pinyin
@@ -181,6 +200,15 @@ function charNode(card) {
   }
   meta.push(card.strokeCount == null ? t('palabra.noStrokes') : t(plural('palabra.strokes', card.strokeCount), { n: card.strokeCount }));
   if (card.parts.length) meta.push(t('palabra.parts', { parts: card.parts.join(' ') }));
+  // «Escrito N veces»: cuántas veces se ha escrito bien este hanzi (memoria).
+  const written = h('p', {
+    class: 'palabra-char-written',
+    'data-role': 'palabra-char-written',
+    'data-hanzi': card.hanzi,
+    hidden: times === 0,
+    text: t(plural('palabra.writtenTimes', times), { n: times }),
+  });
+  registerWritten(written);
   return h(
     'article',
     { class: 'card stack palabra-char', 'data-role': 'palabra-char', 'data-hanzi': card.hanzi },
@@ -193,6 +221,7 @@ function charNode(card) {
         h('p', { text: card.meaning || t('palabra.meaningMissing') })),
     ),
     h('p', { class: 'palabra-char-meta', text: meta.join(' · ') }),
+    written,
     card.common.length
       ? h('ul', { class: 'palabra-common' }, ...card.common.map((word) =>
         h('li', {}, zhText(word.hanzi), ' ', h('span', { class: 'pinyin', text: word.pinyin }), ' ', h('span', { class: 'muted', text: word.meaning }))))
@@ -202,7 +231,7 @@ function charNode(card) {
   );
 }
 
-function wordNode(view, { onWrite, onWriteOne }) {
+function wordNode(view, { onWrite, onWriteOne, counts = {}, onWritten = () => {} }) {
   const count = view.chars.length;
   const withStrokes = view.chars.some((card) => card.strokeCount != null);
   return h(
@@ -229,7 +258,7 @@ function wordNode(view, { onWrite, onWriteOne }) {
       text: count > 1 ? t(plural('palabra.formedBy', count), { n: count }) : t('palabra.single'),
     }),
     h('div', { class: 'palabra-chars' }, ...view.chars.map((card) => {
-      const node = charNode(card);
+      const node = charNode(card, writtenTimes(counts, card.hanzi), (line) => onWritten(card.hanzi, line));
       if (card.strokeCount != null) {
         node.append(h('button', {
           type: 'button',
@@ -253,6 +282,36 @@ export async function render(container, ctx = {}) {
   let disposed = false;
   let runToken = 0;
   let writerDispose = null;
+  /** Veces que se ha escrito bien/mal cada hanzi (se lee al abrir la pantalla). */
+  let writeCounts = (await storage.get('progress', WRITES_KEY).catch(() => null)) ?? {};
+  /** Línea «Escrito N veces» de cada ficha, para actualizarla sin repintar. */
+  const writtenLines = new Map();
+
+  /** Suma una escritura (bien/mal) y la guarda; la ficha lo enseña al momento. */
+  async function recordWrite(hanzi, kind) {
+    writeCounts = countWrite(writeCounts, hanzi, kind);
+    const line = writtenLines.get(hanzi);
+    if (line) {
+      const times = writtenTimes(writeCounts, hanzi);
+      line.hidden = times === 0;
+      line.textContent = t(plural('palabra.writtenTimes', times), { n: times });
+    }
+    try {
+      await storage.set('progress', WRITES_KEY, writeCounts);
+    } catch (err) {
+      console.warn('palabra: could not save the writing count', err);
+    }
+  }
+
+  /** Marca la palabra como escrita hoy (la tarjeta del diccionario lo enseña). */
+  async function markWritten(word) {
+    try {
+      const stored = await storage.get('settings', WRITTEN_TODAY_KEY);
+      await storage.set('settings', WRITTEN_TODAY_KEY, markWrittenToday(stored, word, localDayNumber()));
+    } catch (err) {
+      console.warn('palabra: could not mark the word as written today', err);
+    }
+  }
 
   const input = h('input', {
     class: 'field',
@@ -289,8 +348,13 @@ export async function render(container, ctx = {}) {
     reset(writer);
   }
 
-  /** Lienzo para un hanzi; `queue` son los hanzi con datos de trazos. */
-  function openWriter(queue, start = 0) {
+  /**
+   * Recorrido de escritura, hanzi a hanzi. `queue` son los hanzi con datos de
+   * trazos; `word` es la palabra entera (para añadirla al repaso y marcar
+   * «Escrita hoy») y `fromCard` dice que se abrió desde la tarjeta «Palabra del
+   * día» (entonces el resumen ofrece volver a la tarjeta).
+   */
+  function openWriter({ queue, start = 0, mode = 'guided', word = null, fromCard = false }) {
     closeWriter();
     const panel = h('section', { class: 'card stack palabra-writer', 'data-role': 'palabra-writer', 'aria-live': 'polite' });
     writer.append(panel);
@@ -327,12 +391,17 @@ export async function render(container, ctx = {}) {
         board = createWritingBoard({
           set,
           hanzi: card.hanzi,
+          mode,
           onComplete: () => {
             if (!written.includes(card.hanzi)) written.push(card.hanzi);
+            recordWrite(card.hanzi, 'ok');
             next.hidden = false;
             repeat.hidden = false;
             skip.hidden = true;
+            // El lienzo es alto: en un móvil «Siguiente» queda bajo el pliegue.
+            next.scrollIntoView?.({ block: 'nearest' });
           },
+          onMiss: () => recordWrite(card.hanzi, 'bad'),
           // «Repetir» vuelve al primer trazo: se esconde lo de después.
           onReset: () => {
             next.hidden = true;
@@ -349,19 +418,24 @@ export async function render(container, ctx = {}) {
       board?.dispose();
       board = null;
       const chars = joinWritten(written);
-      const list = written.length ? written.slice() : queue.map((card) => card.hanzi);
+      const complete = queue.every((row) => written.includes(row.hanzi));
+      if (word && complete) markWritten(word.hanzi);
       const add = h('button', {
         type: 'button',
         class: 'btn primary palabra-add-written',
         'data-role': 'palabra-add-written',
-        text: t('palabra.addWritten'),
+        text: t('palabra.addWordAndChars'),
         onclick: async () => {
           add.disabled = true;
           try {
-            for (const hanzi of list) {
-              const card = queue.find((row) => row.hanzi === hanzi);
-              await addToReview({ hanzi, pinyin: card?.pinyin ?? '', english: card?.meaning ?? '', source: SOURCE });
-            }
+            // La palabra y sus hanzis, sin duplicar (addToReview es idempotente).
+            // El tope de tarjetas nuevas al día lo pone el repaso, no esta lista:
+            // añadir aquí no lo salta.
+            const entries = [
+              ...(word ? [{ hanzi: word.hanzi, pinyin: word.pinyin, english: word.meaning }] : []),
+              ...queue.map((row) => ({ hanzi: row.hanzi, pinyin: row.pinyin, english: row.meaning })),
+            ];
+            for (const entry of entries) await addToReview({ ...entry, source: SOURCE });
             add.textContent = t('palabra.written');
           } catch {
             add.disabled = false;
@@ -369,13 +443,36 @@ export async function render(container, ctx = {}) {
           }
         },
       });
+      // Segunda vuelta sin ayuda, para fijar la palabra.
+      const solo = h('button', {
+        type: 'button',
+        class: 'btn palabra-repeat-solo',
+        'data-role': 'palabra-repeat-solo',
+        text: t('palabra.repeatSolo'),
+        onclick: () => openWriter({ queue, start: 0, mode: 'solo', word, fromCard }),
+      });
+      const back = fromCard
+        ? h('button', {
+          type: 'button',
+          class: 'btn palabra-back-card',
+          'data-role': 'palabra-back-card',
+          text: t('palabra.backToCard'),
+          onclick: () => {
+            if (typeof ctx?.navigate === 'function') ctx.navigate('dictionary');
+            else location.hash = '#/dictionary';
+          },
+        })
+        : null;
       panel.replaceChildren(
         h('h3', { class: 'palabra-summary', 'data-role': 'palabra-summary', text: chars ? t('palabra.summary', { chars }) : t('palabra.summaryNone') }),
-        h('div', { class: 'cluster' }, add, h('button', { type: 'button', class: 'btn', text: t('palabra.close'), onclick: closeWriter })),
+        ...(complete ? [h('p', { class: 'pill palabra-written-today', 'data-role': 'palabra-written-today', text: t('palabra.writtenToday') })] : []),
+        h('div', { class: 'cluster' }, add, solo, back, h('button', { type: 'button', class: 'btn', text: t('palabra.close'), onclick: closeWriter })),
       );
+      panel.scrollIntoView?.({ block: 'start', behavior: 'instant' });
     }
 
     step(start);
+    panel.scrollIntoView?.({ block: 'start', behavior: 'instant' });
   }
 
   function choicesNode(item, spanish) {
@@ -407,8 +504,14 @@ export async function render(container, ctx = {}) {
       if (item.kind === 'word') {
         const chars = item.view.chars.filter((card) => card.strokeCount != null);
         return wordNode(item.view, {
-          onWrite: () => openWriter(chars, 0),
-          onWriteOne: (card) => openWriter(chars, Math.max(0, chars.findIndex((row) => row.hanzi === card.hanzi))),
+          counts: writeCounts,
+          onWritten: (hanzi, line) => { writtenLines.set(hanzi, line); },
+          onWrite: () => openWriter({ queue: chars, word: item.view }),
+          onWriteOne: (card) => openWriter({
+            queue: chars,
+            start: Math.max(0, chars.findIndex((row) => row.hanzi === card.hanzi)),
+            word: item.view,
+          }),
         });
       }
       if (item.kind === 'choices') return choicesNode(item, spanish);
@@ -420,21 +523,23 @@ export async function render(container, ctx = {}) {
 
   async function run(text) {
     const query = String(text ?? '').trim();
-    if (!query) { showIdle(); return; }
+    if (!query) { showIdle(); return []; }
     const token = ++runToken;
     closeWriter();
     state('loading');
     reset(results).append(h('p', { class: 'muted palabra-loading', 'data-role': 'palabra-loading', text: t('palabra.loading') }));
     try {
       const { items } = await collect(query, { spanish: getLocale() === 'es' });
-      if (disposed || token !== runToken) return;
-      if (!items.length) { showIdle(); return; }
+      if (disposed || token !== runToken) return [];
+      if (!items.length) { showIdle(); return []; }
       paint(items);
+      return items;
     } catch (err) {
-      if (disposed || token !== runToken) return;
+      if (disposed || token !== runToken) return [];
       console.error('palabra: query failed', err);
       state('error');
       reset(results).append(h('p', { class: 'muted palabra-error', 'data-role': 'palabra-error', text: t('palabra.error') }));
+      return [];
     }
   }
 
@@ -449,10 +554,18 @@ export async function render(container, ctx = {}) {
   );
 
   // `#/learn/palabra?q=你好` (el campo de Inicio) resuelve la palabra al abrir.
-  const initial = ctx?.route?.params?.q;
+  const params = ctx?.route?.params ?? {};
+  const initial = params.q;
   if (initial) {
     input.value = initial;
-    await run(initial);
+    const items = await run(initial);
+    // `&write=1` (el botón «Escribir sus hanzis» de la tarjeta del diccionario)
+    // abre el recorrido uno a uno directamente, sin pasos intermedios.
+    const word = items.find((item) => item.kind === 'word')?.view;
+    if (params.write && word && !disposed) {
+      const chars = word.chars.filter((card) => card.strokeCount != null);
+      if (chars.length) openWriter({ queue: chars, start: 0, word, fromCard: true });
+    }
   } else {
     showIdle();
   }
