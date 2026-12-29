@@ -12,6 +12,7 @@
     "import": {
       "title": "Restore from a file",
       "hint": "Pick a chino-app backup file (.json). You will see what it holds before anything changes.",
+      "syncWarning": "You are signed in. The server keeps the most recent reviews, so a replace restore here mixes with the server copy. Sign out first to restore this device only.",
       "button": "Choose file",
       "cancel": "Cancel",
       "preview": {

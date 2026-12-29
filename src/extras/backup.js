@@ -15,6 +15,8 @@
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { exportAll, importAll, validate, saveBackup, markBackupTaken, getLastBackupAt } from '../backup.js';
+import { sync } from '../sync/client.js';
+import { isConfigured } from '../sync/config.js';
 import { localDayKey } from '../day.js';
 
 export const titleKey = 'backupScreen.title';
@@ -58,6 +60,21 @@ export function describeExport(data) {
     lessons: state.events?.lesson_done ?? 0,
     points: state.points ?? 0,
   };
+}
+
+/**
+ * Restoring while signed in mixes with the server copy: a card from the server
+ * with more reviews wins over the file, so a "replace" restore comes back half
+ * done on the next sync (REVIEW-thermo-cuentas 10). The screen warns instead of
+ * pretending; the full fix (an account-wide restore epoch) is out of scope.
+ */
+export async function restoreWarningNeeded(syncClient = sync, config) {
+  if (!isConfigured(config)) return false;
+  try {
+    return Boolean((await syncClient.getSession())?.access_token);
+  } catch {
+    return false;
+  }
 }
 
 export function render(container, ctx) {
@@ -124,11 +141,21 @@ export function render(container, ctx) {
     modeChips[value] = chip;
     return chip;
   };
+  // Shown only with a session open (REVIEW-thermo-cuentas 10).
+  const syncWarning = h('p', {
+    class: 'backup-notice backup-sync-warning',
+    role: 'note',
+    text: t('backupScreen.import.syncWarning'),
+  });
+  syncWarning.hidden = true;
+  restoreWarningNeeded().then((needed) => { syncWarning.hidden = !needed; }).catch(() => {});
+
   const importSection = h(
     'section',
     { class: 'backup-section card' },
     h('h2', { text: t('backupScreen.import.title') }),
     h('p', { class: 'backup-notice', text: t('backupScreen.import.hint') }),
+    syncWarning,
     h(
       'div',
       { class: 'backup-actions' },

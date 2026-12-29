@@ -12,6 +12,7 @@
     "import": {
       "title": "Restaurar desde un archivo",
       "hint": "Elige un archivo de copia de seguridad de chino-app (.json). Verás qué contiene antes de que cambie nada.",
+      "syncWarning": "Tienes la sesión abierta. El servidor conserva los repasos más recientes, así que restaurar aquí se mezcla con la copia del servidor. Cierra sesión antes para restaurar solo este aparato.",
       "button": "Elegir archivo",
       "cancel": "Cancelar",
       "preview": {
