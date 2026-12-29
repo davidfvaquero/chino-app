@@ -74,8 +74,8 @@ test('M2: src/main.js retires the legacy secrets through the shared seam', () =>
 
 test('M3: exam.js sends examLevel (not level) on lesson_done', () => {
   const src = readSource('src/learn/exam.js');
-  assert.match(src, /lessonId: LESSON_ID,\s*\n\s*examLevel: state\.level,/,
-    'the exam lesson_done detail must carry examLevel: state.level');
+  assert.match(src, /lessonId: LESSON_ID,\s*\n\s*practice: true,\s*\n\s*examLevel: state\.level,/,
+    'the exam lesson_done detail must carry practice: true and examLevel: state.level');
 });
 
 // ------------------------------------------------- M2: I6 wiring (order body)

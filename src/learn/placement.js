@@ -73,7 +73,7 @@ export async function render(container, ctx = {}) {
     draw();
     // All-skipped is not an estimate: no points, no streak day (hallazgo 1).
     if (state.answers.some(({ outcome }) => outcome !== 'skip')) {
-      window.dispatchEvent(new CustomEvent('chino:lesson_done', { detail: { lessonId: 'placement', examLevel: state.result.level, total: state.answers.length } }));
+      window.dispatchEvent(new CustomEvent('chino:lesson_done', { detail: { lessonId: 'placement', practice: true, examLevel: state.result.level, total: state.answers.length } }));
     }
   }
   function questionView() {

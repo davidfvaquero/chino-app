@@ -281,6 +281,7 @@ export async function render(container, ctx = {}) {
         new CustomEvent('chino:lesson_done', {
           detail: {
             lessonId: LESSON_ID,
+            practice: true,
             examLevel: state.level,
             seed: state.seed,
             score: state.result.correct,

@@ -13,8 +13,11 @@
  * Events and their points (see EVENTS): review_done 10, lesson_done 50,
  * reading_done 20, dialogue_done 20, stroke_done 2, draw_used 1, speak_done 5,
  * example_played 1 (capped at DAILY_CAPS.example_played events per natural day).
- * Any other event throws. `payload` is optional; the only field read today is
- * `{ level, lessonId }` on lesson_done (to track level completion).
+ * Any other event throws. `payload` is optional; the fields read today are
+ * `{ level, lessonId }` on lesson_done (to track level completion) and
+ * `{ practice: true }` on lesson_done from a practice screen (tone trainer,
+ * exam, placement test): that event counts as `practice_done`, capped to one a
+ * day, so a «Terminar» loop cannot buy points, achievements or week lessons.
  *
  * Streak = consecutive natural days (local time) with at least one event: a
  * second event on the same day does not count twice, a skipped day resets it to
@@ -59,19 +62,19 @@ export const EVENTS = {
   example_played: 1,
 };
 
-/** Events capped to a number of *events* per natural day. */
+/**
+ * Events capped to a number of *events* per natural day. `practice_done` is
+ * where a practice screen's lesson_done lands (the screen says
+ * `{ practice: true }`, no list of screen ids here): one a day, so points,
+ * achievements and the weekly total tell the same story.
+ */
 export const DAILY_CAPS = {
   example_played: 10,
+  practice_done: 1,
 };
 
-/**
- * Practice screens finish "a lesson" too, but repeating one is not extra
- * study: their `lesson_done` is capped to one per day and per screen, so a
- * «Terminar» loop cannot buy points or a streak day. Real lessons are not
- * capped.
- */
-export const PRACTICE_LESSONS = Object.freeze(['tone-trainer', 'placement', 'exam']);
-export const PRACTICE_DAILY_CAP = 1;
+/** A practice screen's finished lesson: counted apart from a real lesson. */
+export const PRACTICE_EVENT = 'practice_done';
 
 /** Points per level; level 1 covers 0..POINTS_PER_LEVEL-1. */
 export const POINTS_PER_LEVEL = 100;
@@ -123,7 +126,7 @@ function weekTotals(state, today, weeksAgo) {
     const ev = state.dayEvents?.[day];
     if (ev) {
       out.reviews += ev.review_done ?? 0;
-      out.lessons += ev.lesson_done ?? 0;
+      out.lessons += (ev.lesson_done ?? 0) + (ev.practice_done ?? 0);
       out.readings += ev.reading_done ?? 0;
       out.dialogues += ev.dialogue_done ?? 0;
     }
@@ -238,21 +241,24 @@ export function createGamification({
     const list = await defs();
     const state = await load();
 
-    // Points, capped per day for events listed in DAILY_CAPS. A practice
-    // screen's lesson_done is counted under its own key so the cap is per
-    // screen and repeating one does not add "lessons" to the weekly totals.
+    // One rule for every capped event: it is stored under its own counter
+    // (`practice_done` for a practice screen's lesson_done) and only the first
+    // DAILY_CAPS[key] of the day pay or count. Past the cap the event is not
+    // recorded at all, so points, achievements and the weekly total agree.
     const dayEvents = (state.dayEvents[today] ??= {});
-    const practice = event === 'lesson_done' && PRACTICE_LESSONS.includes(payload?.lessonId);
-    const capKey = practice ? `${event}:${payload.lessonId}` : event;
-    const already = dayEvents[capKey] ?? 0;
-    const cap = practice ? PRACTICE_DAILY_CAP : DAILY_CAPS[event];
-    const gained = cap != null && already >= cap ? 0 : EVENTS[event];
+    const key = event === 'lesson_done' && payload?.practice === true ? PRACTICE_EVENT : event;
+    const cap = DAILY_CAPS[key];
+    const already = dayEvents[key] ?? 0;
+    const counts = cap == null || already < cap;
+    const gained = counts ? EVENTS[event] : 0;
 
     state.points += gained;
-    state.events[event] = (state.events[event] ?? 0) + 1;
     state.days[today] = (state.days[today] ?? 0) + 1;
-    dayEvents[capKey] = already + 1;
-    state.dayPoints[today] = (state.dayPoints[today] ?? 0) + gained;
+    if (counts) {
+      state.events[key] = (state.events[key] ?? 0) + 1;
+      dayEvents[key] = already + 1;
+      state.dayPoints[today] = (state.dayPoints[today] ?? 0) + gained;
+    }
 
     // Track distinct finished lessons per level (for { level } achievements).
     if (event === 'lesson_done' && payload?.level && payload?.lessonId) {

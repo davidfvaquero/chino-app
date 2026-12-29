@@ -387,7 +387,7 @@ export async function render(container, ctx) {
     if (sessionAnswered === 0) return;
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent('chino:lesson_done', {
-        detail: { examLevel: id, lessonId: id, score: sessionCorrect, total: sessionAnswered },
+        detail: { examLevel: id, lessonId: id, practice: true, score: sessionCorrect, total: sessionAnswered },
       }));
     }
   }

@@ -516,10 +516,11 @@ test('migration: an old state without the new fields keeps working', async () =>
 
 test('un entrenamiento repetido no compra puntos: lesson_done de práctica, 1 al día', async () => {
   const { g, storage } = setup();
-  const first = await g.record('lesson_done', { lessonId: 'tone-trainer', examLevel: 'tone-trainer', total: 10 });
+  const first = await g.record('lesson_done', { lessonId: 'tone-trainer', practice: true, examLevel: 'tone-trainer', total: 10 });
   assert.equal(first.points, 50);
-  // Same screen again on the same day: the event is recorded, no more points.
-  const repeated = await g.record('lesson_done', { lessonId: 'tone-trainer', examLevel: 'tone-trainer', total: 10 });
+  // Same screen again on the same day: no more points, and the event does not
+  // count again anywhere (it goes to `practice_done`, capped at 1).
+  const repeated = await g.record('lesson_done', { lessonId: 'tone-trainer', practice: true, examLevel: 'tone-trainer', total: 10 });
   assert.equal(repeated.points, 50);
   assert.equal(repeated.gained, 0);
   // A real lesson is not capped.
@@ -529,4 +530,38 @@ test('un entrenamiento repetido no compra puntos: lesson_done de práctica, 1 al
   const stored = await storage.get('gamification', 'state');
   assert.deepEqual(Object.keys(stored.levels), ['hsk1']);
   assert.equal(repeated.streak, 1);
+  // The three counters tell the same story: 1 practice + 1 real lesson.
+  assert.equal(stored.events.practice_done, 1, 'la práctica repetida no suma otro evento');
+  assert.equal(stored.events.lesson_done, 1, 'la práctica no se cuela como lección real');
+  assert.equal(lesson.week.current.lessons, 2);
+});
+
+test('N3: diez «Terminar» de práctica en un día dan 50 puntos, 1 lección y ningún logro de 10', async () => {
+  const defs = [
+    { id: 'first_lesson', nameKey: 'k.n', descKey: 'k.d', rule: { event: 'lesson_done', count: 1 } },
+    { id: 'lessons_10', nameKey: 'k.n', descKey: 'k.d', rule: { event: 'lesson_done', count: 10 } },
+  ];
+  const { g, storage } = setup({ definitions: defs });
+  let last = null;
+  const unlocked = new Set();
+  for (let i = 0; i < 10; i += 1) {
+    last = await g.record('lesson_done', { lessonId: 'tone-trainer', practice: true, examLevel: 'tone-trainer', total: 1 });
+    for (const def of last.unlocked) unlocked.add(def.id);
+  }
+  assert.equal(last.points, 50, 'un solo pago de 50 puntos');
+  assert.equal(last.gained, 0);
+  assert.deepEqual([...unlocked], [], 'la práctica no desbloquea logros de lección');
+  assert.equal(last.week.current.lessons, 1, 'la semana cuenta una sola práctica');
+  const stored = await storage.get('gamification', 'state');
+  assert.equal(stored.events.practice_done, 1);
+  assert.equal(stored.events.lesson_done, undefined);
+});
+
+test('N3: la práctica de dos pantallas el mismo día paga una sola vez', async () => {
+  const { g } = setup();
+  const drill = await g.record('lesson_done', { lessonId: 'tone-trainer', practice: true, examLevel: 'tone-trainer', total: 3 });
+  const exam = await g.record('lesson_done', { lessonId: 'exam', practice: true, examLevel: 'hsk1', total: 20 });
+  assert.equal(drill.gained, 50);
+  assert.equal(exam.gained, 0, 'la práctica tiene un tope al día, no por pantalla');
+  assert.equal(exam.week.current.lessons, 1, 'la semana dice lo mismo que los puntos');
 });
