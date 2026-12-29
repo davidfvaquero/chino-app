@@ -11,6 +11,8 @@
  * Exports: loadSqlite({ base }), loadZstd({ base })
  */
 const sqliteCache = new Map();
+/** In-flight browser script load, per URL: concurrent opens share it. */
+const scriptLoads = new Map();
 let zstdModule = null;
 
 const isNodeRuntime = () =>
@@ -43,21 +45,30 @@ export async function loadZstd({ base } = {}) {
 export async function loadSqlite({ base } = {}) {
   const dir = vendorBase(base);
   const key = dir.href;
-  if (sqliteCache.has(key)) return sqliteCache.get(key);
+  // The cache holds the in-flight PROMISE, not the finished module: two opens
+  // at once share one download/init. A failure drops it so a retry starts over.
+  if (!sqliteCache.has(key)) {
+    const pending = initSqlite(dir).catch((error) => {
+      sqliteCache.delete(key);
+      throw error;
+    });
+    sqliteCache.set(key, pending);
+  }
+  return sqliteCache.get(key);
+}
 
-  let initSqlJs;
+/** Actually loads and initialises sql.js for one vendor directory. */
+async function initSqlite(dir) {
   if (isNodeRuntime()) {
     // package.json says `type: module`, so the CommonJS build must keep a .cjs
     // extension for Node's require(); the browser loads the same code as .js.
     const { createRequire } = await import('node:module');
     const fs = await import('node:fs');
     const require = createRequire(import.meta.url);
-    initSqlJs = require(new URL('sql-wasm.cjs', dir).pathname);
+    const initSqlJs = require(new URL('sql-wasm.cjs', dir).pathname);
     if (typeof initSqlJs !== 'function') throw new Error('anki: vendor/sql-wasm.cjs did not export initSqlJs');
     const wasmBinary = fs.readFileSync(new URL('sql-wasm.wasm', dir));
-    const sql = await initSqlJs({ wasmBinary });
-    sqliteCache.set(key, sql);
-    return sql;
+    return initSqlJs({ wasmBinary });
   }
 
   if (typeof document === 'undefined') {
@@ -65,20 +76,26 @@ export async function loadSqlite({ base } = {}) {
   }
   if (typeof globalThis.initSqlJs !== 'function') {
     const url = new URL('sql-wasm.js', dir).href;
-    const existing = [...document.scripts].find((script) => script.src === url);
-    const script = existing ?? document.createElement('script');
-    if (!existing) {
-      script.src = url;
-      script.async = true;
-      document.head.append(script);
+    // One shared promise per URL: two cards opened at once load the script
+    // once. On error the element is removed and the promise forgotten, so a
+    // retry after the network comes back really starts another download.
+    if (!scriptLoads.has(url)) {
+      const load = new Promise((resolve, reject) => {
+        if (globalThis.initSqlJs) return resolve();
+        const script = document.createElement('script');
+        script.src = url;
+        script.async = true;
+        script.addEventListener('load', () => resolve(), { once: true });
+        script.addEventListener('error', () => {
+          script.remove();
+          reject(new Error(`anki: could not load ${url}`));
+        }, { once: true });
+        document.head.append(script);
+      });
+      scriptLoads.set(url, load);
+      load.catch(() => scriptLoads.delete(url));
     }
-    await new Promise((resolve, reject) => {
-      if (globalThis.initSqlJs) return resolve();
-      script.addEventListener('load', resolve, { once: true });
-      script.addEventListener('error', () => reject(new Error(`anki: could not load ${url}`)), { once: true });
-    });
+    await scriptLoads.get(url);
   }
-  const sql = await globalThis.initSqlJs({ locateFile: (name) => new URL(name, dir).href });
-  sqliteCache.set(key, sql);
-  return sql;
+  return globalThis.initSqlJs({ locateFile: (name) => new URL(name, dir).href });
 }
