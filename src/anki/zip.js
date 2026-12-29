@@ -32,6 +32,8 @@ const SIG_LOCAL = 0x04034b50;
 const EOCD_MIN = 22;
 const MAX_COMMENT = 0xffff;
 const DEFAULT_MAX_BYTES = 1024 * 1024 * 1024; // 1 GB, configurable
+/** Bytes the entries may expand to across one archive (and during one read). */
+export const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024 * 1024; // 512 MB
 
 export const isNode = () =>
   typeof process !== 'undefined' &&
@@ -143,10 +145,20 @@ async function readCentralDirectory(source, eocd) {
 }
 
 export class ZipArchive {
-  constructor(source, entries) {
+  constructor(source, entries, { maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES } = {}) {
     this.source = source;
     this.entries = entries.filter((entry) => !entry.name.endsWith('/'));
     this.byName = new Map(this.entries.map((entry) => [entry.name, entry]));
+    this.maxOutputBytes = maxOutputBytes;
+    this.readBytes = 0;
+  }
+
+  /** Refuses output over the budget before/after materialising it. */
+  checkOutput(size, name) {
+    const value = Number(size ?? 0);
+    if (value > this.maxOutputBytes || this.readBytes + value > this.maxOutputBytes) {
+      throw new ZipError('too-large', `"${name}" would expand past the ${this.maxOutputBytes}-byte limit`);
+    }
   }
 
   get names() {
@@ -182,26 +194,36 @@ export class ZipArchive {
     return this.source.slice(start, end);
   }
 
-  /** Decompressed bytes of one entry. */
+  /** Decompressed bytes of one entry (checked against the output budget). */
   async read(name) {
     const entry = this.byName.get(name);
     if (!entry) throw new ZipError('missing-entry', `"${name}" is not in the zip`);
+    this.checkOutput(entry.size, name);
     const raw = await this.raw(name);
-    if (entry.method === 0) return raw;
-    return inflateRaw(raw);
+    const out = entry.method === 0 ? raw : await inflateRaw(raw);
+    // The central directory can lie about the size: measure what came out.
+    this.checkOutput(out.length, name);
+    this.readBytes += out.length;
+    return out;
   }
 }
 
 /**
- * Opens a zip archive. Rejects files over `maxBytes` (default 1 GB) before
- * reading anything else, so a wrong file cannot exhaust memory by accident.
+ * Opens a zip archive. Rejects files over `maxBytes` (default 1 GB) and
+ * archives whose entries declare more than `maxOutputBytes` decompressed
+ * (default 512 MB) before reading anything else, so a wrong file cannot
+ * exhaust memory by accident. `read()` keeps counting the real output.
  */
-export async function openZip(input, { maxBytes = DEFAULT_MAX_BYTES } = {}) {
+export async function openZip(input, { maxBytes = DEFAULT_MAX_BYTES, maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES } = {}) {
   const source = new Source(input);
   if (source.size > maxBytes) {
     throw new ZipError('too-large', `archive is ${source.size} bytes (limit ${maxBytes})`);
   }
   const eocd = await locateEocd(source);
-  const entries = await readCentralDirectory(source, eocd);
-  return new ZipArchive(source, entries);
+  const entries = (await readCentralDirectory(source, eocd)).filter((entry) => !entry.name.endsWith('/'));
+  const declared = entries.reduce((sum, entry) => sum + Number(entry.size ?? 0), 0);
+  if (declared > maxOutputBytes) {
+    throw new ZipError('too-large', `archive expands to ${declared} bytes (limit ${maxOutputBytes})`);
+  }
+  return new ZipArchive(source, entries, { maxOutputBytes });
 }

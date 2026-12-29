@@ -35,7 +35,7 @@
  * options: `{ maxBytes, base, mediaBytes }`. `base` overrides the vendor dir
  * (tests), `mediaBytes: true` fills `media[name].bytes` eagerly.
  */
-import { openZip, ZipError } from './zip.js';
+import { openZip, ZipError, DEFAULT_MAX_OUTPUT_BYTES } from './zip.js';
 import { decodeMeta, decodeMediaEntries, readFields, PbError } from './protobuf.js';
 import { stripAnki, decodeEntities } from './html.js';
 import { loadSqlite, loadZstd } from './sqlite.js';
@@ -428,12 +428,14 @@ async function readMediaMap(archive, format, bytesForEntry) {
  * Returns `{ok:true, ...}` or `{ok:false, error:{code,message}}` — never throws
  * for bad input.
  */
-export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = false, isCancelled } = {}) {
+export async function readAnkiPackage(input, {
+  maxBytes, base, mediaBytes = false, isCancelled, maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES,
+} = {}) {
   const cancelled = () => (typeof isCancelled === 'function' ? Boolean(isCancelled()) : false);
   if (cancelled()) return failure('cancelled', 'the read was cancelled');
   let archive;
   try {
-    archive = await openZip(input, { maxBytes });
+    archive = await openZip(input, { maxBytes, maxOutputBytes });
   } catch (error) {
     if (error instanceof ZipError) return failure(error.code, error.message);
     return failure('not-a-zip', error.message ?? String(error));
@@ -469,7 +471,12 @@ export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = fals
       const { decompress } = await loadZstd({ base });
       database = decompress(database);
     }
+    // zstd output is not in the zip directory: budget it by real bytes.
+    if (database.length > maxOutputBytes) {
+      return failure('too-large', `the collection expands to ${database.length} bytes (limit ${maxOutputBytes})`);
+    }
   } catch (error) {
+    if (error instanceof ZipError) return failure(error.code, error.message);
     return failure('zstd-failed', `could not read "${collection.entry}": ${error.message ?? error}`);
   }
 
@@ -492,11 +499,21 @@ export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = fals
     const cards = readCards(db);
     const revlog = tables.includes('revlog') ? readRevlog(db) : [];
 
+    // Media is read one file at a time; the running total keeps a package
+    // whose files balloon after decompression from filling the memory.
+    let mediaOutput = 0;
     const readMediaBytes = async (entryName) => {
       const raw = await archive.read(entryName);
-      if (collection.format !== 'anki21b') return raw;
-      const { decompress } = await loadZstd({ base });
-      return decompress(raw);
+      let out = raw;
+      if (collection.format === 'anki21b') {
+        const { decompress } = await loadZstd({ base });
+        out = decompress(raw);
+      }
+      mediaOutput += out.length;
+      if (out.length > maxOutputBytes || mediaOutput > maxOutputBytes) {
+        throw new ZipError('too-large', `media expands past the ${maxOutputBytes}-byte limit`);
+      }
+      return out;
     };
     const media = await readMediaMap(archive, collection.format, mediaBytes ? readMediaBytes : null);
     /** Bytes of one media file, by its original file name. */

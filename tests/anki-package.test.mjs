@@ -17,8 +17,9 @@ import { readAnkiPackage, sm2FromCard, mediaMime, stripAnki, decodeEntities, msO
 import { openZip } from '../src/anki/zip.js';
 import { decodeMeta, decodeMediaEntries } from '../src/anki/protobuf.js';
 import { loadSqlite } from '../src/anki/sqlite.js';
-import { packageWarnings } from '../src/anki/importer.js';
+import { importCollection, packageWarnings } from '../src/anki/importer.js';
 import { buildImport } from '../src/anki/import-deck.js';
+import { createStorage, memoryDriver } from '../src/storage.js';
 
 // ------------------------------------------------------------------ zip writer
 const CRC_TABLE = (() => {
@@ -382,6 +383,23 @@ test('schema 18: notetype and template config are protobuf; unknown formats are 
   assert.equal(cards[0].anki.modelId, 200);
   assert.match(cards[0].ankiFront, /\[\.\.\.\]/u);
   assert.match(cards[0].ankiBack, /capital/);
+});
+
+test('the output budget stops a package that would expand too much, before any write', async () => {
+  // A zip entry can be tiny compressed and big decompressed: openZip refuses
+  // it from the declared sizes, before anything is materialised.
+  const bomb = buildZip([{ name: 'collection.anki2', data: new Uint8Array(4096) }]);
+  await assert.rejects(openZip(bomb, { maxOutputBytes: 100 }), /expand past|expands to/);
+
+  // The zstd collection is not in the zip directory, so the reader budgets the
+  // real decompressed bytes too; a failed read leaves the deck untouched.
+  const latest = await buildLatestPackage();
+  const refused = await readAnkiPackage(latest, { maxOutputBytes: 1024 });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error.code, 'too-large');
+  const store = createStorage(memoryDriver());
+  await assert.rejects(importCollection(refused, { store }), /failed to read/);
+  assert.equal((await store.list('srs')).length, 0, 'nothing was written');
 });
 
 test('the zip reader handles stored and deflated entries', async () => {
