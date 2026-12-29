@@ -64,6 +64,15 @@ export const DAILY_CAPS = {
   example_played: 10,
 };
 
+/**
+ * Practice screens finish "a lesson" too, but repeating one is not extra
+ * study: their `lesson_done` is capped to one per day and per screen, so a
+ * «Terminar» loop cannot buy points or a streak day. Real lessons are not
+ * capped.
+ */
+export const PRACTICE_LESSONS = Object.freeze(['tone-trainer', 'placement', 'exam']);
+export const PRACTICE_DAILY_CAP = 1;
+
 /** Points per level; level 1 covers 0..POINTS_PER_LEVEL-1. */
 export const POINTS_PER_LEVEL = 100;
 
@@ -229,16 +238,20 @@ export function createGamification({
     const list = await defs();
     const state = await load();
 
-    // Points, capped per day for events listed in DAILY_CAPS.
+    // Points, capped per day for events listed in DAILY_CAPS. A practice
+    // screen's lesson_done is counted under its own key so the cap is per
+    // screen and repeating one does not add "lessons" to the weekly totals.
     const dayEvents = (state.dayEvents[today] ??= {});
-    const already = dayEvents[event] ?? 0;
-    const cap = DAILY_CAPS[event];
+    const practice = event === 'lesson_done' && PRACTICE_LESSONS.includes(payload?.lessonId);
+    const capKey = practice ? `${event}:${payload.lessonId}` : event;
+    const already = dayEvents[capKey] ?? 0;
+    const cap = practice ? PRACTICE_DAILY_CAP : DAILY_CAPS[event];
     const gained = cap != null && already >= cap ? 0 : EVENTS[event];
 
     state.points += gained;
     state.events[event] = (state.events[event] ?? 0) + 1;
     state.days[today] = (state.days[today] ?? 0) + 1;
-    dayEvents[event] = already + 1;
+    dayEvents[capKey] = already + 1;
     state.dayPoints[today] = (state.dayPoints[today] ?? 0) + gained;
 
     // Track distinct finished lessons per level (for { level } achievements).

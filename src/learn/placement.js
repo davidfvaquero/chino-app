@@ -63,7 +63,10 @@ export async function render(container, ctx = {}) {
     try { await storage.set('progress', HISTORY_KEY, state.history); } catch { state.error = true; }
     state.phase = 'result'; state.saving = false;
     draw();
-    window.dispatchEvent(new CustomEvent('chino:lesson_done', { detail: { lessonId: 'placement', examLevel: state.result.level, total: state.answers.length } }));
+    // All-skipped is not an estimate: no points, no streak day (hallazgo 1).
+    if (state.answers.some(({ outcome }) => outcome !== 'skip')) {
+      window.dispatchEvent(new CustomEvent('chino:lesson_done', { detail: { lessonId: 'placement', examLevel: state.result.level, total: state.answers.length } }));
+    }
   }
   function questionView() {
     const q = current();

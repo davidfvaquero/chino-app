@@ -511,3 +511,22 @@ test('migration: an old state without the new fields keeps working', async () =>
   assert.equal(next.points, 60);
   assert.equal(next.week.current.reviews, 1);
 });
+
+/* ------------------------------------------- práctica: tope diario --- */
+
+test('un entrenamiento repetido no compra puntos: lesson_done de práctica, 1 al día', async () => {
+  const { g, storage } = setup();
+  const first = await g.record('lesson_done', { lessonId: 'tone-trainer', examLevel: 'tone-trainer', total: 10 });
+  assert.equal(first.points, 50);
+  // Same screen again on the same day: the event is recorded, no more points.
+  const repeated = await g.record('lesson_done', { lessonId: 'tone-trainer', examLevel: 'tone-trainer', total: 10 });
+  assert.equal(repeated.points, 50);
+  assert.equal(repeated.gained, 0);
+  // A real lesson is not capped.
+  const lesson = await g.record('lesson_done', { lessonId: 'hsk1-01', level: 'hsk1' });
+  assert.equal(lesson.points, 100);
+  // The drill is not an HSK level: no `levels['tone-trainer']` entry.
+  const stored = await storage.get('gamification', 'state');
+  assert.deepEqual(Object.keys(stored.levels), ['hsk1']);
+  assert.equal(repeated.streak, 1);
+});

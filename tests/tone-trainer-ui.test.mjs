@@ -387,6 +387,40 @@ test('una sesión de 10 rondas termina y dispara chino:lesson_done', async () =>
   }
 });
 
+test('terminar sin contestar no dispara la lección: ni puntos ni racha (hallazgo 1)', async () => {
+  const dom = installFakeDom();
+  const restoreFetch = stubFetch();
+  const speech = stubSpeech();
+  try {
+    const container = await mount();
+    byText(container, 'No limit').click();
+    byText(container, 'Start').click();
+    await tick();
+    const lesson = () => dom.events.filter((event) => event.type === 'chino:lesson_done');
+
+    byText(container, 'Finish session').click();
+    assert.equal(lesson().length, 0, '«Terminar» sin contestar no cuenta como lección');
+
+    // One answered round is study: the event fires, and it says `examLevel`,
+    // never `level`, so gamification does not record a fake HSK level.
+    const played = await mount();
+    byText(played, 'No limit').click();
+    byText(played, 'Start').click();
+    await tick();
+    pick(played, currentTones(played));
+    byText(played, 'Finish session').click();
+    assert.equal(lesson().length, 1);
+    assert.equal(lesson()[0].detail.lessonId, 'tone-trainer');
+    assert.equal(lesson()[0].detail.examLevel, 'tone-trainer');
+    assert.equal(lesson()[0].detail.level, undefined);
+    assert.equal(lesson()[0].detail.total, 1);
+  } finally {
+    speech.restore();
+    restoreFetch();
+    dom.restore();
+  }
+});
+
 /* ------------------------------------------------------------- mis tonos -- */
 
 test('«Mis tonos» pinta los 20 pares, los 5 tonos, las 4 posiciones y las confusiones', async () => {

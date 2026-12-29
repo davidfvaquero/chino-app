@@ -411,9 +411,12 @@ export async function render(container, ctx) {
     finished = true;
     view = 'done';
     draw();
+    // Ending without a single answer is not study: no points, no streak day.
+    // `examLevel`, never `level`: a drill is not an HSK level (gamification).
+    if (sessionAnswered === 0) return;
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent('chino:lesson_done', {
-        detail: { level: id, lessonId: id, score: sessionCorrect, total: sessionAnswered },
+        detail: { examLevel: id, lessonId: id, score: sessionCorrect, total: sessionAnswered },
       }));
     }
   }
