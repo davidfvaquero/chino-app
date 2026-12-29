@@ -133,6 +133,30 @@ test('duplicates: existing hanzi and repeats inside one file are skipped', async
   assert.deepEqual(await importCards(parsed.entries, db), { added: 0, review: 0, skipped: 3 });
 });
 
+test('duplicates: tones keep two readings apart, a row without pinyin matches the old card', async () => {
+  const db = emptyDb();
+  await seed(db, [{ hanzi: '好', pinyin: 'hǎo', english: ['good'], source: 'lesson' }]);
+  const text = [
+    '#separator:tab',
+    '#columns:Hanzi\tPinyin\tMeaning',
+    '好\thǎo\tgood again',
+    '好\thào\tto like',
+    '好\t\tno reading',
+    '了\tle\tparticle',
+    '了\tliǎo\tto finish',
+  ].join('\n');
+  const parsed = parseAnkiTsv(text);
+  assert.equal(parsed.entries.length, 5);
+  const preview = await previewImport(parsed.entries, db);
+  // hǎo is a duplicate; hào is a new reading; the bare 好 is ambiguous -> duplicate.
+  assert.deepEqual(preview, { new: 3, review: 0, existing: 2 });
+  const written = await importCards(parsed.entries, db);
+  assert.deepEqual(written, { added: 3, review: 0, skipped: 2 });
+  const readings = (await loadCards(db)).filter((card) => card.hanzi === '好').map((card) => card.pinyin).sort();
+  assert.deepEqual(readings, ['hào', 'hǎo']);
+  assert.equal((await loadCards(db)).length, 4);
+});
+
 test('parse: Anki file with directives, header row and HTML, numeric pinyin converted', () => {
   const text = [
     '#separator:Tab',

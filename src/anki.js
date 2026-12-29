@@ -33,8 +33,8 @@
  * is split on ';', so a ';' inside one definition comes back as two.
  */
 import storage from './storage.js';
-import { createDeck, DEFAULT_EASE, MIN_EASE, DAY_MS } from './srs.js';
-import { prettyPinyin, tonelessKey } from './pinyin.js';
+import { createDeck, makeCard, DEFAULT_EASE, MIN_EASE, DAY_MS } from './srs.js';
+import { prettyPinyin } from './pinyin.js';
 import { localDayKey } from './day.js';
 
 export const ANKI_COLUMNS = ['Hanzi', 'Pinyin', 'Meaning', 'Example', 'Source', 'Tags'];
@@ -219,19 +219,52 @@ export function sourcesOf(cards) {
   return [...new Set(cards.map((card) => card.source || 'unknown'))].sort();
 }
 
-/** Dedup key: same hanzi AND same reading (了 le vs 了 liǎo are distinct). */
-const entryKey = (hanzi, pinyin) => `${hanzi}\u0000${tonelessKey(pinyin || '')}`;
+/**
+ * Dedup key: same hanzi AND same reading. The tones are kept, so 好 hǎo and
+ * 好 hào stay two different cards (了 le and 了 liǎo already did); a row
+ * without pinyin matches any reading of the same hanzi instead of guessing.
+ */
+const readingKey = (pinyin) => prettyPinyin(String(pinyin ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+const entryKey = (hanzi, pinyin) => {
+  const reading = readingKey(pinyin);
+  return `${hanzi}\u0000${reading}`;
+};
+
+/** One identity decision shared by the preview and the write. */
+function identityOf(cards) {
+  const exact = new Set();
+  const hanzi = new Set();
+  const noReading = new Set();
+  const add = (word, reading) => {
+    if (!word) return;
+    hanzi.add(word);
+    if (reading) exact.add(entryKey(word, reading));
+    else noReading.add(word);
+  };
+  for (const card of cards) add(card.hanzi ?? card.simp, card.pinyin || card.pinyinNumeric);
+  return {
+    has(entry) {
+      const word = entry.hanzi;
+      if (!word) return false;
+      const reading = readingKey(entry.pinyin);
+      if (!reading) return hanzi.has(word);
+      return exact.has(entryKey(word, reading)) || noReading.has(word);
+    },
+    add(entry) {
+      add(entry.hanzi, entry.pinyin);
+    },
+  };
+}
 
 /** Splits entries into new ones and already-known ones (by hanzi + reading). */
 async function planImport(entries, db) {
-  const known = new Set((await loadCards(db)).map((card) => entryKey(card.hanzi ?? card.simp, card.pinyin || card.pinyinNumeric)));
+  const known = identityOf(await loadCards(db));
   const fresh = [];
   let existing = 0;
   for (const entry of entries) {
-    const key = entryKey(entry.hanzi, entry.pinyin);
-    if (known.has(key)) existing += 1;
+    if (known.has(entry)) existing += 1;
     else {
-      known.add(key);
+      known.add(entry);
       fresh.push(entry);
     }
   }
@@ -283,19 +316,20 @@ function importPatch(entry, card, now, newestOrder) {
   return patch;
 }
 
-/** Adds the new entries through the deck API (one duplicate rule). */
+/**
+ * Writes the fresh entries. It uses the same `planImport` decision as the
+ * preview (`identityOf`), so the announced count and the real inserts cannot
+ * disagree, and a different reading of the same hanzi is never dropped.
+ */
 export async function importCards(entries, db = storage, { now = Date.now() } = {}) {
   const { fresh } = await planImport(entries, db);
-  const deck = createDeck(db);
-  const { results } = await deck.addMany(fresh, { now });
   const newestOrder = Math.max(0, ...fresh.map((entry) => (entry.order ?? 0)));
   let added = 0;
   let addedReview = 0;
-  for (const [index, entry] of fresh.entries()) {
-    const { card, created } = results[index];
-    if (!created) continue;
+  for (const entry of fresh) {
+    const card = makeCard(entry, now);
     const patch = importPatch(entry, card, now, newestOrder);
-    if (Object.keys(patch).length) await db.set('srs', card.id, { ...card, ...patch });
+    await db.set('srs', card.id, Object.keys(patch).length ? { ...card, ...patch } : card);
     if (entry.planning) addedReview += 1;
     added += 1;
   }
