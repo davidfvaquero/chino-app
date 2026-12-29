@@ -17,6 +17,8 @@ import { readAnkiPackage, sm2FromCard, mediaMime, stripAnki, decodeEntities, msO
 import { openZip } from '../src/anki/zip.js';
 import { decodeMeta, decodeMediaEntries } from '../src/anki/protobuf.js';
 import { loadSqlite } from '../src/anki/sqlite.js';
+import { packageWarnings } from '../src/anki/importer.js';
+import { buildImport } from '../src/anki/import-deck.js';
 
 // ------------------------------------------------------------------ zip writer
 const CRC_TABLE = (() => {
@@ -320,6 +322,66 @@ test('latest .apkg: zstd anki21b + meta + protobuf media, dummy anki2 ignored', 
   assert.equal(fromBlob.ok, true);
   assert.equal(fromBlob.notes.length, 12);
   assert.deepEqual(new Uint8Array(fromBlob.media['saludo.mp3'].bytes), MP3);
+});
+
+test('schema 18: notetype and template config are protobuf; unknown formats are flagged', async () => {
+  const SQL = await loadSqlite();
+  const db = new SQL.Database();
+  db.run(`CREATE TABLE col (id integer PRIMARY KEY, crt integer, mod integer, scm integer, ver integer,
+    dty integer, usn integer, ls integer, conf text)`);
+  db.run('INSERT INTO col VALUES (1, ?, 0, 0, 18, 0, 0, 0, ?)', [CRT, '{}']);
+  db.run('CREATE TABLE decks (id integer PRIMARY KEY, name text, mtime_secs integer, usn integer, common blob, kind blob)');
+  db.run("INSERT INTO decks VALUES (1, 'Mazo', 0, 0, x'', x'')");
+  db.run('CREATE TABLE notetypes (id integer PRIMARY KEY, name text, mtime_secs integer, usn integer, config blob)');
+  db.run('CREATE TABLE fields (ntid integer, ord integer, mtime_secs integer, usn integer, name text, config blob)');
+  db.run('CREATE TABLE templates (ntid integer, ord integer, mtime_secs integer, usn integer, name text, config blob)');
+  // Cloze type: config.kind = 1 (varint), config.css = 3 (string).
+  const clozeKind = new Uint8Array([...pbVarint(1, 1), ...pbBytes(3, new TextEncoder().encode('.cloze{color:blue}')), ...pbVarint(2, 0)]);
+  // The valid template: config.q_format = 1, config.a_format = 2.
+  const clozeTemplate = new Uint8Array([
+    ...pbBytes(1, new TextEncoder().encode('{{cloze:Text}}')),
+    ...pbBytes(2, new TextEncoder().encode('{{cloze:Text}}<br>{{Extra}}')),
+  ]);
+  db.run('INSERT INTO notetypes VALUES (200, ?, 0, 0, ?)', ['Hueco', clozeKind]);
+  db.run('INSERT INTO fields VALUES (200, 0, 0, 0, ?, x\'\')', ['Text']);
+  db.run('INSERT INTO fields VALUES (200, 1, 0, 0, ?, x\'\')', ['Extra']);
+  db.run('INSERT INTO templates VALUES (200, 0, 0, 0, ?, ?)', ['Hueco', clozeTemplate]);
+  // A broken note type: config that is not valid protobuf, no readable faces.
+  db.run('INSERT INTO notetypes VALUES (201, ?, 0, 0, ?)', ['Roto', new Uint8Array([0xff, 0xff, 0xff])]);
+  db.run('INSERT INTO fields VALUES (201, 0, 0, 0, ?, x\'\')', ['Front']);
+  db.run('INSERT INTO templates VALUES (201, 0, 0, 0, ?, ?)', ['Roto', new Uint8Array([0xff, 0xff])]);
+  db.run(`CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, mod integer, usn integer,
+    tags text, flds text, sfld integer, csum integer, flags integer, data text)`);
+  db.run(`CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer, mod integer,
+    usn integer, type integer, queue integer, due integer, ivl integer, factor integer, reps integer,
+    lapses integer, left integer, odue integer, odid integer, flags integer, data text)`);
+  db.run("INSERT INTO notes VALUES (1, 'g1', 200, 1, 0, '', ?, 0, 0, 0, '')", ['La {{c1::capital}} de Francia\u001fnota']);
+  db.run("INSERT INTO notes VALUES (2, 'g2', 201, 1, 0, '', ?, 0, 0, 0, '')", ['texto\u001f']);
+  db.run("INSERT INTO cards VALUES (1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '')");
+  db.run("INSERT INTO cards VALUES (2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '')");
+  const collection = new Uint8Array(db.export());
+  db.close();
+
+  const result = await readAnkiPackage(buildZip([
+    { name: 'meta', data: encodeMeta(3) },
+    { name: 'collection.anki21b', data: new Uint8Array(zlib.zstdCompressSync(collection)) },
+  ]));
+  assert.equal(result.ok, true, result.ok ? '' : JSON.stringify(result.error));
+  const cloze = result.models.find((model) => model.id === 200);
+  assert.equal(cloze.kind, 'cloze', 'kind comes from the protobuf config');
+  assert.equal(cloze.css, '.cloze{color:blue}', 'css comes from the protobuf config');
+  assert.equal(cloze.templates[0].qfmt, '{{cloze:Text}}');
+  assert.equal(cloze.templates[0].afmt, '{{cloze:Text}}<br>{{Extra}}');
+  assert.equal(cloze.unsupported, false);
+  const broken = result.models.find((model) => model.id === 201);
+  assert.equal(broken.unsupported, true, 'an unknown config is flagged, not imported empty');
+  assert.deepEqual(packageWarnings(result).unsupportedModels, ['Roto']);
+
+  const { cards } = buildImport(result, { collectionId: 'c1', name: 'x', now: 1 });
+  assert.equal(cards.length, 1, 'only the readable note type yields cards');
+  assert.equal(cards[0].anki.modelId, 200);
+  assert.match(cards[0].ankiFront, /\[\.\.\.\]/u);
+  assert.match(cards[0].ankiBack, /capital/);
 });
 
 test('the zip reader handles stored and deflated entries', async () => {

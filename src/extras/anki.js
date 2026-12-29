@@ -391,6 +391,9 @@ export function render(container) {
       warnings.push(t('anki.package.warningJs', { names: preview.warnings.jsTemplates.join(', ') }));
     }
     if (preview.warnings.addons) warnings.push(t('anki.package.warningAddons'));
+    if (preview.warnings.unsupportedModels.length) {
+      warnings.push(t('anki.package.warningUnsupported', { names: preview.warnings.unsupportedModels.join(', ') }));
+    }
     const unused = preview.warnings.unusedFields.map((entry) => `${entry.model}: ${entry.field}`).join(', ');
     if (unused) warnings.push(t('anki.package.warningUnused', { names: unused }));
     if (warnings.length) {

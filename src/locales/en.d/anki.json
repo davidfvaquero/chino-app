@@ -66,6 +66,7 @@
       "warningTitle": "Warnings",
       "warningJs": "Templates with JavaScript (not run): {names}",
       "warningAddons": "The package carries add-on data, which is ignored.",
+      "warningUnsupported": "Note types in an unrecognised format (not imported): {names}",
       "warningUnused": "Fields not used by any template: {names}",
       "decksTitle": "Decks to import",
       "deckCount": "{cards} cards ({existing} already exist)",

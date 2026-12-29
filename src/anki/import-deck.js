@@ -99,7 +99,9 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
     if (allowedDecks && !allowedDecks.has(Number(card.did))) continue;
     const note = notes.get(card.nid);
     const model = models.get(note?.mid);
-    if (!note || !model) continue;
+    // A note type whose configuration could not be decoded would import empty
+    // faces: skip it and let the preview warn instead.
+    if (!note || !model || model.unsupported) continue;
     const adapted = modelAsCard(model);
     const deckName = deckNameOf(card, decks);
     const noteForRender = {

@@ -126,8 +126,9 @@ export function usesFsrs(result) {
 
 /** Warnings for the preview: JS in templates, unknown tables, unused fields. */
 export function packageWarnings(result) {
-  const warnings = { jsTemplates: [], addons: false, unusedFields: [] };
+  const warnings = { jsTemplates: [], addons: false, unusedFields: [], unsupportedModels: [] };
   for (const model of result?.models ?? []) {
+    if (model.unsupported) warnings.unsupportedModels.push(model.name);
     const templates = model.templates ?? [];
     const scripts = templates.some((template) =>
       /<script|\son[a-z]+\s*=|javascript:/i.test(`${template.qfmt ?? ''}\n${template.afmt ?? ''}`),

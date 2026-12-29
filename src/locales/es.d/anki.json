@@ -66,6 +66,7 @@
       "warningTitle": "Avisos",
       "warningJs": "Plantillas con JavaScript (no se ejecuta): {names}",
       "warningAddons": "El paquete trae datos de complementos (add-ons) que se ignoran.",
+      "warningUnsupported": "Tipos de nota con formato no reconocido (no se importan): {names}",
       "warningUnused": "Campos sin plantilla: {names}",
       "decksTitle": "Mazos que quieres importar",
       "deckCount": "{cards} tarjetas ({existing} ya existen)",

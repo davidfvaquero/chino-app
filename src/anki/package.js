@@ -36,7 +36,7 @@
  * (tests), `mediaBytes: true` fills `media[name].bytes` eagerly.
  */
 import { openZip, ZipError } from './zip.js';
-import { decodeMeta, decodeMediaEntries, PbError } from './protobuf.js';
+import { decodeMeta, decodeMediaEntries, readFields, PbError } from './protobuf.js';
 import { stripAnki, decodeEntities } from './html.js';
 import { loadSqlite, loadZstd } from './sqlite.js';
 
@@ -184,9 +184,40 @@ function readDecks(db, tables, col) {
     .sort((a, b) => a.id - b.id);
 }
 
+/**
+ * Model/template config: schema 11 stores JSON text, schema 18 stores a
+ * protobuf blob. Both are decoded here; an unknown blob yields {} so the
+ * model is flagged as unsupported instead of importing empty faces.
+ *
+ *   Notetype.Config { kind = 1 (varint); css = 3 (string) }
+ *   Template.Config { q_format = 1; a_format = 2 }
+ */
+const NOTETYPE_CONFIG = { 1: 'kind', 3: 'css' };
+const TEMPLATE_CONFIG = { 1: 'qfmt', 2: 'afmt' };
+
+function configOf(value, fields) {
+  if (value === null || value === undefined || value === '') return {};
+  if (typeof value === 'string') return parseJson(value, {}) ?? {};
+  if (typeof value === 'object' && value.byteLength !== undefined) {
+    try {
+      const out = {};
+      for (const item of readFields(value)) {
+        const key = fields[item.field];
+        if (!key) continue;
+        if (item.wire === 2) out[key] = new TextDecoder('utf-8').decode(item.bytes);
+        else if (item.wire === 0) out[key] = item.int;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
 /** One template from a row/JSON object. */
 function templateOf(template, ord) {
-  const config = typeof template.config === 'string' ? parseJson(template.config, {}) : (template.config ?? {});
+  const config = configOf(template.config, TEMPLATE_CONFIG);
   return {
     name: asText(template.name ?? config.name),
     ord: Number(template.ord ?? ord ?? 0),
@@ -195,14 +226,20 @@ function templateOf(template, ord) {
   };
 }
 
+/** True when the faces cannot be rendered from what the reader understood. */
+function modelIsUnsupported(model) {
+  const templates = model.templates ?? [];
+  return templates.length === 0 || templates.some((template) => !template.qfmt.trim() || !template.afmt.trim());
+}
+
 /** Note types: schema 18 tables (notetypes/fields/templates) or col.models JSON. */
 function readModels(db, tables, col) {
   if (tables.includes('notetypes')) {
     const fields = tables.includes('fields') ? rows(db, 'SELECT * FROM fields') : [];
     const templates = tables.includes('templates') ? rows(db, 'SELECT * FROM templates') : [];
-    return rows(db, 'SELECT * FROM notetypes')
+    const models = rows(db, 'SELECT * FROM notetypes')
       .map((notetype) => {
-        const config = parseJson(notetype.config, {});
+        const config = configOf(notetype.config, NOTETYPE_CONFIG);
         const id = Number(notetype.id);
         const kind = Number(notetype.kind ?? config.kind ?? 0) === 1 ? 'cloze' : 'normal';
         const own = (list) => list
@@ -220,7 +257,9 @@ function readModels(db, tables, col) {
           css: asText(config.css),
           tags: [],
         };
-      })
+      });
+    return models
+      .map((model) => ({ ...model, unsupported: modelIsUnsupported(model) }))
       .sort((a, b) => a.id - b.id);
   }
   return Object.entries(parseJson(col?.models, {}))
@@ -239,6 +278,7 @@ function readModels(db, tables, col) {
         tags: Array.isArray(model?.tags) ? model.tags.map(asText) : [],
       };
     })
+    .map((model) => ({ ...model, unsupported: modelIsUnsupported(model) }))
     .sort((a, b) => a.id - b.id);
 }
 
