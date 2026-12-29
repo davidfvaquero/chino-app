@@ -106,6 +106,55 @@ export function normalizePinyinForSearch(pinyin) {
   return tonelessKey(pinyin || '').toLowerCase();
 }
 
+/**
+ * Radicales Kangxi que Make Me a Hanzi deja como componente del glifo
+ * (`书` -> `丨`, `买` -> `大`), con lo que la ficha muestra el radical
+ * equivocado. Cada entrada está contrastada con Wiktionary
+ * (`{{Han char|rn=N|rad=X}}`); la prueba está en tests/radicals.test.mjs.
+ * ponytail: tabla a mano para los caracteres HSK que fallan; si algún día se
+ * regenera el índice, llevar esto a scripts/build-radicals.mjs.
+ */
+export const RADICAL_FIXES = {
+  '书': ['乙', 5], '买': ['乙', 5], '习': ['乙', 5], '也': ['乙', 5],
+  '电': ['田', 102], '产': ['立', 117], '平': ['干', 51], '干': ['干', 51],
+  '居': ['尸', 44], '屏': ['尸', 44], '巨': ['工', 48], '融': ['虫', 142],
+  '舆': ['臼', 134], '胧': ['肉', 130], '兀': ['儿', 10], '篡': ['竹', 118],
+  '卤': ['卜', 25], '赜': ['贝', 154], '隳': ['阜', 170], '蘖': ['艹', 140],
+  '荦': ['艹', 140], '舉': ['臼', 134], '单': ['十', 24],
+};
+
+/** Símbolos de componente que son una forma del radical Kangxi indicado. */
+export const VARIANT_RADICAL_NUMBERS = {
+  '亻': 9, '刂': 18, '艹': 140, '户': 63, '王': 96, '耂': 125, '覀': 146, '衤': 145,
+  '礻': 113, '纟': 120, '糹': 120, '钅': 167, '釒': 167, '讠': 149, '辶': 162,
+  '饣': 184, '飠': 184, '忄': 61, '扌': 64, '攵': 66, '氵': 85, '灬': 86, '爫': 87,
+  '⺼': 130, '罒': 122, '乚': 5, '乛': 5, '⺀': 15, '⺈': 18, '⺊': 25, '⺌': 42,
+  '⺍': 42, '⺗': 61, '⺮': 118, '⺳': 122, '犭': 94, '丷': 12, '㔾': 26, '巳': 49,
+  '川': 47, '肀': 129, '虎': 141, '西': 146, '母': 80, '旡': 71, '丬': 90, '民': 83,
+  '见': 147, '贝': 154, '车': 159, '门': 169, '马': 187, '鸟': 196, '鱼': 195,
+  '页': 181, '风': 182, '飞': 183, '麦': 199, '黄': 201, '黑': 203, '龟': 205,
+  '龙': 212, '齿': 211, '齐': 210, '彑': 58,
+};
+
+/**
+ * Completa un registro de descomposición: radical corregido y número Kangxi
+ * cuando el símbolo es una variante (`艹`, `亻`) o el radical es `阝` (que es
+ * 阜 170 a la izquierda y 邑 163 a la derecha).
+ */
+export function normalizeDecomposition(char, entry) {
+  if (!entry) return entry;
+  const fix = RADICAL_FIXES[char];
+  if (fix) return { ...entry, radical: fix[0], kangxiNumber: fix[1] };
+  if (entry.radical === '阝') {
+    // El mismo signo es 阜 (170) a la izquierda y 邑 (163) a la derecha.
+    const parts = Array.isArray(entry.parts) ? entry.parts : [];
+    return { ...entry, kangxiNumber: parts.indexOf('阝') === parts.length - 1 ? 163 : 170 };
+  }
+  if (entry.kangxiNumber != null) return entry;
+  const number = VARIANT_RADICAL_NUMBERS[entry.radical] ?? null;
+  return number ? { ...entry, kangxiNumber: number } : entry;
+}
+
 /** Search radicals by symbol, pinyin, or meaning. */
 export function searchRadicals(query, radicals, { limit = 20 } = {}) {
   const q = String(query ?? '').trim().toLowerCase();
@@ -180,7 +229,7 @@ export function createRadicalLoader({ base = DEFAULT_RADICAL_BASE, fetchImpl } =
     if (shardIdx < 0) return null;
     const file = index.shardFiles?.[shardIdx] ?? `shards/${String(shardIdx).padStart(3, '0')}.json`;
     const shard = await fetchJson(new URL(file, root).href);
-    return shard[char] ?? null;
+    return normalizeDecomposition(char, shard[char] ?? null);
   };
 
   const loadReverse = async (component) => {

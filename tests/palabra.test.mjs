@@ -163,14 +163,14 @@ const SAMPLE = [
   { word: '朋友', pinyin: 'péng you', es: 'amigo', radicals: ['月', '又'] },
   { word: '医院', pinyin: 'yī yuàn', es: 'hospital', radicals: ['匸', '阝'] },
   { word: '时间', pinyin: 'shí jiān', es: 'tiempo', radicals: ['日', '门'] },
-  { word: '电脑', pinyin: 'diàn nǎo', es: 'computadora', radicals: ['曰', '⺼'] },
+  { word: '电脑', pinyin: 'diàn nǎo', es: 'computadora', radicals: ['田', '⺼'] },
   { word: '飞机', pinyin: 'fēi jī', es: 'avión', radicals: ['飞', '木'] },
   { word: '西瓜', pinyin: 'xī guā', es: 'sandía', radicals: ['西', '瓜'] },
-  { word: '图书馆', pinyin: 'tú shū guǎn', es: 'biblioteca', radicals: ['囗', '丨', '饣'] },
+  { word: '图书馆', pinyin: 'tú shū guǎn', es: 'biblioteca', radicals: ['囗', '乙', '饣'] },
   { word: '中文', pinyin: 'Zhōng wén', es: 'chino', radicals: ['丨', '文'] },
   { word: '手机', pinyin: 'shǒu jī', es: 'teléfono', radicals: ['手', '木'] },
   { word: '北京', pinyin: 'Běi jīng', es: 'Pekín', radicals: ['匕', '亠'] },
-  { word: '学习', pinyin: 'xué xí', es: 'aprender', radicals: ['子', '冫'] },
+  { word: '学习', pinyin: 'xué xí', es: 'aprender', radicals: ['子', '乙'] },
   { word: '工作', pinyin: 'gōng zuò', es: 'trabajar', radicals: ['工', '亻'] },
   { word: '天气', pinyin: 'tiān qì', es: 'tiempo', radicals: ['大', '气'] },
   { word: '喜欢', pinyin: 'xǐ huan', es: 'gustar', radicals: ['口', '欠'] },
@@ -237,6 +237,7 @@ test('la pantalla descompone 图书馆 en tres hanzis con radical, trazos y escr
     const text = container.textContent;
     assert.match(text, /biblioteca/, 'significado en español');
     assert.match(text, /Radical 囗/, 'radical del primer hanzi');
+    assert.match(text, /Radical 乙/, '书 es del radical 乙 (hallazgo de luna)');
     assert.match(text, /8 trazos/, 'trazos del primer hanzi');
     const pinyins = container.querySelectorAll('.palabra-char').map((node) => node.querySelector('.pinyin').getAttribute('data-pinyin'));
     assert.deepEqual(pinyins, ['tú', 'shū', 'guǎn'], 'pinyin de cada hanzi');

@@ -125,6 +125,39 @@ test('getDecomposition returns parts, radical, and kangxiNumber for 明', async 
   assert.equal(d.kangxiNumber, 72, '明 kangxiNumber is 72 (日)');
 });
 
+test('regresión: el radical es el Kangxi del carácter, no el componente del glifo', async () => {
+  // Make Me a Hanzi guarda para estos el componente del glifo (书 -> 丨,
+  // 买 -> 大) o un símbolo sin número (乚). Contrastado con Wiktionary:
+  // {{Han char|rn=N|rad=X}}.
+  const expected = {
+    '书': ['乙', 5], '买': ['乙', 5], '习': ['乙', 5], '也': ['乙', 5],
+    '电': ['田', 102], '产': ['立', 117], '平': ['干', 51], '干': ['干', 51],
+    '居': ['尸', 44], '屏': ['尸', 44], '巨': ['工', 48], '融': ['虫', 142],
+    '舆': ['臼', 134], '胧': ['肉', 130], '兀': ['儿', 10], '篡': ['竹', 118],
+    '卤': ['卜', 25], '赜': ['贝', 154], '隳': ['阜', 170], '蘖': ['艹', 140],
+    '荦': ['艹', 140], '舉': ['臼', 134], '单': ['十', 24],
+  };
+  for (const [char, [radical, number]] of Object.entries(expected)) {
+    const d = await getDecomposition(char);
+    assert.ok(d, `${char} tiene descomposición`);
+    assert.equal(d.radical, radical, `radical de ${char}`);
+    assert.equal(d.kangxiNumber, number, `número Kangxi de ${char}`);
+  }
+  const shu = await getDecomposition('书');
+  assert.equal(shu.radical, '乙', '书 es del radical 乙, no 丨 (hallazgo de luna)');
+});
+
+test('normalizeDecomposition numera las formas variantes y separa los dos 阝', async () => {
+  // 亻 = 人 (9), 艹 = 艸 (140), ⺼ = 肉 (130): el símbolo se queda, el número no.
+  assert.deepEqual(
+    [await getDecomposition('你'), await getDecomposition('花'), await getDecomposition('脑')].map(d => [d.radical, d.kangxiNumber]),
+    [['亻', 9], ['艹', 140], ['⺼', 130]],
+  );
+  // 阝 a la izquierda es 阜 (170); a la derecha, 邑 (163).
+  assert.equal((await getDecomposition('院')).kangxiNumber, 170, '院: 阝 izquierda = 阜');
+  assert.equal((await getDecomposition('那')).kangxiNumber, 163, '那: 阝 derecha = 邑');
+});
+
 test('getDecomposition returns null for unknown character', async () => {
   assert.equal(await getDecomposition('龘'), null, 'unknown character returns null');
   assert.equal(await getDecomposition('abc'), null, 'non-hanzi returns null');
