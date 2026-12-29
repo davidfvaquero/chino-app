@@ -22,6 +22,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerLocale } from '../src/i18n.js';
+import { resetCache } from '../src/data-url.js';
+import { resetAudioCache } from '../src/audio.js';
 import storage from '../src/storage.js';
 import { installFakeDom } from './helpers/fake-dom.mjs';
 import {
@@ -75,6 +77,9 @@ const answers = new Map(WORDS.map((word) => {
 
 /** Serve the fixture list as the HSK-1 file and an empty audio index. */
 function stubFetch(items = WORDS) {
+  // data-url.js caches JSON per session: a new fixture needs a clean cache.
+  resetCache();
+  resetAudioCache();
   const original = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const path = String(url);

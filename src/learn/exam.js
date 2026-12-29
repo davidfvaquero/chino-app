@@ -35,10 +35,9 @@ import {
   gradeExam,
   gradeAnswer,
   makeRng,
-  normalizeWord,
-  isWord,
   isSentence,
 } from './exam-gen.js';
+import { loadHskWords } from './hsk-data.js';
 
 export const titleKey = 'exam.title';
 export const LESSON_ID = 'exam';
@@ -51,13 +50,9 @@ const STYLE_ID = 'exam-style';
 export async function loadLevels() {
   const results = await Promise.all(
     LEVELS.map(async (level) => {
-      let words = [];
-      try {
-        const data = await fetchData(`hsk/${level}.json`);
-        words = (data.items ?? []).map(normalizeWord).filter(isWord);
-      } catch {
-        return null; // level data not shipped: the level is simply not offered
-      }
+      // The shared loader: Spanish, cache and one gloss rule (hallazgo 7).
+      const words = await loadHskWords([level]);
+      if (!words.length) return null; // level data not shipped: not offered
       return { level, words, sentences: await loadSentences(level) };
     }),
   );

@@ -27,15 +27,16 @@
  * Contract (src/screens/learn.js): `titleKey` + `render(container, ctx)`.
  * Every string comes from t('toneTrainer.*') — src/locales/{en,es}.d/tone-trainer.json.
  */
-import { t, getLocale } from '../i18n.js';
+import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { speak, isTtsAvailable } from '../audio.js';
+import { speak, isTtsAvailable, hasAudio, loadAudioIndex } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { addToReview, listCards } from '../srs.js';
 import { notice } from '../notice.js';
 import storage from '../storage.js';
 import { agruparPorPares } from './tone-pairs-data.js';
 import { tonePath } from './tone-pairs.js';
+import { loadHskWords } from './hsk-data.js';
 import * as gen from './tone-trainer-gen.js';
 
 export const titleKey = 'toneTrainer.title';
@@ -194,44 +195,19 @@ const pct = (value) => String(Math.round((value ?? 0) * 100));
 /* ------------------------------------------------------------------ data -- */
 
 /**
- * HSK words (1-3, plus 4-6 when they have their own audio file), their Spanish
- * gloss when the locale is `es`, and the audio index. `base` / `fetchJson` are
- * injectable for tests; by default everything comes from the app's own origin
- * (no new external request).
+ * HSK words (1-3, plus 4-6 when they have their own audio file), their gloss in
+ * the active language, and whether the app can play them. Both the words and
+ * the audio index come from the shared loaders: one language rule and one
+ * cached `audio/index.json` for the whole session (hallazgo 7).
  */
-export async function loadTrainerData({ base, fetchJson } = {}) {
-  const root = base ?? (typeof document !== 'undefined' ? document.baseURI : 'http://localhost/');
-  const dataBase = new URL('data/', root);
-  const get = fetchJson ?? (async (url) => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(String(res.status));
-    return res.json();
-  });
-  const levels = [1, 2, 3, 4, 5, 6];
-  const core = [1, 2, 3];
-  const optional = (url) => get(url).catch(() => ({ items: [] }));
-  const [english, spanish, index] = await Promise.all([
-    Promise.all(levels.map((level) => optional(new URL(`hsk/${level}.json`, dataBase).href))),
-    getLocale() === 'es'
-      ? Promise.all(levels.map((level) => optional(new URL(`es/hsk/${level}.json`, dataBase).href)))
-      : Promise.resolve([]),
-    optional(new URL('audio/index.json', root).href),
-  ]);
-  const items = english.flatMap((file, i) => (file?.items ?? []).map((item) => ({ ...item, level: levels[i] })));
-  const esItems = spanish.flatMap((file) => file?.items ?? []);
-  const esByHanzi = new Map();
-  for (const item of esItems) {
-    if (item?.hanzi && typeof item.english === 'string' && item.english.trim()) esByHanzi.set(item.hanzi, item.english.trim());
-  }
-  const merged = items.map((item) => (esByHanzi.has(item.hanzi) ? { ...item, es: esByHanzi.get(item.hanzi) } : item));
-  const audioIndex = index && typeof index === 'object' ? index : {};
-  const hasAudio = Object.keys(audioIndex).length > 0;
-  const ttsAvailable = isTtsAvailable();
+export async function loadTrainerData() {
+  const words = await loadHskWords([1, 2, 3, 4, 5, 6]);
+  await loadAudioIndex(); // fills audio.js's cache; hasAudio() reads it
   return {
-    pool: gen.buildPool(merged, { audioIndex, ttsAvailable }),
-    groups: agruparPorPares(items.filter((item) => core.includes(item.level)), esItems),
-    hasAudio,
-    ttsAvailable,
+    pool: gen.buildPool(words, { hasAudio, ttsAvailable: isTtsAvailable() }),
+    groups: agruparPorPares(words.filter((word) => word.level <= 3)),
+    hasAudio: words.some((word) => hasAudio(word.hanzi)),
+    ttsAvailable: isTtsAvailable(),
   };
 }
 

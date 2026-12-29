@@ -5,6 +5,7 @@ import { addToReview } from '../srs.js';
 import storage from '../storage.js';
 import { fetchData } from '../data-url.js';
 import { ensureExamStyles } from './exam.js';
+import { loadHskWords } from './hsk-data.js';
 import { createPlacement, nextQuestion, recordAnswer, estimateLevel, recommendStart, normalizeHistory } from './placement-gen.js';
 
 export const titleKey = 'placement.title';
@@ -15,13 +16,13 @@ const levelLabel = (level) => level ? t('placement.level', { level }) : t('place
 
 async function loadData() {
   const [words, index, lessons] = await Promise.all([
-    Promise.all([1, 2, 3, 4, 5, 6].map((level) => fetchData(`hsk/${level}.json`))),
+    Promise.all([1, 2, 3, 4, 5, 6].map((level) => loadHskWords([level]))),
     fetchData('sentences/index.json'),
     Promise.all([1, 2, 3, 4].map((level) => fetchData(`lessons/hsk${level}/index.json`))),
     loadAudioIndex(),
   ]);
   const shards = await Promise.all(index.shards.map(({ file }) => fetchData(`sentences/${file}`)));
-  return { hskByLevel: Object.fromEntries(words.map((data, i) => [i + 1, data])), sentences: shards.flat(), lessons: Object.fromEntries(lessons.map((data, i) => [`hsk${i + 1}`, data])) };
+  return { hskByLevel: Object.fromEntries(words.map((list, i) => [i + 1, list])), sentences: shards.flat(), lessons: Object.fromEntries(lessons.map((data, i) => [`hsk${i + 1}`, data])) };
 }
 
 export async function render(container, ctx = {}) {
