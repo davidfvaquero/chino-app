@@ -337,12 +337,16 @@ test('I1: waitUntil still covers the cache write (the put is inside the chain)',
   assert.equal(settled, true);
 });
 
-test('I1/M2: the SW reloads the page only when a controller already existed', async () => {
+test('I1/M2: a new build offers the Reload banner instead of reloading mid-session', async () => {
   const { registerServiceWorker } = await import('../src/pwa.js');
+  const { installFakeDom } = await import('./helpers/fake-dom.mjs');
+  const { registerLocale } = await import('../src/i18n.js');
   const realNavigator = globalThis.navigator;
   const hadLocation = 'location' in globalThis;
   const realLocation = globalThis.location;
   const run = (hasController) => {
+    const dom = installFakeDom();
+    registerLocale('en', { pwa: { update: 'A new version is ready.', reload: 'Reload' } });
     const listeners = {};
     let reloads = 0;
     Object.defineProperty(globalThis, 'navigator', {
@@ -361,11 +365,21 @@ test('I1/M2: the SW reloads the page only when a controller already existed', as
     });
     registerServiceWorker();
     listeners.controllerchange?.();
-    return reloads;
+    const banner = globalThis.document.getElementById('sw-update');
+    if (banner) banner.querySelector('button').click();
+    return { reloads, banner, dom };
   };
   try {
-    assert.equal(run(false), 0, 'a first visit must not reload (I1)');
-    assert.equal(run(true), 1, 'a real update reloads once');
+    const first = run(false);
+    assert.equal(first.banner, null, 'a first visit must not offer an update (I1)');
+    assert.equal(first.reloads, 0, 'a first visit must not reload');
+    first.dom.restore();
+
+    const update = run(true);
+    assert.ok(update.banner, 'a real update shows the "new version" banner');
+    assert.match(update.banner.textContent, /A new version is ready/);
+    assert.equal(update.reloads, 1, 'its Reload button reloads the page');
+    update.dom.restore();
   } finally {
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: realNavigator });
     if (hadLocation) Object.defineProperty(globalThis, 'location', { configurable: true, value: realLocation });

@@ -130,7 +130,6 @@ async function startApp() {
   }
   renderChrome();
   await router.start();
-  registerServiceWorker();
   document.documentElement.dataset.ready = 'true';
   const session = await sync.getSession();
   if (isConfigured() && session?.access_token) {
@@ -140,6 +139,10 @@ async function startApp() {
 }
 
 async function boot() {
+  // Register before the gate decision: a new build must be picked up even when
+  // the entry screen is the first thing shown (otherwise it stuck until the
+  // user got past it).
+  registerServiceWorker();
   await loadAvailableLocales();
   setLocale(pickLocale(await storage.get('settings', 'locale')));
 

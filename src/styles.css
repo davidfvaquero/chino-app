@@ -258,6 +258,22 @@ a.licence-link { display: inline-flex; align-items: center; min-height: 44px; }
   animation: toast-in 0.22s var(--ease);
 }
 
+/* "A new version is ready" banner: same toast, with a Reload button. */
+.sw-update { display: flex; align-items: center; gap: 0.75rem; }
+.sw-update span { white-space: nowrap; }
+.sw-update button {
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sw-update button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
 /* ───────────────────── Components ───────────────────── */
 
 /* Sheet */

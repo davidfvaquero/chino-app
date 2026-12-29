@@ -22,9 +22,9 @@ import {
   parseOAuthReturn,
   cleanOAuthUrl,
 } from '../src/sync/providers.js';
-import { createSync, GUEST_KEY } from '../src/sync/client.js';
+import { createSync, GUEST_KEY, SESSION_KEY } from '../src/sync/client.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
-import { gateState, shouldShowLogin, render } from '../src/screens/login.js';
+import { gateState, shouldShowLogin, render, GATE_KEY, tokenExpiry } from '../src/screens/login.js';
 
 const readJson = (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
 const enLogin = readJson(new URL('../src/locales/en.d/login.json', import.meta.url));
@@ -121,6 +121,81 @@ test('shouldShowLogin remembers the guest choice and forgets it on sign out', as
   assert.equal(await syncClient.getSession(), null);
   assert.equal(await store.get('meta', GUEST_KEY), undefined, 'sign out clears the guest choice');
   assert.equal(await shouldShowLogin({ syncClient, store, config: configured }), true, 'gate is back');
+});
+
+/* ------------------------------------------------ gate v2 / dead sessions --- */
+
+const CONFIG = { url: 'https://p.supabase.co', anonKey: 'k' };
+const jwt = (exp) =>
+  `h.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.s`;
+
+test('the gate migration runs once: an old "without an account" choice is forgotten', async () => {
+  const store = createStorage(memoryDriver());
+  const syncClient = { getSession: async () => null };
+  await store.set('meta', GUEST_KEY, true); // saved by the previous build
+
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), true, 'the gate shows again');
+  assert.equal(await store.get('meta', GUEST_KEY), undefined, 'the old choice is gone');
+  assert.equal(await store.get('meta', GATE_KEY), 2);
+
+  // From now on "continue without an account" is remembered as usual.
+  await store.set('meta', GUEST_KEY, true);
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false);
+  assert.equal(await store.get('meta', GUEST_KEY), true, 'a new choice survives the next boot');
+});
+
+test('a valid session opens the app without asking the server', async () => {
+  const store = createStorage(memoryDriver());
+  async function getSession() {
+    return store.get('meta', SESSION_KEY);
+  }
+  await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'RT' });
+  let refreshes = 0;
+  const syncClient = { getSession, refreshSession: async () => { refreshes += 1; return { ok: false, reason: 'rejected' }; } };
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false);
+  assert.equal(refreshes, 0, 'a live token is not refreshed');
+});
+
+test('an expired session the server rejects counts as no session: cleared, gate shows', async () => {
+  const store = createStorage(memoryDriver());
+  await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) - 60), refresh_token: 'RT' });
+  const syncClient = {
+    getSession: async () => store.get('meta', SESSION_KEY),
+    refreshSession: async () => ({ ok: false, reason: 'rejected', status: 401 }),
+  };
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), true);
+  assert.equal(await store.get('meta', SESSION_KEY), undefined, 'the dead session is dropped');
+});
+
+test('an expired session refreshes fine: the app opens with the new token', async () => {
+  const store = createStorage(memoryDriver());
+  await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) - 60), refresh_token: 'RT' });
+  const fresh = { access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'RT2' };
+  const syncClient = {
+    getSession: async () => store.get('meta', SESSION_KEY),
+    refreshSession: async () => ({ ok: true, session: fresh }),
+  };
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false);
+});
+
+test('offline with an expired session: keep it and open the app (no blocking)', async () => {
+  const store = createStorage(memoryDriver());
+  const session = { access_token: jwt(Math.floor(Date.now() / 1000) - 60), refresh_token: 'RT' };
+  await store.set('meta', SESSION_KEY, session);
+  const syncClient = createSync({
+    storage: store,
+    config: CONFIG,
+    fetch: async () => { throw new Error('offline'); },
+  });
+  assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false, 'the app opens');
+  assert.deepEqual(await store.get('meta', SESSION_KEY), session, 'the session is kept for later');
+});
+
+test('tokenExpiry reads the JWT exp and ignores anything that is not one', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(tokenExpiry(jwt(1_800_000_000)), now);
+  assert.equal(tokenExpiry('not-a-jwt'), null);
+  assert.equal(tokenExpiry(null), null);
 });
 
 /* --------------------------------------------------------- login screen UI --- */

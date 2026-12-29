@@ -99,28 +99,34 @@ export function createSync({
   const getSession = async () => (await store.get('meta', SESSION_KEY)) ?? null;
   const setSession = (session) => store.set('meta', SESSION_KEY, session);
 
-  /** Refreshes an expired access token once. Returns the new session or null. */
+  /**
+   * Refreshes an expired access token once.
+   * Returns { ok:true, session } | { ok:false, reason:'offline' } (server could
+   * not be reached: the saved session may still be alive) | { ok:false,
+   * reason:'rejected' } (the server said no: the session is dead).
+   */
   async function refreshSession(session) {
-    if (!session?.refresh_token) return null;
+    if (!session?.refresh_token) return { ok: false, reason: 'rejected' };
+    let res;
     try {
-      const res = await fetchImpl(`${base()}/auth/v1/token?grant_type=refresh_token`, {
+      res = await fetchImpl(`${base()}/auth/v1/token?grant_type=refresh_token`, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ refresh_token: session.refresh_token }),
       });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data?.access_token) return null;
-      const next = {
-        ...session,
-        access_token: data.access_token,
-        refresh_token: data.refresh_token ?? session.refresh_token,
-      };
-      await setSession(next);
-      return next;
     } catch {
-      return null;
+      return { ok: false, reason: 'offline' };
     }
+    if (!res.ok) return { ok: false, reason: 'rejected', status: res.status };
+    const data = await res.json().catch(() => null);
+    if (!data?.access_token) return { ok: false, reason: 'rejected', status: res.status };
+    const next = {
+      ...session,
+      access_token: data.access_token,
+      refresh_token: data.refresh_token ?? session.refresh_token,
+    };
+    await setSession(next);
+    return { ok: true, session: next };
   }
 
   /**
@@ -139,8 +145,8 @@ export function createSync({
     let res = await send(session.access_token);
     if (res.status === 401) {
       const refreshed = await refreshSession(session);
-      if (!refreshed) return { ok: false, reason: 'unauthorized', response: res };
-      res = await send(refreshed.access_token);
+      if (!refreshed.ok) return { ok: false, reason: 'unauthorized', response: res };
+      res = await send(refreshed.session.access_token);
     }
     return { ok: true, response: res };
   }
@@ -581,6 +587,7 @@ export function createSync({
     exchangeOAuthCode,
     signOut,
     getSession,
+    refreshSession,
     push,
     pull,
     syncNow,
