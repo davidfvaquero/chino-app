@@ -47,6 +47,8 @@ import { pinyinHtml, toneOf } from '../tone.js';
 import { tonelessKey } from '../pinyin.js';
 import { hanziCell } from '../hanzi.js';
 import storage from '../storage.js';
+import { getCollection as ankiCollection, preload as ankiPreload, url as ankiUrl } from '../anki/media-store.js';
+import { compareTyped, sanitizeCss } from '../anki/template.js';
 
 export const titleKey = 'screens.review.title';
 
@@ -73,6 +75,9 @@ const CSS = `
 .rv-example p { margin: 0.15rem 0; }
 .rv-example-zh { font-size: var(--fs-md); line-height: 1.5; }
 .rv-example-pinyin, .rv-example-tr { color: var(--ink-soft); }
+.anki-deck { max-width: 25%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 30rem) { .anki-deck { display: none; } }
+.anki-card-area { overflow-wrap: anywhere; }
 `;
 
 function ensureStyles(doc = globalThis.document) {
@@ -181,6 +186,50 @@ export function cardMeaning(card, locale = getLocale()) {
   return meaningEs ?? card?.defs ?? card?.english ?? [];
 }
 
+/** True for a card imported from an Anki package (it renders its template). */
+export function isAnkiCard(card) {
+  return Boolean(card?.anki && (card.ankiFront || card.ankiBack));
+}
+
+/** Pure: the sanitised HTML of the side to show (`flipped` = back). */
+export function ankiSideHtml(card, flipped) {
+  if (!isAnkiCard(card)) return '';
+  return flipped ? (card.ankiBack ?? '') : (card.ankiFront ?? '');
+}
+
+/** Pure: every media file name the card may show (images and sounds). */
+export function ankiMediaNames(card) {
+  const sounds = [...(card?.ankiSounds?.front ?? []), ...(card?.ankiSounds?.back ?? [])];
+  return [...new Set([...(card?.media ?? []), ...sounds])];
+}
+
+/** Base styles inside the card's shadow root: the deck CSS can't reach out. */
+export const ANKI_BASE_CSS = `
+:host { display: block; }
+.anki-card, .card { color: inherit; font: inherit; line-height: 1.6; }
+img { max-width: 100%; height: auto; }
+table { border-collapse: collapse; max-width: 100%; }
+td, th { padding: 0.2rem 0.4rem; vertical-align: top; }
+.anki-sound { font: inherit; min-width: 44px; min-height: 44px; border-radius: 12px;
+  border: 1.5px solid var(--edge, #c9cfc7); background: transparent; color: inherit; cursor: pointer; }
+.cloze { font-weight: 700; }
+.anki-hint summary { cursor: pointer; color: inherit; }
+.anki-media-missing { opacity: 0.5; }
+img.anki-media-missing { display: none; }
+.anki-type { font: inherit; width: 100%; min-height: 44px; padding: 0.4rem 0.6rem;
+  border: 1.5px solid var(--edge, #c9cfc7); border-radius: 12px; background: transparent; color: inherit; }
+`;
+
+/** Pure: the queue without the other cards of the same Anki note (buried). */
+export function withoutSiblings(queue, card) {
+  if (!card?.anki?.noteGuid) return queue ?? [];
+  return (queue ?? []).filter(
+    (item) => item.id === card.id
+      || item.anki?.collectionId !== card.anki.collectionId
+      || item.anki?.noteGuid !== card.anki.noteGuid,
+  );
+}
+
 /** Pure: getDueCards options for a filter `{ source }` ('all' = no restriction). */
 export function queryFor(filter, now = Date.now()) {
   return !filter || filter.source === 'all' ? { now } : { now, source: filter.source };
@@ -242,6 +291,8 @@ export function render(container, ctx = {}) {
     mode: DEFAULT_REVIEW_MODE, checked: false, input: '', answer: null,
     settings: {}, newToday: 0, newLimit: DEFAULT_NEW_PER_DAY, skippedNew: 0,
     cardSeq: 0, audioKey: '', rate: 1,
+    ankiCollections: {}, ankiPreloaded: new Set(), ankiMediaReady: new Set(),
+    ankiValues: {}, ankiTheme: false,
   };
   const go = (path) =>
     typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`);
@@ -287,6 +338,9 @@ export function render(container, ctx = {}) {
     }
 
     if (!state.alive) return;
+    // Cards buried today (Anki siblings of a note already shown) and suspended
+    // cards stay out of the session but keep their schedule.
+    cards = cards.filter((card) => !card.suspended && !(Number(card.buriedUntil ?? 0) > now));
     // Daily cap of new cards (settings.newPerDay, default 20): review cards
     // first, then at most (limit - introduced today) never-seen cards.
     const newLimit = Number(state.settings?.newPerDay ?? DEFAULT_NEW_PER_DAY);
@@ -505,15 +559,16 @@ export function render(container, ctx = {}) {
     paint();
   }
 
-  /** A rating can be given once the answer (and feedback, in pinyin mode) is up. */
-  function ratingsVisible() {
-    return state.mode === 'pinyin' ? state.checked : state.flipped;
+  /** A rating can be given once the answer is up (pinyin mode: after checking). */
+  function ratingsVisible(card) {
+    return state.mode === 'pinyin' && !isAnkiCard(card) ? state.checked : state.flipped;
   }
 
   /** Fixed thumb bar: the one action for this card, always on screen. */
   function paintBar(card) {
     const bar = h('div', { class: 'rv-bar' });
-    if (state.mode === 'pinyin' && !state.checked) {
+    const typing = state.mode === 'pinyin' && !isAnkiCard(card);
+    if (typing && !state.checked) {
       bar.append(h('button', {
         type: 'button',
         class: 'btn primary lg block',
@@ -522,7 +577,7 @@ export function render(container, ctx = {}) {
       }));
       return bar;
     }
-    if (!ratingsVisible()) {
+    if (!ratingsVisible(card)) {
       bar.append(h('button', {
         type: 'button',
         class: 'btn primary lg block',
@@ -532,7 +587,7 @@ export function render(container, ctx = {}) {
       }));
       return bar;
     }
-    const suggested = state.mode === 'pinyin' ? (state.answer?.match ? 'good' : 'again') : null;
+    const suggested = typing ? (state.answer?.match ? 'good' : 'again') : null;
     bar.append(...paintRatings(card, suggested));
     return bar;
   }
@@ -564,7 +619,168 @@ export function render(container, ctx = {}) {
     );
   }
 
+  /** Deck CSS of the card's note type (inside the shadow root only). */
+  function ankiDeckCss(card) {
+    const collection = state.ankiCollections[card.anki.collectionId];
+    return collection?.models?.[card.anki.modelId]?.css ?? '';
+  }
+
+  /** Loads the collection record (deck CSS) and the card's media once. */
+  function ensureAnki(card) {
+    const collectionId = card.anki.collectionId;
+    if (!(collectionId in state.ankiCollections)) {
+      state.ankiCollections[collectionId] = null; // pending
+      ankiCollection(collectionId)
+        .then((record) => {
+          state.ankiCollections[collectionId] = record ?? null;
+          if (state.alive) paint();
+        })
+        .catch(() => {});
+    }
+    if (state.ankiPreloaded.has(card.id)) return;
+    state.ankiPreloaded.add(card.id);
+    const names = ankiMediaNames(card);
+    if (!names.length) {
+      state.ankiMediaReady.add(card.id);
+      return;
+    }
+    ankiPreload(collectionId, names)
+      .then(() => {
+        state.ankiMediaReady.add(card.id);
+        if (state.alive) paint();
+      })
+      .catch(() => {});
+  }
+
+  /** Media names of the card with no file on this device. */
+  function ankiMissing(card) {
+    return ankiMediaNames(card).filter((name) => !ankiUrl(card.anki.collectionId, name));
+  }
+
+  function playAnkiSound(card, name) {
+    if (typeof Audio !== 'function') return;
+    const src = ankiUrl(card.anki.collectionId, name);
+    if (!src) return;
+    const audio = new Audio(src);
+    const playing = audio.play?.();
+    if (playing?.catch) playing.catch(() => {});
+  }
+
+  /** Plays the sounds of one side (respects the «audio on show» setting). */
+  function playAnkiSide(card, side, once) {
+    if (state.settings?.reviewAudio === false) return;
+    const names = card.ankiSounds?.[side] ?? [];
+    const sources = names.filter((name) => ankiUrl(card.anki.collectionId, name));
+    if (!sources.length) return;
+    const key = `${state.cardSeq}:${card.id}:${side}`;
+    if (once) {
+      if (state.audioKey === key) return;
+      state.audioKey = key;
+    }
+    for (const name of sources) playAnkiSound(card, name);
+  }
+
+  /** The card side inside a shadow root: deck CSS cannot leak in or out. */
+  function ankiShadow(card, flipped) {
+    const host = h('div', { class: 'anki-card' });
+    const html = ankiSideHtml(card, flipped);
+    if (typeof host.attachShadow !== 'function') {
+      host.innerHTML = html;
+      return host;
+    }
+    const shadow = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = ANKI_BASE_CSS + (state.ankiTheme ? '' : sanitizeCss(ankiDeckCss(card)));
+    const body = document.createElement('div');
+    body.className = 'card';
+    body.innerHTML = html;
+    // Image sources are file names until here: resolve them to blob: URLs of
+    // this device's media store, and mark the ones this device does not have.
+    for (const image of body.querySelectorAll('img[data-media]')) {
+      const src = ankiUrl(card.anki.collectionId, image.dataset.media);
+      if (src) image.src = src;
+      else {
+        image.classList.add('anki-media-missing');
+        if (!image.getAttribute('alt')) image.alt = image.dataset.media;
+      }
+    }
+    // Keep what was typed when the card flips to its answer.
+    for (const input of body.querySelectorAll('input.anki-type')) {
+      input.value = state.ankiValues[input.dataset.field] ?? '';
+    }
+    shadow.append(style, body);
+    shadow.addEventListener('click', (event) => {
+      const button = event.target?.closest?.('.anki-sound');
+      if (button?.dataset?.sound) playAnkiSound(card, button.dataset.sound);
+    });
+    shadow.addEventListener('input', (event) => {
+      const field = event.target?.dataset?.field;
+      if (field) state.ankiValues[field] = event.target.value;
+    });
+    shadow.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !state.flipped) {
+        event.preventDefault();
+        showAnswer();
+      }
+    });
+    return host;
+  }
+
+  /** {{type:Field}} feedback: right or wrong per typed field, after the flip. */
+  function ankiTypedFeedback(card) {
+    if (!state.flipped) return [];
+    return (card.ankiTypes ?? []).map((field) => {
+      const expected = card.ankiAnswers?.[field] ?? '';
+      const result = compareTyped(state.ankiValues[field] ?? '', expected);
+      return h('p', {
+        class: `review-feedback ${result.match ? 'is-correct' : 'is-wrong'}`,
+        text: t(result.match ? 'anki.card.typeCorrect' : 'anki.card.typeWrong', { answer: expected }),
+      });
+    });
+  }
+
+  /** A card imported from Anki: its own template, the app's four buttons. */
+  function paintAnkiCard(card) {
+    ensureAnki(card);
+    const flipped = state.flipped;
+    const css = ankiDeckCss(card);
+    const ready = state.ankiMediaReady.has(card.id);
+    const missing = ready ? ankiMissing(card) : [];
+
+    root.append(
+      h(
+        'div',
+        { class: 'rv-top' },
+        h('span', { class: 'pill', text: t('review.remaining', { count: state.queue.length }) }),
+        card.deckName ? h('span', { class: 'pill anki-deck', text: card.deckName }) : null,
+        css
+          ? h('button', {
+              type: 'button',
+              class: 'btn ghost sm',
+              'data-action': 'anki-theme',
+              'aria-pressed': String(state.ankiTheme),
+              text: t('anki.card.adjustTheme'),
+              onclick: () => {
+                state.ankiTheme = !state.ankiTheme;
+                paint();
+              },
+            })
+          : null,
+      ),
+      h(
+        'div',
+        { class: 'card rv-card rv-card-area anki-card-area' },
+        ankiShadow(card, flipped),
+        ...ankiTypedFeedback(card),
+        missing.length ? h('p', { class: 'hint anki-missing', text: t('anki.card.missingMedia') }) : null,
+      ),
+      paintBar(card),
+    );
+    playAnkiSide(card, flipped ? 'back' : 'front', true);
+  }
+
   function paintCard(card) {
+    if (isAnkiCard(card)) return paintAnkiCard(card);
     const hanzi = card.hanzi ?? card.simp ?? '';
     const defs = cardMeaning(card);
     const pinyin = card.pinyin ?? '';
@@ -619,15 +835,32 @@ export function render(container, ctx = {}) {
     if (!card) return;
     const rating = ratingFromKey(e.key);
     if (rating) {
-      if (!ratingsVisible()) return;
+      if (!ratingsVisible(card)) return;
       e.preventDefault();
       rate(card, rating);
       return;
     }
     // Space shows the answer; a focused button keeps its native activation.
-    if ((e.key === ' ' || e.code === 'Space') && !state.flipped && state.mode !== 'pinyin' && tag !== 'BUTTON') {
+    if ((e.key === ' ' || e.code === 'Space') && !state.flipped && (state.mode !== 'pinyin' || isAnkiCard(card)) && tag !== 'BUTTON') {
       e.preventDefault();
       showAnswer();
+    }
+  }
+
+  /** Anki buries the other cards of a note for the day once one was answered. */
+  async function burySiblings(card, now) {
+    const { collectionId, noteGuid } = card.anki ?? {};
+    if (!collectionId || !noteGuid) return;
+    try {
+      const until = now + DAY_MS;
+      for (const other of await listCards()) {
+        if (other.id === card.id) continue;
+        if (other.anki?.collectionId !== collectionId || other.anki?.noteGuid !== noteGuid) continue;
+        if (Number(other.buriedUntil ?? 0) >= until) continue;
+        await storage.set('srs', other.id, { ...other, buriedUntil: until });
+      }
+    } catch (err) {
+      console.warn('review: cannot bury the siblings of a note', err);
     }
   }
 
@@ -647,11 +880,18 @@ export function render(container, ctx = {}) {
     // Pure queue step: a new card counts against today's cap, and a failed
     // one ("again"/"hard") goes back into the queue 5-10 cards later.
     const step = applyAnswer(state.queue, rating, now);
-    state.newToday += step.introducedNew;
-    state.done += 1;
-    state.queue = step.requeued
+    // Anki buries a note's siblings once one of its cards was answered today:
+    // they leave this session and come back tomorrow.
+    let nextQueue = step.requeued
       ? step.queue.map((item) => (item.id === updated.id ? updated : item))
       : step.queue;
+    if (card.anki?.noteGuid) {
+      nextQueue = withoutSiblings(nextQueue, updated);
+      burySiblings(card, now);
+    }
+    state.newToday += step.introducedNew;
+    state.done += 1;
+    state.queue = nextQueue;
     state.flipped = false;
     state.checked = false;
     state.input = '';

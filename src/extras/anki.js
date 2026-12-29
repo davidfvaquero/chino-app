@@ -77,10 +77,118 @@ export function render(container) {
   });
 
   let parsed = null;
+  let packageResult = null;
+  let packageName = '';
 
   function setStatus(kind, message) {
     statusEl.className = kind ? `anki-status ${kind}` : 'anki-status';
     statusEl.textContent = message ?? '';
+  }
+
+  const packageStatus = h('p', { class: 'anki-status', role: 'status', 'aria-live': 'polite' });
+  const packagePreview = h('div', { class: 'anki-preview-area' });
+  const packageInput = h('input', {
+    type: 'file',
+    class: 'anki-package-file',
+    accept: '.apkg,.colpkg,application/zip,application/octet-stream',
+    hidden: true,
+    onchange: (event) => onPackage(event.target.files?.[0]),
+  });
+
+  function setPackageStatus(kind, message) {
+    packageStatus.className = kind ? `anki-status ${kind}` : 'anki-status';
+    packageStatus.textContent = message ?? '';
+  }
+
+  /**
+   * Reads a whole .apkg/.colpkg and previews it. The engine (and with it the
+   * vendored SQLite/zstd) is imported here only, so opening other screens never
+   * downloads it.
+   */
+  async function onPackage(file) {
+    packageResult = null;
+    packageInput.value = '';
+    packagePreview.replaceChildren();
+    if (!file) return;
+    setPackageStatus(null, t('anki.package.reading'));
+    let result;
+    try {
+      const { readAnkiPackage } = await import('../anki/package.js');
+      result = await readAnkiPackage(file);
+    } catch (err) {
+      console.error('anki: package read failed', err);
+      setPackageStatus('error', t('anki.package.error', { code: 'read' }));
+      return;
+    }
+    if (!result.ok) {
+      setPackageStatus('error', t('anki.package.error', { code: result.error.code }));
+      return;
+    }
+    packageResult = result;
+    packageName = file.name.replace(/\.(apkg|colpkg)$/i, '');
+    const stats = result.stats;
+    // Cloze holes become one card each, so the real count comes from the
+    // importer, not from Anki's own card rows.
+    let predicted = stats.cards;
+    try {
+      const { buildImport } = await import('../anki/import-deck.js');
+      predicted = buildImport(result, { collectionId: 'preview', name: packageName }).cards.length;
+    } catch (err) {
+      console.warn('anki: cannot count the cards of the package', err);
+    }
+    const models = result.models.map((model) => `${model.name} (${model.templates.length})`).join(', ');
+    packagePreview.replaceChildren(
+      h(
+        'div',
+        { class: 'anki-preview' },
+        h('p', {
+          text: t('anki.package.preview', {
+            name: packageName, notes: stats.notes, cards: predicted, media: stats.media,
+          }),
+        }),
+        h('p', { class: 'anki-hint', text: t('anki.package.models', { names: models }) }),
+        h(
+          'div',
+          { class: 'btn-row' },
+          h('button', {
+            type: 'button',
+            class: 'btn primary anki-package-confirm',
+            text: t('anki.package.confirm', { count: predicted }),
+            onclick: applyPackage,
+          }),
+          h('button', {
+            type: 'button',
+            class: 'btn secondary',
+            text: t('anki.import.cancel'),
+            onclick: () => {
+              packageResult = null;
+              packagePreview.replaceChildren();
+              setPackageStatus(null);
+            },
+          }),
+        ),
+      ),
+    );
+    setPackageStatus(null);
+  }
+
+  async function applyPackage() {
+    if (!packageResult) return;
+    setPackageStatus(null, t('anki.package.importing'));
+    try {
+      const { importDeck } = await import('../anki/import-deck.js');
+      const summary = await importDeck(packageResult, {
+        name: packageName,
+        onProgress: ({ done, total }) => setPackageStatus(null, t('anki.package.progress', { done, total })),
+      });
+      packageResult = null;
+      packagePreview.replaceChildren();
+      setPackageStatus(null, t('anki.package.done', { added: summary.added, skipped: summary.skipped }));
+      await refresh();
+    } catch (err) {
+      console.error('anki: package import failed', err);
+      setPackageStatus('error', t('anki.package.failed'));
+    }
   }
 
   function clearImport() {
@@ -227,6 +335,23 @@ export function render(container) {
   sourceSelect.addEventListener('change', refresh);
 
   container.append(
+    h(
+      'section',
+      { class: 'card anki-package-section' },
+      h('h2', { text: t('anki.package.title') }),
+      h('p', { class: 'anki-hint', text: t('anki.package.notice') }),
+      h('div', { class: 'btn-row' },
+        h('button', {
+          type: 'button',
+          class: 'btn primary anki-package-button',
+          text: t('anki.package.button'),
+          onclick: () => packageInput.click(),
+        }),
+        packageInput,
+      ),
+      packagePreview,
+      packageStatus,
+    ),
     h(
       'section',
       { class: 'card anki-export-section' },

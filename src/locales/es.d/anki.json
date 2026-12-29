@@ -36,6 +36,26 @@
         "apply": "La importación falló. Tu repaso no ha cambiado."
       }
     },
+    "card": {
+      "missingMedia": "Faltan audios o imágenes en este aparato: importa el mazo aquí para tenerlos.",
+      "adjustTheme": "Ajustar al tema",
+      "typeCorrect": "Correcto",
+      "typeWrong": "Casi: «{answer}»"
+    },
+    "package": {
+      "title": "Importar un paquete de Anki (.apkg / .colpkg)",
+      "notice": "Elige un paquete exportado desde Anki, en formato antiguo o nuevo. Verás lo que trae antes de añadir nada. Los audios y las imágenes se quedan solo en este aparato; lo que se sincroniza con tu cuenta es la planificación de las tarjetas.",
+      "button": "Elegir paquete",
+      "reading": "Leyendo el paquete…",
+      "preview": "«{name}»: {notes} notas, {cards} tarjetas y {media} archivos de medios.",
+      "models": "Tipos de nota: {names}",
+      "confirm": "Importar {count} tarjetas",
+      "importing": "Importando…",
+      "progress": "Guardando medios {done}/{total}…",
+      "done": "Importadas {added} tarjetas; {skipped} ya estaban en tu repaso.",
+      "failed": "La importación falló. Tu repaso no cambió.",
+      "error": "No se pudo leer ese paquete ({code})."
+    },
     "help": {
       "title": "¿Nuevo en Anki?",
       "step1": "Anki es un programa gratuito de tarjetas que usa repetición espaciada: vuelve a mostrar cada tarjeta justo antes de que la olvides. En Android usa AnkiDroid (gratis); en iPhone, Anki es de pago.",

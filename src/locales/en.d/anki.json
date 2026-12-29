@@ -36,6 +36,26 @@
         "apply": "The import failed. Your deck was not changed."
       }
     },
+    "card": {
+      "missingMedia": "Audios and images are missing on this device: import the deck here to get them.",
+      "adjustTheme": "Match the app theme",
+      "typeCorrect": "Correct",
+      "typeWrong": "Not quite: «{answer}»"
+    },
+    "package": {
+      "title": "Import an Anki package (.apkg / .colpkg)",
+      "notice": "Choose a package exported from Anki, old or new format. You will see what it holds before anything is added. The audio and images stay on this device only; what syncs with your account is the card schedule.",
+      "button": "Choose package",
+      "reading": "Reading the package…",
+      "preview": "«{name}»: {notes} notes, {cards} cards, {media} media files.",
+      "models": "Note types: {names}",
+      "confirm": "Import {count} cards",
+      "importing": "Importing…",
+      "progress": "Saving media {done}/{total}…",
+      "done": "Imported {added} cards; {skipped} were already in your deck.",
+      "failed": "The import failed. Your deck was not changed.",
+      "error": "Could not read that package ({code})."
+    },
     "help": {
       "title": "New to Anki?",
       "step1": "Anki is a free flashcard program that uses spaced repetition: it shows each card again just before you would forget it. On Android use AnkiDroid (free); on iPhone Anki is paid.",
