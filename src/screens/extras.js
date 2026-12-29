@@ -54,6 +54,9 @@ const GROUPS = [
   { key: 'about', areas: ['settings'] },
 ];
 
+/** The menu itself, for tests: routes the hub accepts and the blocks it paints. */
+export const MENU = { areas: AREAS, groups: GROUPS };
+
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here). One line per area. */
 const EMBLEMS = { worksheet: '纸', anki: '卡', account: '云', progress: '进', achievements: '奖' };

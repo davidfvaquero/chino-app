@@ -69,6 +69,9 @@ const GROUPS = [
   { key: 'deepen', areas: ['radicals', 'grammar', 'exam'] },
 ];
 
+/** The menu itself, for tests: routes the hub accepts and the blocks it paints. */
+export const MENU = { areas: AREAS, groups: GROUPS };
+
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here because that file is frozen). One line per area. */
 const EMBLEMS = { plan: '计', exam: '考', typing: '打', dialogues: '话', 'hsk-lists': '词' };
