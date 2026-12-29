@@ -162,6 +162,41 @@ test('duplicates: tones keep two readings apart, a row without pinyin matches th
   assert.equal((await loadCards(db)).length, 4);
 });
 
+test('one identity rule for both doors: the dictionary and the TSV agree', async () => {
+  const text = [
+    '#separator:tab',
+    '#columns:Hanzi\tPinyin\tMeaning',
+    '好\thǎo\tgood',
+    '好\thào\tto like',
+  ].join('\n');
+  const parsed = parseAnkiTsv(text);
+
+  // Door 1: the TSV import.
+  const tsv = emptyDb();
+  assert.deepEqual(countsOf(await importCards(parsed.entries, tsv)), { added: 2, review: 0, skipped: 0 });
+
+  // Door 2: the deck API, which is what the dictionary button calls.
+  const store = emptyDb();
+  const deck = createDeck(store);
+  assert.equal((await deck.addToReview({ hanzi: '好', pinyin: 'hǎo', english: ['good'], source: 'dict' })).created, true);
+  assert.equal((await deck.addToReview({ hanzi: '好', pinyin: 'hào', english: ['to like'], source: 'dict' })).created, true);
+  assert.equal(
+    (await deck.addToReview({ hanzi: '好', pinyin: 'hǎo', english: ['good'], source: 'dict' })).created,
+    false,
+    'the same reading never enters twice',
+  );
+
+  // Both doors say the file is already there, twice.
+  assert.deepEqual(await previewImport(parsed.entries, tsv), { new: 0, review: 0, existing: 2 });
+  assert.deepEqual(await previewImport(parsed.entries, store), { new: 0, review: 0, existing: 2 });
+
+  // An entry whose id is already taken is skipped, never overwritten.
+  const clash = parseAnkiTsv('#separator:tab\n#columns:Hanzi\tPinyin\tMeaning\n好\thǎo\tOTHER').entries;
+  assert.deepEqual(countsOf(await importCards(clash, tsv)), { added: 0, review: 0, skipped: 1 });
+  const stored = (await loadCards(tsv)).filter((card) => card.hanzi === '好' && card.pinyin === 'hǎo');
+  assert.deepEqual(stored.map((card) => card.english), [['good']]);
+});
+
 test('parse: Anki file with directives, header row and HTML, numeric pinyin converted', () => {
   const text = [
     '#separator:Tab',
