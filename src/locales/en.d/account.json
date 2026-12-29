@@ -27,6 +27,7 @@
     "syncDone": "Synced.",
     "syncFailed": "Sync failed. Your changes are kept and will be sent later.",
     "offline": "Offline — your changes are kept and sent later.",
+    "serverDown": "The server is not responding. Your data is still saved on this device.",
     "pending": "{count} change(s) waiting to sync",
     "deleteData": "Delete my data from the server",
     "deleteConfirm": "Delete your synced copy from the server? The copy on this device stays.",

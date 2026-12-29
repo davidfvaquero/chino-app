@@ -37,6 +37,8 @@ const CSS = `
 }
 .account-actions button[data-danger="true"] { color: var(--danger); border-color: var(--danger); }
 .account-message { margin: 0; color: var(--fg-soft); font-size: 0.9rem; }
+.account-server-down { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
+  background: var(--danger-wash); color: var(--danger); font-size: 0.9rem; }
 `;
 
 function ensureStyles(doc) {
@@ -58,6 +60,8 @@ export function render(container, ctx = {}) {
   let message = '';
   let confirmingDelete = false;
   let email = '';
+  let serverDown = false;
+  let pinging = false;
 
   const card = (key, ...children) =>
     h('section', { class: 'card' }, h('h2', { text: t(key) }), ...children);
@@ -86,6 +90,7 @@ export function render(container, ctx = {}) {
           h('p', { class: 'account-status', text: t('account.signedInAs', { email: session.email ?? '' }) }),
           h('p', { class: 'account-hint', text: `${t('account.lastSync')}: ${formatWhen(await sync.lastSync())}` }),
           h('p', { class: 'account-hint', text: t('account.pending', { count: await sync.pending() }) }),
+          ...(serverDown ? [h('p', { class: 'account-server-down', role: 'status', text: t('account.serverDown') })] : []),
         ),
       );
       section.append(
@@ -123,6 +128,20 @@ export function render(container, ctx = {}) {
     section.append(card('account.privacyTitle', hint('account.privacy')));
     container.append(section);
     container.focus?.({ preventScroll: true });
+
+    // While signed in, check the server without blocking the screen: if it does
+    // not answer, say so and reassure that the local copy is still safe.
+    if (session?.access_token && !pinging && typeof sync.ping === 'function') {
+      pinging = true;
+      sync.ping().then((result) => {
+        pinging = false;
+        const down = !result?.ok;
+        if (down !== serverDown) {
+          serverDown = down;
+          paint();
+        }
+      }).catch(() => { pinging = false; });
+    }
   }
 
   /** The same email + password form as the entry screen (src/auth/password-form.js). */
@@ -138,6 +157,8 @@ export function render(container, ctx = {}) {
       onSuccess: async (result, mode, value) => {
         email = value;
         message = t('account.signedInOk');
+        serverDown = false;
+        sync.attach?.(); // I1: only with a session do local writes queue
         await paint();
         // First sign in on this device: pull, merge the local progress and push
         // the result (src/sync/client.js syncNow) so nothing is lost.
@@ -150,10 +171,13 @@ export function render(container, ctx = {}) {
   async function run(action, successKey) {
     message = '';
     const result = await action;
-    if (result.ok) message = successKey ? t(successKey) : '';
-    else if (result.reason === 'offline') message = t('account.offline');
+    if (result.ok) {
+      message = successKey ? t(successKey) : '';
+      serverDown = false;
+    } else if (result.reason === 'offline') message = t('account.offline');
     else if (result.reason === 'not-signed-in') message = t('account.signedOut');
     else if (result.reason !== 'not-configured') message = t('account.syncFailed');
+    if (result && !result.ok && (result.reason === 'offline' || result.reason === 'http')) serverDown = true;
     await paint();
   }
 

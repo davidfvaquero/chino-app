@@ -133,7 +133,10 @@ async function startApp() {
   registerServiceWorker();
   document.documentElement.dataset.ready = 'true';
   const session = await sync.getSession();
-  if (isConfigured() && session?.access_token) sync.syncNow().catch(() => {});
+  if (isConfigured() && session?.access_token) {
+    sync.attach();
+    sync.syncNow().catch(() => {});
+  }
 }
 
 async function boot() {
@@ -157,6 +160,9 @@ async function boot() {
   // `settings`; move them to `meta` and tombstone their server rows before sync
   // can see (and re-write) them, so a pull cannot bring the history back.
   await retireLegacySecrets(storage, sync);
+  // I1: a leftover queue from a signed-out device can never be sent; drop it
+  // on boot (with a session it is kept and pushed as usual).
+  if (isConfigured()) await sync.pruneQueue().catch(() => {});
 
   // An OAuth return (`#access_token=...&refresh_token=...` or `?code=...`) would
   // look like a hash route to the router, so it is consumed BEFORE router.start:
@@ -168,12 +174,10 @@ async function boot() {
     globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname));
   }
 
-  // Sync stays off unless src/sync/config.js has a URL + anon key; then every
-  // local write is queued and a pull-merge-push runs on open.
+  // Sync stays off unless src/sync/config.js has a URL + anon key. attach()
+  // happens in startApp() only with a session (I1). Re-sync when the network
+  // returns and as the app goes to the background (docs/REVIEW-2.md I17).
   if (isConfigured()) {
-    sync.attach();
-    // Re-sync when the network returns and as the app goes to the background
-    // (docs/REVIEW-2.md I17).
     window.addEventListener('online', () => sync.syncNow().catch(() => {}));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') sync.syncNow().catch(() => {});

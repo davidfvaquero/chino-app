@@ -44,8 +44,10 @@ body[data-auth] .screen { padding-bottom: var(--pad); }
 .login-or { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: var(--ink-soft);
   font-size: var(--fs-sm); }
 .login-or::before, .login-or::after { content: ""; flex: 1 1 0; height: 1px; background: var(--line); }
-.login-guest { min-height: 44px; align-self: center; padding: 0 0.9rem; border: 1.5px solid var(--edge);
-  border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; }
+.login-guest { width: 100%; min-height: 48px; padding: 0.55rem 1rem; border: 1.5px solid var(--accent);
+  border-radius: var(--radius); background: var(--accent-wash); color: var(--ink); font: inherit;
+  font-weight: 600; cursor: pointer; }
+.login-guest:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .login-guest-hint { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); }
 .login-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
   background: var(--danger-wash); color: var(--danger); font-size: var(--fs-sm); }

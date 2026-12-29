@@ -46,7 +46,9 @@ const emptyState = () => ({ updatedAt: {}, deleted: {}, lastSync: null, queue: [
 const NOT_CONFIGURED = { ok: false, reason: 'not-configured' };
 
 export function createSync({
-  fetch: fetchImpl = globalThis.fetch,
+  // Resolve fetch at call time so a patched global fetch (tests) or a late
+  // polyfill applies to the app-wide instance too.
+  fetch: fetchImpl = (...args) => globalThis.fetch(...args),
   storage: store = storage,
   now = () => Date.now(),
   config = SYNC_CONFIG,
@@ -466,10 +468,49 @@ export function createSync({
     return { ok: true, pulled: pulled.applied, pushed: pushed.pushed };
   }
 
+  /**
+   * True when the sync server answers. Never throws; a down/unreachable server
+   * is just { ok:false } so the Account screen can say the local copy is safe.
+   */
+  async function ping({ timeoutMs = 4000 } = {}) {
+    if (!configured()) return NOT_CONFIGURED;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller && typeof setTimeout === 'function'
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+    try {
+      const res = await fetchImpl(`${base()}/auth/v1/health`, {
+        headers: authHeaders(),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      return res.ok ? { ok: true } : { ok: false, reason: 'http', status: res.status };
+    } catch (error) {
+      return { ok: false, reason: 'offline', error };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Drops a leftover queue when there is no session (REVIEW-app-chino I1):
+   * entries queued while signed out can never be sent, and push() collects the
+   * whole local state anyway, so nothing is lost.
+   */
+  async function pruneQueue() {
+    const session = await getSession();
+    if (session?.access_token) return { ok: true, cleared: 0 };
+    const state = await loadState();
+    const cleared = state.queue?.length ?? 0;
+    if (cleared) await mutate((s) => { s.queue = []; });
+    return { ok: true, cleared };
+  }
+
   /** Records a local write in the offline queue (called by the write hook). */
   async function enqueue(change) {
     if (!configured() || applying) return NOT_CONFIGURED;
     if (!SYNC_STORES.includes(change?.store)) return { ok: false, reason: 'store-not-synced' };
+    // Without a session the queue can never be sent (I1): only synced users queue.
+    if (!(await getSession())?.access_token) return { ok: false, reason: 'not-signed-in' };
     const pending = await mutate((state) => {
       const id = idOf(change.store, change.key);
       state.updatedAt[id] = now();
@@ -486,6 +527,7 @@ export function createSync({
   async function enqueueDelete(name, key) {
     if (!configured() || applying) return NOT_CONFIGURED;
     if (!SYNC_STORES.includes(name)) return { ok: false, reason: 'store-not-synced' };
+    if (!(await getSession())?.access_token) return { ok: false, reason: 'not-signed-in' };
     const pending = await mutate((state) => {
       const id = idOf(name, key);
       delete state.updatedAt[id];
@@ -516,15 +558,19 @@ export function createSync({
   const pending = async () => (await loadState()).queue.length;
   const lastSync = async () => (await loadState()).lastSync;
 
-  /** Mirrors every local write/deletion of a synced store into the queue. */
+  /** Mirrors every local write/deletion of a synced store into the queue.
+   * Idempotent: main.js and the Account screen may call it after sign-in. */
+  let detach = null;
   function attach() {
+    if (detach) return detach;
     const subscribe = store.onWrite ?? onWrite;
-    return subscribe((change) => {
+    detach = subscribe((change) => {
       if (applying || !SYNC_STORES.includes(change.store)) return undefined;
       return change.deleted
         ? enqueueDelete(change.store, change.key)
         : enqueue(change);
     });
+    return detach;
   }
 
   return {
@@ -541,6 +587,8 @@ export function createSync({
     enqueue,
     enqueueDelete,
     deleteRemoteData,
+    ping,
+    pruneQueue,
     pending,
     lastSync,
     attach,

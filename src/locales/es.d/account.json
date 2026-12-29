@@ -27,6 +27,7 @@
     "syncDone": "Sincronizado.",
     "syncFailed": "La sincronización falló. Tus cambios se conservan y se enviarán más tarde.",
     "offline": "Sin conexión: tus cambios se conservan y se enviarán más tarde.",
+    "serverDown": "El servidor no responde, tus datos siguen guardados en este aparato.",
     "pending": "{count} cambio(s) esperando sincronizarse",
     "deleteData": "Borrar mis datos del servidor",
     "deleteConfirm": "¿Borrar tu copia sincronizada del servidor? La copia de este dispositivo se queda.",

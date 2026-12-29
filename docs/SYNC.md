@@ -43,10 +43,15 @@ blobs is out of scope for now.
 ### Free-plan limits and risks (Supabase)
 
 - **Pausing is the real risk.** A free project is paused after **7 days of
-  inactivity** and must be resumed by hand from the dashboard. If you sync
-  weekly you are usually fine; if you leave it for a month, expect to click
-  "Resume project" before syncing works again. (A free uptime pinger that hits
-  the REST endpoint once a day is a common workaround, but that is your call.)
+  low activity** (a few database queries a day are enough) and must be resumed
+  by hand from the dashboard (*Resume project*). Supabase emails the owner about
+  a week before pausing and again once paused. A paused project keeps its data
+  and its configuration, and can be restored for **up to 1 year** after the
+  pause; restoring takes a few minutes. **A daily cron in the homelab already
+  queries the project once a day** to keep it active — if it ever fails, resume
+  the project in the Supabase dashboard, wait for it to come back, and sync
+  works again with no changes in the app (the device copy is never lost while
+  the server is down; the Account screen says *the server is not responding*).
 - 2 active projects, **500 MB** database (this app uses a few MB at most),
   5 GB egress/month, 1 GB file storage, 50k monthly active users.
 - The built-in email sender is **rate-limited to a few messages per hour** and
@@ -66,7 +71,12 @@ blobs is out of scope for now.
   account, and anyone who knows an address could use it first.
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
-  wait a moment. Free projects also **pause after 7 days without activity**.
+  wait a moment.
+- **Pausing again.** A free project pauses after 7 days without activity (a few
+  database queries a day prevent it); it can be restored from the dashboard for
+  up to **1 year** after the pause. The homelab cron queries it once a day so it
+  stays awake; while it is down the app keeps working offline and the Account
+  screen warns that the server is not responding.
 
 ## Setup steps for David
 
@@ -115,14 +125,17 @@ Account screen).
 With sync configured, the app opens on a full-screen sign-in screen (no tab
 bar) whenever there is **no saved session**. It shows the app name, **Entrar /
 Crear cuenta** over one email + password form (`src/auth/password-form.js`,
-also used by `#/extras/account`), the "no password recovery" notice and a small
-**Continue without an account** link.
+also used by `#/extras/account`), the "no password recovery" notice and a
+full-width **Continue without an account** button.
 
 - **Continue without an account** stores `meta.guest = true` and opens the app
   in local-only mode: that choice is remembered, so the gate is not shown on
   every start. `#/extras/account` keeps offering create account / sign in; when
   the user signs in later, the local progress is merged with the server by the
-  normal pull-merge-push, so nothing is lost.
+  normal pull-merge-push, so nothing is lost. Without a session no local write is
+  queued (`sync.attach()` only runs with a session, and a leftover queue from a
+  signed-out device is emptied at boot — queue entries could never be sent and
+  the full local state is pushed anyway).
 - **Sign out** clears the session *and* the guest choice, so the gate appears
   again on the next start.
 - With `src/sync/config.js` empty the gate never appears and nothing calls
