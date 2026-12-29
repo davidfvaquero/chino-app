@@ -141,6 +141,9 @@ export function createSync({
 
   // ---- sync -------------------------------------------------------------
 
+  /** Rows the last push left queued because the server kept a newer one (N1). */
+  let refusedLastPush = 0;
+
   /**
    * Uploads ONLY the keys with an unsynced local change (plus the keys this
    * device never uploaded: first sign-in, or studied while signed out). Sending
@@ -153,46 +156,42 @@ export function createSync({
     if (!current?.access_token) return { ok: false, reason: 'not-signed-in' };
 
     let pushed = 0;
-    // Round 2 retries the rows the server refused because a row stored with a
-    // LATER stamp won (a device whose clock runs behind). Without it the edit
-    // stayed only on this device and the two diverged.
-    for (let round = 0; round < 2; round += 1) {
-      // 1. Prepare the batch inside the state chain (fast, no network). The stamp
-      //    sent per id is remembered so a write that lands while the request is in
-      //    flight is not dequeued (REVIEW-2 I17).
-      const prepared = await mutate(async (state) => {
-        const dirty = new Set(state.queue);
-        const rows = [];
-        const sent = new Map();
-        for (const name of SYNC_STORES) {
-          for (const { key, value } of await store.list(name)) {
-            if (isSecret(name, key)) continue;
-            const id = idOf(name, key);
-            const known = state.updatedAt[id] ?? 0;
-            // Already synced and untouched here: not ours to send.
-            if (known && !dirty.has(id)) continue;
-            const at = known || now();
-            state.updatedAt[id] = at;
-            delete state.deleted[id];
-            sent.set(id, { at, value, deleted: false });
-            rows.push({ store: name, key, value, deleted: false, updated_at: new Date(at).toISOString() });
-          }
+    refusedLastPush = 0;
+    // 1. Prepare the batch inside the state chain (fast, no network). The stamp
+    //    sent per id is remembered so a write that lands while the request is in
+    //    flight is not dequeued (REVIEW-2 I17).
+    const prepared = await mutate(async (state) => {
+      const dirty = new Set(state.queue);
+      const rows = [];
+      const sent = new Map();
+      for (const name of SYNC_STORES) {
+        for (const { key, value } of await store.list(name)) {
+          if (isSecret(name, key)) continue;
+          const id = idOf(name, key);
+          const known = state.updatedAt[id] ?? 0;
+          // Already synced and untouched here: not ours to send.
+          if (known && !dirty.has(id)) continue;
+          const at = known || now();
+          state.updatedAt[id] = at;
+          delete state.deleted[id];
+          sent.set(id, { at, value, deleted: false });
+          rows.push({ store: name, key, value, deleted: false, updated_at: new Date(at).toISOString() });
         }
-        for (const id of dirty) {
-          const at = state.deleted[id];
-          if (at == null || sent.has(id)) continue;
-          const [name, key] = id.split(SEP);
-          // A tombstone carries no value, so even a secret key is sent: the row
-          // an older build uploaded must be deleted from the server.
-          if (!SYNC_STORES.includes(name)) continue;
-          sent.set(id, { at, value: null, deleted: true });
-          rows.push({ store: name, key, value: null, deleted: true, updated_at: new Date(at).toISOString() });
-        }
-        return { rows, sent };
-      });
+      }
+      for (const id of dirty) {
+        const at = state.deleted[id];
+        if (at == null || sent.has(id)) continue;
+        const [name, key] = id.split(SEP);
+        // A tombstone carries no value, so even a secret key is sent: the row
+        // an older build uploaded must be deleted from the server.
+        if (!SYNC_STORES.includes(name)) continue;
+        sent.set(id, { at, value: null, deleted: true });
+        rows.push({ store: name, key, value: null, deleted: true, updated_at: new Date(at).toISOString() });
+      }
+      return { rows, sent };
+    });
 
-      if (!prepared.rows.length) break;
-
+    if (prepared.rows.length) {
       // 2. The request goes OUTSIDE the state chain: a local write (enqueue) must
       //    never wait for the network (REVIEW-3 I12). `return=representation` makes
       //    the server send back the stored rows, whose updated_at is already capped.
@@ -211,9 +210,11 @@ export function createSync({
       }
 
       // 3. Dequeue the ids the server accepted with the stamp we sent. A row it
-      //    kept (older stamp) stays queued and is re-sent above the server stamp,
-      //    so a clock that runs behind cannot lose a fresh edit.
-      const left = await mutate(async (state) => {
+      //    refused because it stores a newer one stays queued: the next pull
+      //    merges it and the next push sends the merged winner. Re-stamping and
+      //    re-sending the same local value here used to overwrite the other
+      //    device's points/reviews without merging (REVIEW-thermo-cuentas N1).
+      const refused = await mutate(async (state) => {
         if (!Array.isArray(saved)) {
           // No representation (a proxy that drops it): assume everything landed.
           state.queue = state.queue.filter((id) => !prepared.sent.has(id));
@@ -228,30 +229,27 @@ export function createSync({
             deleted: Boolean(row.deleted),
           });
         }
-        let retry = 0;
-        for (const [id, sent] of prepared.sent) {
+        let left = 0;
+        for (const [id, original] of prepared.sent) {
           const back = returned.get(id);
           // Rewritten while the request was in flight: keep it queued.
-          if (state.updatedAt[id] !== sent.at) continue;
+          if (state.updatedAt[id] !== original.at) continue;
           const same = back &&
-            back.deleted === sent.deleted &&
-            JSON.stringify(back.value ?? null) === JSON.stringify(sent.value ?? null);
+            back.deleted === original.deleted &&
+            JSON.stringify(back.value ?? null) === JSON.stringify(original.value ?? null);
           if (same) {
             state.queue = state.queue.filter((item) => item !== id);
             // Adopt the server stamp only when it pulled ours back (clock cap),
             // so a skewed clock cannot keep pushing a future timestamp.
-            if (back.at && back.at < sent.at) state.updatedAt[id] = back.at;
-          } else if (back?.at) {
-            // Refused because the stored row is newer: re-stamp just above it.
-            state.updatedAt[id] = Math.max(now(), back.at + 1);
-            delete state.deleted[id];
-            retry += 1;
+            if (back.at && back.at < original.at) state.updatedAt[id] = back.at;
+          } else {
+            left += 1;
           }
         }
-        return retry;
+        return left;
       });
       pushed += prepared.rows.length;
-      if (!left) break;
+      refusedLastPush = refused;
     }
 
     await mutate(async (state) => { state.lastSync = now(); });
@@ -358,10 +356,14 @@ export function createSync({
         }
         state.updatedAt[id] = stamp;
         delete state.deleted[id];
-        // The remote value won over the local edit: nothing left to send. A
-        // semantic union (points, lists) matches neither side, so it stays
-        // queued and reaches the server on the next push.
-        if (JSON.stringify(record.value) === JSON.stringify(remoteRow.value)) drop();
+        // The winning value differs from what the server holds (a semantic
+        // union of points/lists, more reviews on this side, or our value above
+        // a newer server row): it has to go back up. Before, only a key that
+        // was already queued was re-sent, so a merged winner stayed on this
+        // device and the two sides diverged for good (REVIEW-thermo-cuentas N1).
+        const same = JSON.stringify(record.value) === JSON.stringify(remoteRow.value);
+        if (same) drop();
+        else if (!state.queue.includes(id)) state.queue.push(id);
       }
       state.lastSync = now();
       return { ok: true, applied, total: plan.merged.length };
@@ -380,6 +382,9 @@ export function createSync({
    */
   let inFlight = null;
   let again = false;
+  // ponytail: 3 passes is the ceiling; each refused row is merged by the pull
+  // before the next push, so a 4th would only repeat a hopeless row.
+  const MAX_PASSES = 3;
   function syncNow() {
     if (inFlight) {
       again = true;
@@ -387,14 +392,18 @@ export function createSync({
     }
     inFlight = (async () => {
       let result;
-      do {
+      for (let pass = 0; pass < MAX_PASSES; pass += 1) {
         again = false;
         const pulled = await pull();
         if (!pulled.ok) { result = pulled; break; }
         const pushed = await push();
         if (!pushed.ok) { result = pushed; break; }
         result = { ok: true, pulled: pulled.applied, pushed: pushed.pushed };
-      } while (again);
+        // A row the server refused stays queued: pulling again merges the row
+        // it kept and the next push sends the merged winner (N1). `again` is a
+        // request that arrived while this run was going.
+        if (!again && !refusedLastPush) break;
+      }
       return result;
     })().finally(() => { inFlight = null; });
     return inFlight;

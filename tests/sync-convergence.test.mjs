@@ -657,3 +657,57 @@ test('8: solo se sube lo que cambio, y tres sincronizaciones a la vez hacen dos 
   for (const result of results) assert.equal(result.ok, true);
   assert.ok(gets() - baseline <= 2, `GETs: ${gets() - baseline}`);
 });
+
+test('N1: no se pisa lo que el otro aparato sube durante el pull; lo fusionado vuelve al servidor', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 2000);
+
+  // A: 10 + 50 puntos y una tarjeta con 5 repasos. B: 30 puntos (otro dia) y
+  // la misma tarjeta con 6 repasos, sellada mas tarde.
+  await A.store.set('gamification', 'state', gamificationState({
+    points: 60,
+    streak: 2,
+    bestStreak: 2,
+    lastDay: 101,
+    days: { 100: 1, 101: 1 },
+    dayEvents: { 100: { review_done: 1 }, 101: { lesson_done: 1 } },
+    dayPoints: { 100: 10, 101: 50 },
+    events: { review_done: 1, lesson_done: 1 },
+  }));
+  await A.store.set('srs', 'd1', { id: 'd1', reviews: 5 });
+  await B.store.set('gamification', 'state', gamificationState({
+    points: 30,
+    streak: 1,
+    bestStreak: 1,
+    lastDay: 102,
+    days: { 102: 3 },
+    dayEvents: { 102: { review_done: 3 } },
+    dayPoints: { 102: 30 },
+    events: { review_done: 3 },
+  }));
+  await B.store.set('srs', 'd1', { id: 'd1', reviews: 6 });
+
+  // B sincroniza justo despues de que A fotografíe el servidor (aun vacio) y
+  // antes de que A envie: A recibe la foto vieja y su envio es rechazado.
+  let interleaved = false;
+  server.onGet = async (label) => {
+    if (label !== 'A' || interleaved) return;
+    interleaved = true;
+    server.onGet = null;
+    assert.equal((await B.sync.syncNow()).ok, true);
+  };
+
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal(interleaved, true, 'B sincronizo entre el pull y el envio de A');
+  assert.equal((await B.sync.syncNow()).ok, true);
+
+  for (const client of [A, B]) {
+    const state = await client.store.get('gamification', 'state');
+    assert.equal(state.points, 90, `${client.label}: los puntos de los dos aparatos`);
+    assert.equal((await client.store.get('srs', 'd1')).reviews, 6, `${client.label}: ganan los 6 repasos`);
+  }
+  assert.equal(server.rows.get(idOf('gamification', 'state')).value.points, 90, 'el servidor tambien tiene 90');
+  assert.equal(server.rows.get(idOf('srs', 'd1')).value.reviews, 6, 'y la tarjeta con 6');
+  assert.equal(await A.sync.pending(), 0, 'A no deja nada pendiente');
+});

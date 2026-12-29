@@ -217,7 +217,10 @@ new Supabase project):
 - **A fresh local edit wins its key.** The key is in the queue, so the merge
   keeps the local value whatever the two clocks say (a device whose clock runs
   behind no longer loses today's edit). If the server refuses a row because it
-  stores a later stamp, the client re-stamps just above it and sends it again.
+  stores a later stamp, the client leaves it queued: the next pull merges both
+  copies and the next push sends the merged winner, so neither device's work
+  is overwritten. After every pull, any key whose winning value differs from
+  the server row is queued for upload.
 - **Offline is safe.** A failed request never throws: the change stays in the
   local queue and is sent on the next **Sync now**. A `401` is retried once
   with `POST /auth/v1/token?grant_type=refresh_token` before giving up.
