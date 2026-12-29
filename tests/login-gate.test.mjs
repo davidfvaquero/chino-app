@@ -18,6 +18,7 @@ import { loadMergedLocale } from '../scripts/build-locales.mjs';
 import {
   PROVIDERS,
   enabledOAuthProviders,
+  hasPasswordForm,
   oauthAuthorizeUrl,
   parseOAuthReturn,
   cleanOAuthUrl,
@@ -38,12 +39,39 @@ const enAccount = readJson(new URL('../src/locales/en.d/account.json', import.me
 const en = { app: { title: 'Chino' }, ...enAccount, ...enLogin };
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+/** The password form is off by default (N4); tests that exercise it turn it on. */
+const withPassword = (providers = PROVIDERS) =>
+  providers.map((provider) => (provider.id === 'password' ? { ...provider, enabled: true } : provider));
 
 /* ------------------------------------------------------------- providers --- */
 
 test('google is enabled: its button is the one the gate paints', () => {
   assert.equal(PROVIDERS.find((provider) => provider.id === 'google')?.enabled, true);
   assert.deepEqual(enabledOAuthProviders().map((provider) => provider.id), ['google']);
+});
+
+test('the password provider is off without SMTP (N4): the gate draws no email form', async () => {
+  assert.equal(PROVIDERS.find((provider) => provider.id === 'password')?.enabled, false);
+  assert.equal(hasPasswordForm(), false);
+  assert.equal(hasPasswordForm(withPassword()), true);
+  const dom = installLoginDom();
+  try {
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      config: { url: 'https://p.supabase.co', anonKey: 'k' },
+      onDone() {},
+    });
+    assert.equal(container.querySelectorAll('form.password-form').length, 0, 'no password form');
+    assert.equal(container.querySelectorAll('.password-form').length, 0);
+    assert.equal(container.querySelectorAll('.provider-button').length, 1, 'Google is still offered');
+    assert.equal(container.querySelectorAll('.provider-or').length, 0, 'no «or» without a form');
+    assert.equal(container.querySelectorAll('.login-guest').length, 1, 'the guest link stays');
+    cleanup();
+  } finally {
+    dom.restore();
+  }
 });
 
 test('oauthAuthorizeUrl points at the Supabase authorize endpoint', () => {
@@ -263,7 +291,12 @@ test('the gate paints the app name, the shared form and the guest link', async (
   const dom = installLoginDom();
   try {
     const container = new dom.FakeNode('div');
-    const cleanup = render(container, { store: createStorage(memoryDriver()), syncClient: {}, onDone() {} });
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      providers: withPassword(),
+      onDone() {},
+    });
     assert.equal(container.querySelectorAll('form.password-form').length, 1);
     assert.match(container.textContent, /Chino/);
     assert.match(container.textContent, /Continue without an account/);
@@ -304,6 +337,7 @@ test('the Google button sits above the email form and uses the provider label', 
     const cleanup = render(container, {
       store: createStorage(memoryDriver()),
       syncClient: {},
+      providers: withPassword(),
       config: { url: 'https://p.supabase.co', anonKey: 'k' },
       onDone() {},
     });
@@ -351,7 +385,7 @@ test('the Google button carries the four-colour inline «G», 20 px and decorati
 test('an enabled provider paints its button and the "or" separator', async () => {
   const dom = installLoginDom();
   try {
-    const providers = PROVIDERS.map((provider) => (provider.id === 'google' ? { ...provider, enabled: true } : provider));
+    const providers = withPassword(PROVIDERS.map((provider) => (provider.id === 'google' ? { ...provider, enabled: true } : provider)));
     const container = new dom.FakeNode('div');
     const cleanup = render(container, {
       store: createStorage(memoryDriver()),
@@ -386,7 +420,7 @@ test('the password is sent once, never stored; sign in continues into the app', 
     });
     let done = 0;
     const container = new dom.FakeNode('div');
-    const cleanup = render(container, { store, syncClient, config, onDone: () => { done += 1; } });
+    const cleanup = render(container, { store, syncClient, providers: withPassword(), config, onDone: () => { done += 1; } });
 
     const password = 'supersecret9';
     container.querySelector('#login-email').value = 'a@b.c';
@@ -436,7 +470,7 @@ test('#/extras/account uses the same password form component', async () => {
     registerLocale('en', en);
     const { render: renderAccount } = await import('../src/extras/account.js');
     const container = new dom.FakeNode('div');
-    const cleanup = renderAccount(container, { navigate() {} });
+    const cleanup = renderAccount(container, { providers: withPassword() });
     for (let i = 0; i < 10; i += 1) await tick();
 
     assert.equal(container.dataset.state, 'signed-out', 'a configured account screen offers sign in');
@@ -472,7 +506,7 @@ test('#/extras/account hides the Google button once there is a session', async (
     await storage.set('meta', SESSION_KEY, { access_token: 'AT', refresh_token: 'R', email: 'a@b.c' });
     const { render: renderAccount } = await import('../src/extras/account.js');
     const container = new dom.FakeNode('div');
-    const cleanup = renderAccount(container, { navigate() {} });
+    const cleanup = renderAccount(container, {});
     for (let i = 0; i < 10; i += 1) await tick();
 
     assert.equal(container.dataset.state, 'signed-in');
@@ -480,6 +514,29 @@ test('#/extras/account hides the Google button once there is a session', async (
     assert.equal(container.querySelectorAll('.provider-or').length, 0);
     if (typeof cleanup === 'function') cleanup();
     await storage.remove('meta', SESSION_KEY);
+  } finally {
+    globalThis.fetch = prevFetch;
+    dom.restore();
+  }
+});
+
+test('#/extras/account draws no password form while the provider is off (N4)', async () => {
+  const dom = installFakeDom();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to fetch'); // no network in the test
+  };
+  try {
+    registerLocale('en', en);
+    await storage.remove('meta', SESSION_KEY);
+    const { render: renderAccount } = await import('../src/extras/account.js');
+    const container = new dom.FakeNode('div');
+    const cleanup = renderAccount(container, {});
+    for (let i = 0; i < 10; i += 1) await tick();
+    assert.equal(container.dataset.state, 'signed-out');
+    assert.equal(container.querySelectorAll('form.password-form').length, 0, 'no password form by default');
+    assert.equal(container.querySelectorAll('.provider-button').length, 1, 'Google is offered');
+    if (typeof cleanup === 'function') cleanup();
   } finally {
     globalThis.fetch = prevFetch;
     dom.restore();

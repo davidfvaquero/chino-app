@@ -4,9 +4,9 @@
  * Optional cross-device sync (src/sync/*). Sync is OFF by default: with an
  * empty src/sync/config.js the screen shows only "Sync is not configured" and
  * never makes a network request. With a configured Supabase project it offers
- * email + password sign-in / sign-up (no email is sent: the project has
- * "Confirm email" disabled), "Sync now", the last sync time, deleting the
- * server copy and a clear privacy notice.
+ * Google sign-in (the email + password form only while its provider is on,
+ * which is not the case without SMTP: REVIEW-thermo-cuentas N4), "Sync now",
+ * the last sync time, deleting the server copy and a clear privacy notice.
  *
  * The password is only sent to Supabase once and then discarded: it is never
  * stored, logged, queued for sync nor written to the backup.
@@ -21,7 +21,7 @@ import { t, subscribe } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { sync } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
-import { PROVIDERS, signInOptions } from '../sync/providers.js';
+import { PROVIDERS, hasPasswordForm, signInOptions } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
 
 export const titleKey = 'account.title';
@@ -55,7 +55,7 @@ function formatWhen(ts) {
   return ts ? new Date(ts).toLocaleString() : t('account.never');
 }
 
-export function render(container, ctx = {}) {
+export function render(container, { providers = PROVIDERS } = {}) {
   ensureStyles(document);
   let unsubscribe = null;
   let message = '';
@@ -123,8 +123,13 @@ export function render(container, ctx = {}) {
     } else {
       container.dataset.state = 'signed-out';
       // Same Google button as the entry screen, then the email form below with «o».
-      section.append(...signInOptions(PROVIDERS, { config: SYNC_CONFIG, returnTo: '#/extras/account' }));
-      section.append(signInCard());
+      section.append(...signInOptions(providers, {
+        config: SYNC_CONFIG,
+        returnTo: '#/extras/account',
+        withForm: hasPasswordForm(providers),
+      }));
+      // The email + password form only when its provider is on (N4).
+      if (hasPasswordForm(providers)) section.append(signInCard());
     }
 
     if (message) section.append(h('p', { class: 'account-message', role: 'status', text: message }));

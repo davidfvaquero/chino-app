@@ -62,26 +62,25 @@ blobs is out of scope for now.
 
 ## Limitaciones
 
-- **No password recovery.** There is no SMTP server (and no recovery email), so
-  a forgotten password cannot be reset from the app: sign up again with another
-  email, or ask the project owner to reset it from the Supabase dashboard. Keep
-  a backup (*Extras → Copia*) so progress is never lost.
+- **No password sign-in for now.** The project has no SMTP server, so "Confirm
+  email" is off and the email + password provider is **disabled in the app**
+  (`src/sync/providers.js`, `password: enabled:false`): signing up with a
+  password nobody has to prove would let anyone register somebody else's email
+  and later capture their Google sign-in. The entry screen offers **Continue
+  with Google** and *Continue without an account* only; `#/extras/account`
+  shows no password form. To bring the password back: set up SMTP, turn
+  **Confirm email** on (Supabase → Authentication → Emails) and flip the
+  provider to `enabled: true`.
 - **Email is not verified (decision: turn it on before the app is public).**
   "Confirm email" is **off** today, which is what makes signup work without
-  sending mail. The cost is real: with the address unconfirmed, anyone who knows
-  `tu@gmail.com` can register it first with their own password. When the app is
-  public, the account must be protected like this:
-  1. **Confirm email on, with SMTP** (Supabase → Authentication → Emails):
-     signup then needs a real mailbox, so nobody can claim an address they do
-     not own. This is the chosen option; the app already handles the
-     "Confirm email" answer (`account.errorConfirmEmail`, signup does not pretend
-     to be signed in).
-  2. **Until that SMTP exists**, turn OFF *"Link accounts with the same email"*
-     (Authentication → Sign In / Providers) so a Google sign-in for
-     `tu@gmail.com` never lands in a password account somebody else created with
-     that address. Google stays enabled; the two identities simply stay apart.
-  Both settings live in the Supabase dashboard, not in this repo: applying them
-  is an ops step (see `docs/PENDIENTES-thermo.md`).
+  sending mail. With the address unconfirmed, anyone who knows `tu@gmail.com`
+  could register it first with their own password — which is why the password
+  form stays off until SMTP exists. Before the app is public: **Confirm email
+  on, with SMTP** (Supabase → Authentication → Emails), then the password
+  provider can be enabled again. The app already handles the "Confirm email"
+  answer (`account.errorConfirmEmail`, signup does not pretend to be signed
+  in). These settings live in the Supabase dashboard, not in this repo: applying
+  them is an ops step (see `docs/PENDIENTES-thermo.md`).
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
   wait a moment.
@@ -108,7 +107,9 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
 4. Open **Authentication → Sign In / Providers → Email** and make sure **Email**
    is enabled, **Confirm email** is **disabled** (that is what lets signup return
    a session without sending any mail) and **Allow new users to sign up** is
-   enabled. Nothing to edit in *Email Templates*: no email is ever sent.
+   enabled. Nothing to edit in *Email Templates*: no email is ever sent. The app
+   does not draw the password form while there is no SMTP, so this only matters
+   once the password provider is turned back on.
 5. Open **Authentication → URL Configuration** and set **Site URL** to where the
    app is served, e.g. `https://<your-user>.github.io/chino-app/`.
 6. Open **Project Settings → API**, copy **Project URL** and the **publishable**
@@ -124,10 +125,10 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
    and is never used as `Authorization: Bearer` (that header carries your
    session token once you are signed in).
 
-7. Rebuild/redeploy. Open `#/extras/account`, enter your email and a password
-   (8+ characters), tap **Crear cuenta / Create account** (tap **Entrar / Sign
-   in** on your other device with the same pair). Both devices then share the
-   same data. The password is sent once to Supabase and never stored.
+7. Rebuild/redeploy. Open `#/extras/account` (or the entry gate) and tap
+   **Continuar con Google / Continue with Google**; on the other device use the
+   same Google account. Both devices then share the same data. There is no
+   password form while there is no SMTP (see *Limitaciones*).
 
 To turn sync off again, empty the two constants and redeploy; the app goes back
 to being fully local (the server copy is untouched until you delete it from the
@@ -136,10 +137,10 @@ Account screen).
 ## Sign-in gate (app entry)
 
 With sync configured, the app opens on a full-screen sign-in screen (no tab
-bar) whenever there is **no saved session**. It shows the app name, **Entrar /
-Crear cuenta** over one email + password form (`src/auth/password-form.js`,
-also used by `#/extras/account`), the "no password recovery" notice and a
-full-width **Continue without an account** button.
+bar) whenever there is **no saved session**. It shows the app name, the
+**Continuar con Google / Continue with Google** button and a full-width
+**Continue without an account** button. The email + password form is not drawn
+while its provider is off (no SMTP yet, see *Limitaciones*).
 
 - **Continue without an account** stores `meta.guest = true` and opens the app
   in local-only mode: that choice is remembered, so the gate is not shown on
@@ -155,10 +156,12 @@ full-width **Continue without an account** button.
   `fetch` (the app starts exactly as before).
 
 The providers live in one place, `src/sync/providers.js`
-(`[{id:'password',…}, {id:'google', enabled:true, …}]`). The gate paints one
-button per provider with `enabled: true` above the email form, separated by an
-"or". Google is **enabled**, so **Continuar con Google / Continue with Google**
-is the first thing on the entry screen, with the email form below it.
+(`[{id:'password', kind:'form', enabled:false}, {id:'google', kind:'oauth',
+enabled:true, …}]`). The gate paints one button per provider with
+`enabled: true` (separated by an "or" when there is more than one) and the
+email form only when the `password` provider is enabled. Google is **enabled**,
+so **Continuar con Google / Continue with Google** is the first thing on the
+entry screen; the password form stays hidden until SMTP exists.
 
 ### Activar Google (ya hecho; pasos por si hay que rehacerlo)
 
@@ -181,7 +184,7 @@ new Supabase project):
    `https://<your-user>.github.io/chino-app/` and
    `http://localhost:<port>/`.
 4. `src/sync/providers.js` has the Google entry at `enabled: true`, so the
-   build shows **Continue with Google** above the email form. Setting it back
+   build shows **Continue with Google** on the entry screen. Setting it back
    to `false` hides the button without touching the screen.
 5. How the return is handled: the app routes live in the hash (`#/home`), so
    `src/sync/providers.js` parses the URL **before** `router.start()`. A hash

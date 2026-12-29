@@ -6,14 +6,16 @@ Arreglados y con prueba de comportamiento en Node: los hallazgos 1, 2, 3, 4, 5,
 7, 8, 9, 10 (aviso) y 11 (sesión con un solo dueño). Lo que **no** se cierra
 aquí y por qué:
 
-### Necesita la consola de Supabase (no es código)
+### Hallazgo 6 (ronda 2) — cerrado en la ronda 3 apagando la contraseña
 
-- **Hallazgo 6 — correo sin confirmar + Google.** La decisión está escrita en
-  `docs/SYNC.md` («Limitaciones»): activar **Confirm email** con SMTP antes de
-  que la app sea pública y, mientras no haya SMTP, desactivar el enlace
-  automático de identidades por correo (*Link accounts with the same email*).
-  Son dos ajustes del panel de Supabase; no hay nada que el repo pueda cambiar
-  ni probar desde Node. Hasta que se apliquen, el riesgo descrito sigue ahí.
+- **Correo sin confirmar + Google.** El ajuste «Link accounts with the same
+  email» que pedía `SYNC.md` no existe en Supabase, así que aquella mitigación
+  no se podía aplicar. En la ronda 3 se tomó la opción «a»: el proveedor
+  `password` está **apagado** en `src/sync/providers.js` y la app solo entra con
+  Google (o sin cuenta), de modo que nadie puede registrar con contraseña el
+  correo de otra persona. `SYNC.md` ya no nombra ajustes inexistentes. Queda
+  como paso de operador, cuando haya SMTP: activar **Confirm email** y volver a
+  poner `password: enabled:true`.
 
 ### Límites conocidos que quedan (con motivo)
 

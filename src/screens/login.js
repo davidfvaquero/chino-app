@@ -6,9 +6,9 @@
  * src/sync/config.js (local-only build) the gate is skipped and the app opens
  * as always, with no request.
  *
- * The provider buttons come from src/sync/providers.js: `password` is the form
- * itself and `google` is enabled, so its button is painted above the email
- * form (with the "or" separator) without this file knowing about Google.
+ * The provider buttons come from src/sync/providers.js: `google` is enabled and
+ * `password` is off (no SMTP yet, REVIEW-thermo-cuentas N4), so the screen
+ * paints the Google button and the guest link, without the email form.
  *
  * Guest choice = meta `guest` (private store, never synced). It survives
  * reloads; signing out clears it, so the gate comes back.
@@ -21,6 +21,7 @@ import { GATE_KEY, GATE_VERSION, tokenExpiry } from '../auth/session.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import {
   PROVIDERS,
+  hasPasswordForm,
   signInOptions,
 } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
@@ -115,18 +116,21 @@ export function render(container, ctx = {}) {
 
   function paint() {
     reset(container);
-    const form = createPasswordForm({
-      legend: 'account.signInTitle',
-      idPrefix: 'login',
-      onSubmit: (mode, email, password) =>
-        mode === 'signup'
-          ? syncClient.signUpWithPassword(email, password)
-          : syncClient.signInWithPassword(email, password),
-      onSuccess: async () => {
-        await store.remove('meta', GUEST_KEY);
-        onDone();
-      },
-    });
+    // No email + password form while the `password` provider is off (N4).
+    const form = hasPasswordForm(providers)
+      ? createPasswordForm({
+        legend: 'account.signInTitle',
+        idPrefix: 'login',
+        onSubmit: (mode, email, password) =>
+          mode === 'signup'
+            ? syncClient.signUpWithPassword(email, password)
+            : syncClient.signInWithPassword(email, password),
+        onSuccess: async () => {
+          await store.remove('meta', GUEST_KEY);
+          onDone();
+        },
+      })
+      : null;
 
     const section = h(
       'section',
@@ -136,10 +140,10 @@ export function render(container, ctx = {}) {
       h('p', { class: 'login-tagline', text: t('login.tagline') }),
     );
 
-    section.append(...signInOptions(providers, { config, returnTo: '#/home' }));
+    section.append(...signInOptions(providers, { config, returnTo: '#/home', withForm: Boolean(form) }));
+    if (form) section.append(form.node);
 
     section.append(
-      form.node,
       h('button', {
         type: 'button',
         class: 'login-guest',

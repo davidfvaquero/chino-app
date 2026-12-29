@@ -4,7 +4,11 @@
  * A provider is a plain object:
  *   { id, kind: 'form' | 'oauth', enabled, labelKey }
  *
- * `password` is the email + password form the login screen always draws.
+ * `password` is the email + password form. It is DISABLED while the project has
+ * no SMTP: with "Confirm email" off, Supabase treats a password signup's
+ * address as confirmed, so whoever registers somebody else's email first would
+ * capture that person's later Google sign-in (REVIEW-thermo-cuentas N4). Turn
+ * it on (and "Confirm email" on, with SMTP) before offering it again.
  * `google` is ENABLED (Google Cloud + Supabase configured by the project
  * owner, docs/SYNC.md "Activar Google"): the entry screen paints its button
  * above the email form. Flip `enabled` back to false to hide it without
@@ -19,13 +23,17 @@ import { t } from '../i18n.js';
 import { h } from '../dom.js';
 
 export const PROVIDERS = [
-  { id: 'password', kind: 'form', enabled: true },
+  { id: 'password', kind: 'form', enabled: false },
   { id: 'google', kind: 'oauth', enabled: true, labelKey: 'login.providerGoogle' },
 ];
 
 /** The providers whose button the login screen must paint. */
 export const enabledOAuthProviders = (providers = PROVIDERS) =>
   providers.filter((provider) => provider.enabled && provider.kind === 'oauth');
+
+/** Whether the email + password form is offered at all (N4: off without SMTP). */
+export const hasPasswordForm = (providers = PROVIDERS) =>
+  providers.some((provider) => provider.id === 'password' && provider.kind === 'form' && provider.enabled);
 
 /** `{base}/auth/v1/authorize?...` with a PKCE `code_challenge` when given. */
 export function oauthAuthorizeUrl(providerId, { config, redirect, challenge = null }) {
@@ -219,16 +227,14 @@ export function providerButton(provider, { config, returnTo = '#/home' } = {}) {
 }
 
 /**
- * The whole sign-in-above-the-form block: provider buttons plus the «or»
- * separator, or [] when no OAuth provider is enabled. Identical on the entry
- * screen and in #/extras/account.
+ * The whole sign-in block: provider buttons plus the «or» separator when an
+ * email form follows (`withForm`), or [] when no OAuth provider is enabled.
+ * Identical on the entry screen and in #/extras/account.
  */
-export function signInOptions(providers = PROVIDERS, { config, returnTo = '#/home' } = {}) {
+export function signInOptions(providers = PROVIDERS, { config, returnTo = '#/home', withForm = true } = {}) {
   ensureStyles();
   const oauth = enabledOAuthProviders(providers);
   if (!oauth.length) return [];
-  return [
-    h('div', { class: 'provider-list' }, ...oauth.map((provider) => providerButton(provider, { config, returnTo }))),
-    h('p', { class: 'provider-or', text: t('login.or') }),
-  ];
+  const buttons = h('div', { class: 'provider-list' }, ...oauth.map((provider) => providerButton(provider, { config, returnTo })));
+  return withForm ? [buttons, h('p', { class: 'provider-or', text: t('login.or') })] : [buttons];
 }
