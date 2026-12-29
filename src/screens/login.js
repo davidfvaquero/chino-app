@@ -16,7 +16,8 @@
 import { t, subscribe } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import storage from '../storage.js';
-import { sync, GUEST_KEY, SESSION_KEY } from '../sync/client.js';
+import { sync, GUEST_KEY } from '../sync/client.js';
+import { GATE_KEY, GATE_VERSION, tokenExpiry } from '../auth/session.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import {
   PROVIDERS,
@@ -66,24 +67,9 @@ export function gateState({ configured = false, session = null, guest = false } 
   return 'login';
 }
 
-/** One-time migration mark: bumping it makes the gate show once more. */
-export const GATE_KEY = 'gateVersion';
-export const GATE_VERSION = 2;
-
-/** Expiry (ms) of a JWT access token, or null when it is not a JWT. */
-export function tokenExpiry(token, now = Date.now()) {
-  const part = String(token ?? '').split('.')[1];
-  if (!part) return null;
-  try {
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-    const json = globalThis.atob ? globalThis.atob(padded) : '';
-    const { exp } = JSON.parse(json);
-    return typeof exp === 'number' ? exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
+/** The gate migration mark lives with the session (src/auth/session.js), which
+ *  is the only owner of the saved session and of what signing out clears. */
+export { GATE_KEY, GATE_VERSION, tokenExpiry };
 
 /**
  * "gate v2": the first boot of this version forgets a `guest` choice saved by
@@ -97,19 +83,13 @@ async function migrateGate(store) {
 }
 
 /**
- * A saved session that is expired and cannot be refreshed is no session: the
- * dead token is dropped and the gate shows. If the server cannot be reached
- * (offline), the session is kept and the app opens without blocking.
+ * The session's validity is decided by src/auth/session.js alone (it refreshes,
+ * keeps an offline session and drops a dead one). The gate only asks.
  */
-async function liveSession(session, { syncClient, store, now }) {
+async function liveSession(session, { syncClient }) {
   if (!session?.access_token) return null;
-  const expiry = tokenExpiry(session.access_token, now);
-  if (expiry === null || expiry > now) return session; // valid, or not ours to judge
-  const refreshed = await syncClient.refreshSession?.(session);
-  if (refreshed?.ok) return refreshed.session;
-  if (refreshed?.reason === 'offline') return session; // keep: server unreachable
-  await store.remove('meta', SESSION_KEY); // expired and rejected: it is dead
-  return null;
+  if (typeof syncClient.live === 'function') return syncClient.live(session);
+  return session;
 }
 
 /** Reads the saved state and answers gateState(). */

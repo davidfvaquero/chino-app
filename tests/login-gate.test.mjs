@@ -23,6 +23,9 @@ import {
   cleanOAuthUrl,
   rememberOAuthReturn,
   takeOAuthReturn,
+  signInWithOAuth,
+  takeVerifier,
+  challengeFor,
 } from '../src/sync/providers.js';
 import { createSync, GUEST_KEY, SESSION_KEY } from '../src/sync/client.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
@@ -52,9 +55,31 @@ test('oauthAuthorizeUrl points at the Supabase authorize endpoint', () => {
 
 /* ------------------------------------------------------------ OAuth return --- */
 
-test('parseOAuthReturn reads implicit-flow tokens from the hash', () => {
-  const result = parseOAuthReturn({ hash: '#access_token=AT&refresh_token=RT&expires_in=3600' });
-  assert.deepEqual(result, { kind: 'tokens', access_token: 'AT', refresh_token: 'RT' });
+test('a link with #access_token is ignored: no session is adopted (login CSRF)', () => {
+  assert.equal(parseOAuthReturn({ hash: '#access_token=AT&refresh_token=RT&expires_in=3600' }), null);
+});
+
+test('the OAuth sign in uses PKCE: verifier + S256 challenge, and no implicit flow', async () => {
+  const assigned = [];
+  const memory = new Map();
+  const verifierStore = {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  };
+  const url = await signInWithOAuth('google', {
+    config: { url: 'https://p.supabase.co' },
+    location: { origin: 'https://app.test', pathname: '/chino/', assign: (to) => assigned.push(to) },
+    verifierStore,
+  });
+  assert.equal(assigned[0], url, 'the browser is sent to the provider');
+  assert.ok(url.includes('code_challenge_method=s256'));
+  const challenge = new URL(url).searchParams.get('code_challenge');
+  assert.ok(challenge && challenge.length >= 40, 'a S256 challenge travels');
+  const verifier = takeVerifier(verifierStore);
+  assert.ok(verifier && verifier.length >= 43, 'the verifier waits for the return');
+  assert.equal(await challengeFor(verifier), challenge, 'challenge = sha256(verifier)');
+  assert.equal(takeVerifier(verifierStore), null, 'read once, then cleared');
 });
 
 test('parseOAuthReturn reads the PKCE code and provider errors', () => {
@@ -172,19 +197,24 @@ test('a valid session opens the app without asking the server', async () => {
     return store.get('meta', SESSION_KEY);
   }
   await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'RT' });
-  let refreshes = 0;
-  const syncClient = { getSession, refreshSession: async () => { refreshes += 1; return { ok: false, reason: 'rejected' }; } };
+  let calls = 0;
+  const syncClient = createSync({
+    storage: store,
+    config: CONFIG,
+    fetch: async () => { calls += 1; throw new Error('no request for a live token'); },
+  });
   assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false);
-  assert.equal(refreshes, 0, 'a live token is not refreshed');
+  assert.equal(calls, 0, 'a live token is not refreshed');
 });
 
 test('an expired session the server rejects counts as no session: cleared, gate shows', async () => {
   const store = createStorage(memoryDriver());
   await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) - 60), refresh_token: 'RT' });
-  const syncClient = {
-    getSession: async () => store.get('meta', SESSION_KEY),
-    refreshSession: async () => ({ ok: false, reason: 'rejected', status: 401 }),
-  };
+  const syncClient = createSync({
+    storage: store,
+    config: CONFIG,
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: 'invalid_grant' }) }),
+  });
   assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), true);
   assert.equal(await store.get('meta', SESSION_KEY), undefined, 'the dead session is dropped');
 });
@@ -193,10 +223,11 @@ test('an expired session refreshes fine: the app opens with the new token', asyn
   const store = createStorage(memoryDriver());
   await store.set('meta', SESSION_KEY, { access_token: jwt(Math.floor(Date.now() / 1000) - 60), refresh_token: 'RT' });
   const fresh = { access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'RT2' };
-  const syncClient = {
-    getSession: async () => store.get('meta', SESSION_KEY),
-    refreshSession: async () => ({ ok: true, session: fresh }),
-  };
+  const syncClient = createSync({
+    storage: store,
+    config: CONFIG,
+    fetch: async () => ({ ok: true, status: 200, json: async () => fresh }),
+  });
   assert.equal(await shouldShowLogin({ syncClient, store, config: CONFIG }), false);
 });
 

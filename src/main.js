@@ -29,7 +29,7 @@ import { applySettings } from './settings.js';
 import { requestPersistentStorage } from './backup.js';
 import { isConfigured } from './sync/config.js';
 import { sync } from './sync/client.js';
-import { parseOAuthReturn, cleanOAuthUrl, takeOAuthReturn } from './sync/providers.js';
+import { parseOAuthReturn, cleanOAuthUrl, takeOAuthReturn, takeVerifier } from './sync/providers.js';
 import './gamification-wire.js';
 import * as login from './screens/login.js';
 import * as home from './screens/home.js';
@@ -167,15 +167,21 @@ async function boot() {
   // on boot (with a session it is kept and pushed as usual).
   if (isConfigured()) await sync.pruneQueue().catch(() => {});
 
-  // An OAuth return (`#access_token=...&refresh_token=...` or `?code=...`) would
-  // look like a hash route to the router, so it is consumed BEFORE router.start:
-  // the session is saved here and the URL is cleaned back to the screen the
-  // user started from (#/home from the entry gate, #/extras/account from Cuenta).
+  // An OAuth return (`?code=...` after PKCE, or a provider error) is consumed
+  // BEFORE router.start. The URL is cleaned FIRST, before any await: the token
+  // used to sit in the address bar while the session was validated
+  // (REVIEW-thermo-cuentas 5). Only a code with the verifier this tab created is
+  // redeemed; a `#access_token=...` from a link is ignored.
   const returned = parseOAuthReturn({ hash: location.hash, search: location.search });
   if (returned) {
-    if (returned.kind === 'tokens') await sync.adoptSession(returned);
-    else if (returned.kind === 'code') await sync.exchangeOAuthCode(returned.code);
+    const verifier = takeVerifier();
     globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname, takeOAuthReturn()));
+    if (returned.kind === 'code') {
+      const result = verifier ? await sync.exchangeOAuthCode(returned.code, verifier) : { ok: false };
+      if (!result.ok) notice('account.oauthFailed');
+    } else if (returned.kind === 'error') {
+      notice('account.oauthFailed');
+    }
   }
 
   // Sync stays off unless src/sync/config.js has a URL + anon key. attach()

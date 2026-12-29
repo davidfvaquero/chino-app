@@ -27,16 +27,70 @@ export const PROVIDERS = [
 export const enabledOAuthProviders = (providers = PROVIDERS) =>
   providers.filter((provider) => provider.enabled && provider.kind === 'oauth');
 
-/** `{base}/auth/v1/authorize?provider=<id>&redirect_to=<app url>`. */
-export function oauthAuthorizeUrl(providerId, { config, redirect }) {
+/** `{base}/auth/v1/authorize?...` with a PKCE `code_challenge` when given. */
+export function oauthAuthorizeUrl(providerId, { config, redirect, challenge = null }) {
   const base = String(config?.url ?? '').replace(/\/+$/, '');
-  return `${base}/auth/v1/authorize?provider=${encodeURIComponent(providerId)}&redirect_to=${encodeURIComponent(redirect)}`;
+  const pkce = challenge
+    ? `&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=s256`
+    : '';
+  return `${base}/auth/v1/authorize?provider=${encodeURIComponent(providerId)}&redirect_to=${encodeURIComponent(redirect)}${pkce}`;
 }
 
-/** Sends the browser to the provider's consent page (no request of our own). */
-export function signInWithOAuth(providerId, { config, location: loc = globalThis.location } = {}) {
+/** Where the PKCE verifier waits for the return (same tab, survives the trip). */
+export const OAUTH_VERIFIER_KEY = 'oauthVerifier';
+
+const base64url = (bytes) =>
+  globalThis.btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** 32 random bytes, base64url: the PKCE `code_verifier`. */
+export function createVerifier(random = globalThis.crypto) {
+  const bytes = new Uint8Array(32);
+  random.getRandomValues(bytes);
+  return base64url(bytes);
+}
+
+/** S256 challenge: base64url(sha256(verifier)). */
+export async function challengeFor(verifier, subtle = globalThis.crypto?.subtle) {
+  const digest = await subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return base64url(new Uint8Array(digest));
+}
+
+export function rememberVerifier(verifier, store = globalThis.sessionStorage) {
+  try {
+    store?.setItem(OAUTH_VERIFIER_KEY, verifier);
+  } catch {
+    /* private mode: the sign in falls back to an error, never to the hash flow */
+  }
+}
+
+/** Reads and clears the verifier: a code is only redeemed once. */
+export function takeVerifier(store = globalThis.sessionStorage) {
+  try {
+    const value = store?.getItem(OAUTH_VERIFIER_KEY);
+    store?.removeItem(OAUTH_VERIFIER_KEY);
+    return typeof value === 'string' && value.length >= 32 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sends the browser to the provider's consent page (no request of our own).
+ * PKCE only: the app never accepts tokens handed over in the URL, which is what
+ * let a malicious link log the user into the attacker's account
+ * (REVIEW-thermo-cuentas 5).
+ */
+export async function signInWithOAuth(providerId, {
+  config,
+  location: loc = globalThis.location,
+  crypto: webcrypto = globalThis.crypto,
+  verifierStore = globalThis.sessionStorage,
+} = {}) {
+  const verifier = createVerifier(webcrypto);
+  const challenge = await challengeFor(verifier, webcrypto.subtle);
+  rememberVerifier(verifier, verifierStore);
   const redirect = `${loc.origin}${loc.pathname}`;
-  const url = oauthAuthorizeUrl(providerId, { config, redirect });
+  const url = oauthAuthorizeUrl(providerId, { config, redirect, challenge });
   loc.assign ? loc.assign(url) : (loc.href = url);
   return url;
 }
@@ -44,27 +98,19 @@ export function signInWithOAuth(providerId, { config, location: loc = globalThis
 /**
  * Recognises an OAuth return BEFORE the hash router sees it.
  *
- * The app routes live in the hash (`#/home`), so an implicit-flow return
- * (`#access_token=...&refresh_token=...`) is only distinguishable by its first
- * character: a route always starts with `/`, an OAuth hash never does. A PKCE
- * return arrives as a query param (`?code=...`), which the app never uses.
+ * The app routes live in the hash (`#/home`). A PKCE return arrives as a query
+ * param (`?code=...`). A hash carrying `access_token` is NOT accepted any more:
+ * any link could hand the app a token of somebody else's account and the app
+ * would adopt it silently (login CSRF, REVIEW-thermo-cuentas 5).
  *
  * Returns null for a normal load, or one of:
- *   { kind:'tokens', access_token, refresh_token }  (implicit flow)
- *   { kind:'code', code }                           (PKCE flow)
- *   { kind:'error', error }                         (provider said no)
+ *   { kind:'code', code }        (PKCE flow, only with a pending verifier)
+ *   { kind:'error', error }      (provider said no)
  */
 export function parseOAuthReturn({ hash = '', search = '' } = {}) {
   const fragment = String(hash ?? '').replace(/^#/, '');
   if (fragment && !fragment.startsWith('/')) {
     const params = new URLSearchParams(fragment);
-    if (params.has('access_token')) {
-      return {
-        kind: 'tokens',
-        access_token: params.get('access_token'),
-        refresh_token: params.get('refresh_token'),
-      };
-    }
     if (params.has('error') || params.has('error_description')) {
       return { kind: 'error', error: params.get('error_description') || params.get('error') || 'oauth' };
     }
@@ -162,9 +208,9 @@ export function providerButton(provider, { config, returnTo = '#/home' } = {}) {
     type: 'button',
     class: 'provider-button',
     'data-provider': provider.id,
-    onclick: () => {
+    onclick: async () => {
       rememberOAuthReturn(returnTo);
-      signInWithOAuth(provider.id, { config });
+      await signInWithOAuth(provider.id, { config });
     },
   });
   if (provider.id === 'google') button.append(googleIcon());
