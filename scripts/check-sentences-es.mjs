@@ -43,6 +43,25 @@ export const ENGLISH_WORDS = new Set([
   'think', 'thinks', 'say', 'says', 'said', 'tell', 'told', 'give', 'gave', 'take', 'took', 'make', 'made',
   'came', 'going', 'get', 'got', 'see', 'saw', 'look', 'looks', 'put', 'let', "let's", 'try', 'help',
   'please', 'ok', 'mr', 'mrs', 'ms', 'dr', 'hello', 'hi', 'bye', 'wow',
+  // Everyday content words that are not Spanish words (short exclamations and
+  // Tatoeba one-word answers: "Good!", "Kill him!", "Police!", "Woof!"…).
+  'him', 'kill', 'police', 'good', 'bad', 'stop', 'car', 'home', 'life', 'day', 'night',
+  'love', 'eat', 'drink', 'sleep', 'run', 'next', 'ready', 'wait', 'find', 'play', 'work',
+  'talk', 'speak', 'listen', 'hear', 'read', 'write', 'open', 'close', 'start', 'buy', 'sell',
+  'pay', 'keep', 'hold', 'bring', 'send', 'use', 'ask', 'answer', 'call', 'move', 'watch',
+  'follow', 'shower', 'wash', 'clean', 'cook', 'live', 'die', 'dead', 'hurt', 'sick', 'tired',
+  'hungry', 'happy', 'sad', 'angry', 'afraid', 'scared', 'welcome', 'congratulations',
+  'birthday', 'new', 'year', 'week', 'month', 'morning', 'afternoon', 'evening', 'food',
+  'water', 'money', 'house', 'room', 'door', 'window', 'school', 'teacher', 'student',
+  'friend', 'family', 'mother', 'father', 'brother', 'sister', 'daughter', 'wife',
+  'husband', 'woman', 'boy', 'girl', 'child', 'dog', 'cat', 'fish', 'bird', 'tree', 'flower',
+  'sun', 'moon', 'sky', 'road', 'street', 'city', 'country', 'world', 'time', 'hour', 'minute',
+  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'correct', 'easy',
+  'difficult', 'perfect', 'amazing', 'awesome', 'great', 'fine', 'sure', 'whatever', 'actually',
+  'exactly', 'wrong', 'right', 'true', 'false', 'excuse', 'beautiful', 'pretty', 'big', 'small',
+  'long', 'short', 'old', 'young', 'hot', 'cold', 'fast', 'slow', 'cheap', 'expensive', 'dirty',
+  'strong', 'weak', 'quiet', 'loud', 'nice', 'fun', 'funny', 'boring', 'interesting', 'important',
+  'different', 'free', 'busy', 'closed', 'alive',
 ]);
 
 // Two-letter English words that are not Spanish words ("is", "it", "of", "to",

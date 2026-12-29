@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { englishHits } from '../scripts/check-sentences-es.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EN = path.join(ROOT, 'public', 'data', 'sentences');
@@ -42,6 +43,18 @@ test('each es shard has the same ids, order, zh and pinyin as en', () => {
       assert.ok(es[i].en.trim().length > 0, `empty en for id ${en[i].id}`);
     }
   }
+});
+
+test('no Spanish sentence is still in English (frequent English words detector)', () => {
+  const bad = [];
+  for (const s of enIndex.shards) {
+    const es = read(path.join(ES, s.file));
+    for (const e of es) {
+      const hits = englishHits(e.en);
+      if (hits.length) bad.push(`${e.id} [${hits.join(',')}] ${e.en}`);
+    }
+  }
+  assert.deepEqual(bad, [], `${bad.length} Spanish sentences look English:\n${bad.slice(0, 20).join('\n')}`);
 });
 
 test('>= 40% of sentences carry a real Spanish translation (en differs from the English source)', () => {
