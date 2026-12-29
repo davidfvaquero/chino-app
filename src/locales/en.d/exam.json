@@ -47,6 +47,7 @@
       "addAll": "Add all mistakes to review",
       "added": "Added {count} cards to review",
       "nothingToAdd": "Nothing to add to review",
+      "retry": "Try again",
       "playAgain": "Take another exam",
       "back": "Back to Learn"
     }

@@ -47,6 +47,7 @@
       "addAll": "Añadir todos los fallos al repaso",
       "added": "Se añadieron {count} tarjetas al repaso",
       "nothingToAdd": "No hay nada que añadir al repaso",
+      "retry": "Reintentar",
       "playAgain": "Hacer otro examen",
       "back": "Volver a Aprender"
     }

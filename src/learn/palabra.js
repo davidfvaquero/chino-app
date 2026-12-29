@@ -31,7 +31,7 @@ import { pinyinHtml } from '../tone.js';
 import { speak } from '../audio.js';
 import { lookup, search, segment } from '../dictionary.js';
 import { tonelessKey } from '../pinyin.js';
-import { addToReview } from '../srs.js';
+import { addMany, addToReview } from '../srs.js';
 import { localDayNumber } from '../day.js';
 import storage from '../storage.js';
 import { loadStrokes } from './strokes-data.js';
@@ -428,14 +428,15 @@ export async function render(container, ctx = {}) {
         onclick: async () => {
           add.disabled = true;
           try {
-            // La palabra y sus hanzis, sin duplicar (addToReview es idempotente).
+            // La palabra y sus hanzis, sin duplicar (addMany usa la misma regla
+            // de identidad y lee el mazo una sola vez para todo el lote).
             // El tope de tarjetas nuevas al día lo pone el repaso, no esta lista:
             // añadir aquí no lo salta.
             const entries = [
               ...(word ? [{ hanzi: word.hanzi, pinyin: word.pinyin, english: word.meaning }] : []),
               ...queue.map((row) => ({ hanzi: row.hanzi, pinyin: row.pinyin, english: row.meaning })),
             ];
-            for (const entry of entries) await addToReview({ ...entry, source: SOURCE });
+            await addMany(entries.map((entry) => ({ ...entry, source: SOURCE })));
             add.textContent = t('palabra.written');
           } catch {
             add.disabled = false;

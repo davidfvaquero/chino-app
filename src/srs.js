@@ -412,6 +412,7 @@ export async function answerAndNotify(id, rating, remaining, now = Date.now()) {
 }
 
 export const addToReview = deck.addToReview;
+export const addMany = deck.addMany;
 export const addPhrase = deck.addPhrase;
 export const getDueCards = deck.getDueCards;
 export const answer = deck.answer;

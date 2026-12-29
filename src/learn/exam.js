@@ -24,7 +24,7 @@
 import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { speak, canSpeak, loadAudioIndex } from '../audio.js';
-import { addToReview } from '../srs.js';
+import { addMany } from '../srs.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
 import {
@@ -517,9 +517,17 @@ export async function render(container, ctx = {}) {
       const cards = result.wrong.map((miss) => cardFor(miss.question)).filter(Boolean);
       const addAll = h('button', { type: 'button', class: 'btn exam-add-all', text: t('exam.result.addAll'), disabled: !cards.length });
       addAll.addEventListener('click', async () => {
-        for (const card of cards) await addToReview(card);
-        addAll.textContent = cards.length ? t('exam.result.added', { count: cards.length }) : t('exam.result.nothingToAdd');
-        addAll.disabled = true;
+        if (!cards.length || addAll.disabled) return;
+        addAll.disabled = true; // a second tap must not start a second batch
+        try {
+          // One deck read for the whole batch (docs/REVIEW-2.md I12), not one
+          // `listCards()` per card (hallazgo 9).
+          await addMany(cards.map((card) => ({ ...card })));
+          addAll.textContent = t('exam.result.added', { count: cards.length });
+        } catch {
+          addAll.disabled = false;
+          addAll.textContent = t('exam.result.retry');
+        }
       });
       section.append(addAll);
     }
