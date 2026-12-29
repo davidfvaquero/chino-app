@@ -87,7 +87,22 @@ export function installFakeDom(events = []) {
       for (const fn of this._listeners.get(type) ?? []) fn({ currentTarget: this, target: this, preventDefault() {}, ...event });
     }
     click() { this.dispatch('click'); }
-    focus() {}
+    focus() {
+      this.focused = true;
+      if (globalThis.document) globalThis.document.activeElement = this;
+    }
+    /** True when `node` is this node or sits inside it (focus restoration). */
+    contains(node) {
+      for (let current = node; current; current = current.parent) if (current === this) return true;
+      return false;
+    }
+    /** Nearest ancestor-or-self matching a selector (comma list allowed). */
+    closest(selector) {
+      for (let node = this; node; node = node.parent) {
+        if (String(selector).split(',').some((part) => matches(node, parseSelector(part)))) return node;
+      }
+      return null;
+    }
     get options() { return this.children.filter((c) => c.tagName === 'option'); }
     descendants() {
       const out = [];

@@ -421,6 +421,51 @@ test('terminar sin contestar no dispara la lección: ni puntos ni racha (hallazg
   }
 });
 
+test('el teclado no le roba Enter a los botones y el foco sigue la ronda (hallazgo 5)', async () => {
+  const dom = installFakeDom();
+  const restoreFetch = stubFetch();
+  const speech = stubSpeech();
+  try {
+    const container = await startSession(await mount());
+    // Focus a tone, pick it with the keyboard: the focus lands on the next
+    // column instead of going back to the top of the page.
+    let columns = all(container, '.tt-col');
+    for (let guard = 0; columns.length < 2 && guard < 10; guard += 1) {
+      pick(container, currentTones(container));
+      next(container);
+      columns = all(container, '.tt-col');
+    }
+    assert.ok(columns.length >= 2, 'a word with two syllables');
+    const first = all(columns[0], '.tt-tone')[0];
+    first.focus();
+    first.click();
+    assert.equal(document.activeElement?.dataset?.column, '1', 'el foco pasa a la columna siguiente');
+
+    pick(container, currentTones(container));
+    const feedback = all(container, '.tt-feedback')[0];
+    assert.ok(feedback, 'the round is answered');
+    const add = all(feedback, '.btn').find((node) => node.tagName === 'button');
+    assert.ok(add, 'the add-to-review button');
+
+    // Enter on the button belongs to the button: the round must NOT change.
+    const before = container.textContent;
+    container.dispatch('keydown', { key: 'Enter', target: add });
+    assert.equal(container.textContent, before, 'la ronda no cambia');
+    assert.equal(all(container, '.tt-feedback').length, 1, 'sigue el resultado a la vista');
+    assert.equal(document.activeElement?.dataset?.role, 'tt-next', 'el foco está en «Siguiente»');
+
+    // The shortcut still works when nothing is focused.
+    container.dispatch('keydown', { key: 'Enter', target: container });
+    assert.equal(all(container, '.tt-feedback').length, 0, 'Enter fuera de un botón pasa de ronda');
+    await tick();
+    await tick();
+  } finally {
+    speech.restore();
+    restoreFetch();
+    dom.restore();
+  }
+});
+
 /* ------------------------------------------------------------- mis tonos -- */
 
 test('«Mis tonos» pinta los 20 pares, los 5 tonos, las 4 posiciones y las confusiones', async () => {

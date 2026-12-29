@@ -503,7 +503,8 @@ export async function render(container, ctx) {
         }),
         h('button', {
           type: 'button',
-          class: 'btn primary',
+          class: 'btn primary tt-next',
+          'data-role': 'tt-next',
           text: t(gen.isSessionDone(session) || !round ? 'toneTrainer.seeResult' : 'toneTrainer.next'),
           onclick: serveRound,
         })),
@@ -684,16 +685,34 @@ export async function render(container, ctx) {
     );
   }
 
-  /* --- keyboard: Enter / space moves on after the answer --- */
+  /* --- keyboard: Enter / space moves on after the answer --------------- */
+  // The shortcut only fires when the focus is NOT on a control: a focused
+  // button, link or input handles Enter itself (hallazgo 5). Listening on the
+  // container, never on the whole document, keeps «Añadir al repaso»,
+  // «Más despacio», «Terminar» and the credits link usable with the keyboard.
   function onKeydown(event) {
     if (view !== 'play' || !result) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target?.closest?.('button, a, input, select')) return;
     event.preventDefault?.();
     serveRound();
   }
 
+  /** After a repaint, keep the keyboard where it was (columns, then «Siguiente»). */
+  function restoreFocus(previous) {
+    if (!previous || !container.contains?.(previous)) return;
+    if (result) {
+      container.querySelector('.tt-next')?.focus?.({ preventScroll: true });
+      return;
+    }
+    const column = picks.findIndex((value) => value === null);
+    if (column < 0) return;
+    container.querySelectorAll?.('.tt-col')[column]?.querySelector?.('.tt-tone')?.focus?.({ preventScroll: true });
+  }
+
   /* --- shell --- */
   function draw() {
+    const focused = typeof document !== 'undefined' ? document.activeElement : null;
     reset(container);
     if (error) {
       container.append(h('section', { class: 'card' }, h('p', { text: t('toneTrainer.error', { message: error }) })));
@@ -707,10 +726,13 @@ export async function render(container, ctx) {
     else if (view === 'done') container.append(doneView());
     else if (view === 'stats') container.append(statsView());
     else container.append(setupView());
+    if (view === 'play') restoreFocus(focused);
   }
 
   draw();
-  if (typeof document !== 'undefined') document.addEventListener('keydown', onKeydown);
+  // The listener lives with the screen: the container is cleared on every
+  // draw, so it is attached to the host element, not to document.
+  container.addEventListener?.('keydown', onKeydown);
   try {
     const [loaded, stored, cards] = await Promise.all([
       loadTrainerData(),
@@ -727,6 +749,6 @@ export async function render(container, ctx) {
   draw();
 
   return () => {
-    if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeydown);
+    container.removeEventListener?.('keydown', onKeydown);
   };
 }
