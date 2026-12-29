@@ -75,6 +75,7 @@ const CSS = `
 .tt-feedback { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.6rem 0.75rem; border: 1.5px solid var(--edge); border-radius: var(--r-md); background: var(--inset); }
 .tt-feedback.ok { border-color: var(--ok); }
 .tt-feedback.bad { border-color: var(--danger); }
+.tt-feedback button.btn.sm { min-height: 48px; }
 .tt-verdict { margin: 0; font-weight: 600; }
 .tt-answer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0.15rem 0.6rem; }
 .tt-hanzi.sm { font-size: 1.6rem; }
