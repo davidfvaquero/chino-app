@@ -9,6 +9,7 @@
     },
     "hskLevelLabel": "Nivel HSK",
     "themeLabel": "Tema",
+    "themeDefault": "Tema predeterminado",
     "roundSizeLabel": "Tamaño de la ronda",
     "start": "Empezar",
     "inputLabel": "Escribe el pinyin (sin tonos)",

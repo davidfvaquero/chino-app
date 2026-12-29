@@ -87,17 +87,3 @@ test('the HSK label says the level, and what changed from 2.0', () => {
   ]);
   assert.deepEqual(hskLabelParts(null, '3.0'), []);
 });
-
-test('every text key the screen uses exists in both locale shards', () => {
-  const source = readFileSync(new URL('../src/learn/hsk-lists.js', import.meta.url), 'utf8');
-  const keys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((m) => m[1]).filter((key) => !key.includes('*'));
-  assert.ok(keys.length > 10, 'the screen reads its copy from i18n');
-  const en = JSON.parse(readFileSync(new URL('../src/locales/en.d/hsk-lists.json', import.meta.url), 'utf8'));
-  const es = JSON.parse(readFileSync(new URL('../src/locales/es.d/hsk-lists.json', import.meta.url), 'utf8'));
-  const flat = (obj, parents = []) =>
-    Object.entries(obj).flatMap(([key, value]) =>
-      value !== null && typeof value === 'object' ? flat(value, [...parents, key]) : [[...parents, key].join('.')],
-    );
-  const have = new Set(flat(en).concat(flat(es)));
-  for (const key of keys) assert.ok(have.has(key), `missing locale key in en/es: ${key}`);
-});

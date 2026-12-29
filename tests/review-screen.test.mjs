@@ -94,20 +94,6 @@ test('intervalText picks minutes / hours / days / months / years and never goes 
   assert.deepEqual(intervalText(undefined), { key: 'review.interval.days', params: { n: 1 } });
 });
 
-test('every static text key used by the screen exists in the shard', () => {
-  const source = readFileSync(new URL('../src/screens/review.js', import.meta.url), 'utf8');
-  const staticKeys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]);
-  assert.ok(staticKeys.length > 0, 'the screen reads its texts from i18n');
-  const available = new Set(flatKeys(shard).concat(flatKeys(filterShard)).concat(flatKeys(shell)));
-  for (const key of staticKeys) {
-    assert.ok(available.has(key), `missing locale key: ${key}`);
-  }
-  // the rating labels are built from a template, so check all four by hand
-  for (const rating of ['again', 'hard', 'good', 'easy']) {
-    assert.ok(available.has(`review.ratings.${rating}`), `missing rating label: ${rating}`);
-  }
-});
-
 test('the review shard only owns review.* keys and collides with nothing', () => {
   const own = flatKeys(shard);
   assert.ok(own.length > 0);

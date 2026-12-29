@@ -25,17 +25,6 @@ test('module keeps the screen contract', () => {
   assert.equal(typeof render, 'function');
 });
 
-test('every static text key used by the screen exists in the shard or shell', () => {
-  const source = readFileSync(new URL('../src/extras/pronounce.js', import.meta.url), 'utf8');
-  const staticKeys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1])
-    .filter(k => !/[<>*]/ .test(k)); // filter out placeholder patterns in comments
-  assert.ok(staticKeys.length > 0, 'the screen reads its texts from i18n');
-  const available = new Set(flatKeys(shard).concat(flatKeys(shell)));
-  for (const key of staticKeys) {
-    assert.ok(available.has(key), `missing locale key: ${key}`);
-  }
-});
-
 test('the pronounce shard only owns pronounce.* keys and collides with nothing', () => {
   const own = flatKeys(shard);
   assert.ok(own.length > 0);

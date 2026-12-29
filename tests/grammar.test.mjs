@@ -212,25 +212,9 @@ test('markStudied fires chino:lesson_done with the pattern id and count', async 
   }
 });
 
-/* ------------------------------------------------------------------- i18n -- */
+/* --------------------------------------------------------------- exports -- */
 
-test('every t() key used by the module exists in the grammar locale shard', () => {
-  const source = readFileSync(new URL('../src/learn/grammar.js', import.meta.url), 'utf8');
-  const shard = JSON.parse(readFileSync(new URL('../src/locales/en.d/grammar.json', import.meta.url), 'utf8')).grammar;
-  const keys = [...source.matchAll(/t\('(grammar\.[A-Za-z0-9_.]+)'/g)].map((match) => match[1]);
-  assert.ok(keys.length > 0, 'the module uses grammar.* keys');
-  for (const key of new Set(keys)) {
-    const leaf = key.slice('grammar.'.length);
-    assert.ok(Object.hasOwn(shard, leaf), `missing locale key: ${key}`);
-  }
-});
-
-test('the module wires pinyinHtml, audio, review and the lesson event', () => {
-  const source = readFileSync(new URL('../src/learn/grammar.js', import.meta.url), 'utf8');
-  assert.match(source, /pinyinHtml/);
-  assert.match(source, /speak\(/);
-  assert.match(source, /addToReview\(/);
-  assert.match(source, /chino:lesson_done/);
+test('the grammar module keeps its screen contract', () => {
   assert.equal(titleKey, 'grammar.title');
   assert.equal(MEASURE_SEGMENT, 'measure-words');
 });

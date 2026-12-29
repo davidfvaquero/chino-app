@@ -9,6 +9,7 @@
     },
     "hskLevelLabel": "HSK Level",
     "themeLabel": "Theme",
+    "themeDefault": "Default theme",
     "roundSizeLabel": "Round size",
     "start": "Start",
     "inputLabel": "Type pinyin (no tones)",

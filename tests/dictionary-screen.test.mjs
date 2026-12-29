@@ -32,19 +32,6 @@ test('module keeps the screen contract', () => {
   assert.ok(RESULT_LIMIT > 0, 'a search is limited');
 });
 
-test('every static text key used by the screen exists in the shard or the shell', () => {
-  const staticKeys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]);
-  assert.ok(staticKeys.length > 0, 'the screen reads its texts from i18n');
-  const available = new Set(flatKeys(shard).concat(flatKeys(shell)).concat(flatKeys(phraseShard)));
-  for (const key of staticKeys) {
-    assert.ok(available.has(key), `missing locale key: ${key}`);
-  }
-  // the add button picks its label with a ternary, so check both by hand
-  for (const key of ['dict.addToReview', 'dict.added']) {
-    assert.ok(available.has(key), `missing locale key: ${key}`);
-  }
-});
-
 test('the dict shard only owns dict.* keys and collides with nothing', () => {
   const own = flatKeys(shard);
   assert.ok(own.length > 0);

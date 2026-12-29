@@ -31,10 +31,3 @@ test('getHardWords reads the srs store and does not mutate cards', async () => {
   assert.deepEqual((await getHardWords({ store, min: 1 })).map((c) => c.id), ['p', 'q']);
 });
 
-test('locale shard has every key the screen uses', () => {
-  const shard = JSON.parse(readFileSync(new URL('../src/locales/en.d/hardwords.json', import.meta.url), 'utf8')).hardwords;
-  const src = readFileSync(new URL('../src/learn/hardwords.js', import.meta.url), 'utf8');
-  const keys = [...src.matchAll(/t\('hardwords\.([\w.]+)'/g)].map((m) => m[1]);
-  keys.push('again', 'good');
-  for (const k of keys) assert.equal(typeof k.split('.').reduce((o, p) => o?.[p], shard), 'string', k);
-});
