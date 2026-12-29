@@ -73,7 +73,7 @@ const mockDoc = installMockDocument(false);
 
 // Import the module once after mock is installed
 const settingsModule = await import('../src/settings.js');
-const { getSettings, setSetting, applySettings, DEFAULTS } = settingsModule;
+const { getSettings, setSetting, applySettings, DEFAULTS, migrateNewPerDay } = settingsModule;
 
 test('DEFAULTS exports expected keys and values', () => {
   assert.deepEqual(Object.keys(DEFAULTS).sort(), ['dailyGoal', 'fontScale', 'hskVersion', 'newPerDay', 'pinyin', 'readingLevel', 'reviewAudio', 'reviewFromLessons', 'theme', 'toneColors']);
@@ -82,9 +82,19 @@ test('DEFAULTS exports expected keys and values', () => {
   assert.equal(DEFAULTS.toneColors, true);
   assert.equal(DEFAULTS.pinyin, true);
   assert.equal(DEFAULTS.dailyGoal, 20);
-  assert.equal(DEFAULTS.newPerDay, 15, 'daily cap of new cards defaults to 15');
+  assert.equal(DEFAULTS.newPerDay, 20, 'daily cap of new cards defaults to 20');
   assert.equal(DEFAULTS.reviewFromLessons, true, 'lesson words go to review by default');
   assert.equal(DEFAULTS.reviewAudio, true, 'review cards play their audio by default');
+});
+
+test('migration: the old default of 15 new cards per day becomes 20, a chosen value is kept', () => {
+  assert.equal(migrateNewPerDay(15), 20, 'the old default moves to the new 20');
+  assert.equal(migrateNewPerDay(undefined), 20, 'no stored value -> 20');
+  assert.equal(migrateNewPerDay(null), 20);
+  assert.equal(migrateNewPerDay(5), 5);
+  assert.equal(migrateNewPerDay(10), 10);
+  assert.equal(migrateNewPerDay(30), 30);
+  assert.equal(migrateNewPerDay(50), 50);
 });
 
 test('setSetting validates newPerDay (integers from the list) and reviewFromLessons (boolean)', async () => {
@@ -94,7 +104,7 @@ test('setSetting validates newPerDay (integers from the list) and reviewFromLess
   await setSetting('newPerDay', 5);
   await setSetting('newPerDay', 15);
   await setSetting('newPerDay', 30);
-  await setSetting('newPerDay', 15);
+  await setSetting('newPerDay', 20);
   await assert.rejects(() => setSetting('reviewFromLessons', 'no'), /Invalid value/);
   await setSetting('reviewFromLessons', false);
   assert.equal((await getSettings()).reviewFromLessons, false);

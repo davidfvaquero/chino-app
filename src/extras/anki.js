@@ -8,6 +8,7 @@
  */
 import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
+import { getSettings } from '../settings.js';
 import {
   loadCards,
   sourcesOf,
@@ -16,6 +17,7 @@ import {
   parseAnkiTsv,
   previewImport,
   importCards,
+  undoImport,
 } from '../anki.js';
 
 export const titleKey = 'anki.title';
@@ -138,19 +140,31 @@ export function render(container) {
     }
     parsed = result.entries;
     const counts = await previewImport(parsed);
+    const importable = counts.new + counts.review;
+    const { newPerDay } = await getSettings();
+    const perDay = Math.max(1, Math.floor(Number(newPerDay) || 20));
+    const days = counts.new ? Math.ceil(counts.new / perDay) : 0;
 
     const confirmBtn = h('button', {
       type: 'button',
       class: 'btn primary anki-confirm',
-      text: t('anki.import.confirm', { count: counts.new }),
-      disabled: counts.new === 0,
+      text: t('anki.import.confirm', { count: importable }),
+      disabled: importable === 0,
       onclick: applyImport,
     });
     previewEl.replaceChildren(
       h(
         'div',
         { class: 'anki-preview' },
-        h('p', { text: t('anki.import.preview', { total: parsed.length, new: counts.new, existing: counts.existing }) }),
+        h('p', { text: t('anki.import.preview', { total: parsed.length, new: counts.new, review: counts.review, existing: counts.existing }) }),
+        importable > 0
+          ? h('p', {
+              class: 'anki-hint',
+              text: days > 1
+                ? t('anki.import.previewReview', { new: counts.new, perDay, days })
+                : t('anki.import.previewReviewShort', { new: counts.new, perDay }),
+            })
+          : null,
         result.errors.length
           ? h('p', { class: 'anki-hint', text: t('anki.import.skipped', { count: result.errors.length }) })
           : null,
@@ -162,13 +176,47 @@ export function render(container) {
     );
   }
 
+  /** Undo block: removes every card of the Source the import just wrote. */
+  function showUndo(sources) {
+    const list = sources.length ? sources.join(', ') : t('anki.import.undo.unknown');
+    const button = h('button', {
+      type: 'button',
+      class: 'btn danger anki-undo',
+      text: t('anki.import.undo.button'),
+      onclick: async () => {
+        button.disabled = true;
+        try {
+          let removed = 0;
+          for (const source of sources) removed += (await undoImport(source)).removed;
+          setStatus(null, t('anki.import.undo.done', { count: removed }));
+          previewEl.replaceChildren();
+          await refresh();
+        } catch (err) {
+          console.error('anki: undo failed', err);
+          setStatus('error', t('anki.import.undo.error'));
+          button.disabled = false;
+        }
+      },
+    });
+    previewEl.replaceChildren(
+      h(
+        'div',
+        { class: 'anki-preview anki-undo-area' },
+        h('p', { text: t('anki.import.undo.hint', { sources: list }) }),
+        h('div', { class: 'btn-row' }, button),
+      ),
+    );
+  }
+
   async function applyImport() {
     if (!parsed) return;
     const entries = parsed;
+    const sources = [...new Set(entries.map((entry) => entry.source).filter(Boolean))];
     clearImport();
     try {
       const result = await importCards(entries);
       setStatus(null, t('anki.import.done', result));
+      showUndo(sources);
     } catch (err) {
       console.error('anki: import failed', err);
       setStatus('error', t('anki.import.error.apply'));

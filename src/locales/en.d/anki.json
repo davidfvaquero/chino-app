@@ -14,13 +14,22 @@
     },
     "import": {
       "title": "Import from Anki",
-      "notice": "Choose a text file exported from Anki or from this app. You will see a preview before anything is added. Cards whose Hanzi you already have are skipped.",
+      "notice": "Choose a text file exported from Anki or from this app. You will see a preview before anything is added. Cards whose Hanzi you already have are skipped and their progress is never overwritten; when the file carries Interval, Ease, Reps, Lapses or DueEpochMs the card enters already in review with that state.",
       "button": "Choose file",
       "cancel": "Cancel",
-      "preview": "The file has {total} cards: {new} new and {existing} already in your deck.",
+      "preview": "The file has {total} cards: {new} new, {review} in review with their progress and {existing} already in your deck.",
+      "previewReview": "Cards that arrive with progress keep their interval and do not use up the daily new-card cap. The {new} new cards come in at {perDay} a day: about {days} days, in the file's order.",
+      "previewReviewShort": "Cards that arrive with progress keep their interval and do not use up the daily new-card cap. The {new} new cards come in at {perDay} a day, in the file's order.",
       "skipped": "{count} lines had no Hanzi and were skipped.",
-      "confirm": "Add {count} new cards",
-      "done": "Done: {added} cards added, {skipped} skipped (already there).",
+      "confirm": "Add {count} cards",
+      "done": "Done: {added} cards added ({review} with their progress), {skipped} skipped (already there).",
+      "undo": {
+        "button": "Undo this import",
+        "hint": "If something went wrong, remove every imported card from source «{sources}». Nothing else is touched.",
+        "unknown": "import",
+        "done": "Import undone: {count} cards removed.",
+        "error": "Could not undo the import."
+      },
       "error": {
         "read": "Could not read the file.",
         "none": "No cards found in that file.",

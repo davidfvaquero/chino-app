@@ -12,21 +12,28 @@
  * with inner quotes doubled (""). & < > are written as HTML entities because
  * Anki reads fields as HTML; they are decoded again on import.
  *
+ * Optional columns (accepted on import, never written by our export, so the
+ * file stays Anki-compatible): ExamplePinyin, ExampleMeaning, Interval, Ease,
+ * Reps, Lapses, DueEpochMs and Order. When the planning columns are present the
+ * card is created as a review card (SM-2 state from src/srs.js); without them
+ * it enters as new. `Order` (Anki's Key) fixes the study order of the new cards.
+ *
  * Exports:
  *   ANKI_COLUMNS
  *   loadCards(db?, {source}?)        -> review-deck cards (optionally one source)
  *   sourcesOf(cards)                 -> sorted distinct source names
  *   exportCards(cards)               -> TSV string
  *   parseAnkiTsv(text)               -> { entries: [...], errors: [...] }
- *   previewImport(entries, db?)      -> { new, existing }
+ *   previewImport(entries, db?)      -> { new, review, existing }
  *   importCards(entries, db?)        -> { added, skipped }   (dedupe by hanzi)
+ *   undoImport(source, db?)          -> { removed, source }
  *   exportFilename(ts?)              -> 'chino-anki-YYYY-MM-DD.tsv'
  *
  * Ceilings (deliberate): a line break inside a field becomes a space; Meaning
  * is split on ';', so a ';' inside one definition comes back as two.
  */
 import storage from './storage.js';
-import { createDeck } from './srs.js';
+import { createDeck, DEFAULT_EASE, MIN_EASE, DAY_MS } from './srs.js';
 import { prettyPinyin, tonelessKey } from './pinyin.js';
 import { localDayKey } from './day.js';
 
@@ -159,6 +166,29 @@ export function parseAnkiTsv(text) {
       return;
     }
 
+    const num = (name) => {
+      const raw = get(name);
+      if (!raw) return null;
+      const value = Number(raw.replace(',', '.'));
+      return Number.isFinite(value) ? value : null;
+    };
+    const interval = num('interval');
+    const ease = num('ease');
+    const reps = num('reps');
+    const lapses = num('lapses');
+    const due = num('dueepochms');
+    const order = num('order');
+    const planning =
+      interval !== null || ease !== null || reps !== null || lapses !== null || (due !== null && due >= 1e11)
+        ? {
+            interval: Math.max(0, interval ?? 0),
+            ease: Math.max(MIN_EASE, ease ?? DEFAULT_EASE),
+            reps: Math.max(0, Math.round(reps ?? 0)),
+            lapses: Math.max(0, Math.round(lapses ?? 0)),
+            due: due !== null && due > 0 ? due : null,
+          }
+        : null;
+
     const tags = get('tags').split(/\s+/);
     const detail = tags.find((t) => t.startsWith('detail:'))?.slice('detail:'.length);
     const hsk = tags.map((t) => t.match(/^hsk:?(\d)$/i)).find(Boolean);
@@ -167,8 +197,12 @@ export function parseAnkiTsv(text) {
       pinyin: prettyPinyin(get('pinyin')),
       english: get('meaning').split(';').map((s) => s.trim()).filter(Boolean),
       example: get('example'),
+      examplePinyin: get('examplepinyin'),
+      exampleMeaning: get('examplemeaning'),
       source: get('source') || 'anki',
       sourceDetail: detail || (hsk ? `hsk${hsk[1]}` : null),
+      planning,
+      order: order !== null ? Math.round(order) : null,
     });
   });
 
@@ -206,22 +240,74 @@ async function planImport(entries, db) {
 
 export async function previewImport(entries, db = storage) {
   const { fresh, existing } = await planImport(entries, db);
-  return { new: fresh.length, existing };
+  const review = fresh.filter((entry) => entry.planning).length;
+  return { new: fresh.length - review, review, existing };
 }
 
-/** Adds the new entries through the deck API (one duplicate rule). Example text is kept on the card. */
-export async function importCards(entries, db = storage) {
+/**
+ * Applies the planning/example columns to a freshly created card: a TSV row
+ * with Interval/Ease/... becomes a card already on the SM-2 ladder, the rest
+ * stay new. New cards get a `due` ordered by `Order` (Anki's Key) so the daily
+ * new-card cap introduces them in the deck's own study order.
+ */
+function importPatch(entry, card, now, newestOrder) {
+  const patch = {};
+  if (entry.example) patch.example = entry.example;
+  if (entry.examplePinyin) patch.examplePinyin = entry.examplePinyin;
+  if (entry.exampleMeaning) patch.exampleMeaning = entry.exampleMeaning;
+  if (entry.order !== null && entry.order !== undefined) patch.order = entry.order;
+
+  const planning = entry.planning;
+  if (planning) {
+    const interval = Math.max(0, planning.interval);
+    const due = planning.due ?? now;
+    // Last review = due minus the interval, always before today: imported
+    // review cards must not eat today's allowance of new cards.
+    const lastReviewed = Math.min(due - interval * DAY_MS, now - DAY_MS);
+    Object.assign(patch, {
+      learning: false,
+      interval,
+      ease: Math.max(MIN_EASE, planning.ease),
+      reps: planning.reps,
+      lapses: planning.lapses,
+      due,
+      reviews: planning.reps,
+      firstReviewedAt: lastReviewed,
+      lastReviewed,
+    });
+  } else if (entry.order !== null && entry.order !== undefined) {
+    // New card: all of them due now, ordered by Key so the queue starts with
+    // the first positions Refold teaches.
+    patch.due = now + (entry.order - newestOrder) * 1000;
+  }
+  return patch;
+}
+
+/** Adds the new entries through the deck API (one duplicate rule). */
+export async function importCards(entries, db = storage, { now = Date.now() } = {}) {
   const { fresh } = await planImport(entries, db);
   const deck = createDeck(db);
-  const { results } = await deck.addMany(fresh);
+  const { results } = await deck.addMany(fresh, { now });
+  const newestOrder = Math.max(0, ...fresh.map((entry) => (entry.order ?? 0)));
   let added = 0;
+  let addedReview = 0;
   for (const [index, entry] of fresh.entries()) {
     const { card, created } = results[index];
     if (!created) continue;
-    if (entry.example) await db.set('srs', card.id, { ...card, example: entry.example });
+    const patch = importPatch(entry, card, now, newestOrder);
+    if (Object.keys(patch).length) await db.set('srs', card.id, { ...card, ...patch });
+    if (entry.planning) addedReview += 1;
     added += 1;
   }
-  return { added, skipped: entries.length - added };
+  return { added, review: addedReview, skipped: entries.length - added };
+}
+
+/** Removes every card of one source (the import's Source column). */
+export async function undoImport(source, db = storage) {
+  if (!source) return { removed: 0, source: '' };
+  const cards = await loadCards(db, { source });
+  for (const card of cards) await db.remove('srs', card.id);
+  return { removed: cards.length, source };
 }
 
 export function exportFilename(ts = Date.now()) {

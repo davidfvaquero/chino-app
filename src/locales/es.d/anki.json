@@ -14,13 +14,22 @@
     },
     "import": {
       "title": "Importar desde Anki",
-      "notice": "Elige un archivo de texto exportado desde Anki o desde esta app. Verás una vista previa antes de añadir nada. Las tarjetas cuyo Hanzi ya tienes se omiten.",
+      "notice": "Elige un archivo de texto exportado desde Anki o desde esta app. Verás una vista previa antes de añadir nada. Las tarjetas cuyo Hanzi ya tienes se omiten y nunca se pisa su progreso; si el archivo trae Interval, Ease, Reps, Lapses o DueEpochMs, la tarjeta entra ya en repaso con ese estado.",
       "button": "Elegir archivo",
       "cancel": "Cancelar",
-      "preview": "El archivo tiene {total} tarjetas: {new} nuevas y {existing} que ya están en tu repaso.",
+      "preview": "El archivo tiene {total} tarjetas: {new} nuevas, {review} en repaso con su progreso y {existing} que ya están en tu repaso.",
+      "previewReview": "Las tarjetas que llegan con progreso conservan su intervalo y no gastan el tope diario de nuevas. Las {new} nuevas entran a {perDay} al día: unos {days} días, en el orden del archivo.",
+      "previewReviewShort": "Las tarjetas que llegan con progreso conservan su intervalo y no gastan el tope diario de nuevas. Las {new} nuevas entran a {perDay} al día, en el orden del archivo.",
       "skipped": "{count} líneas no tenían Hanzi y se omitieron.",
-      "confirm": "Añadir {count} tarjetas nuevas",
-      "done": "Listo: {added} tarjetas añadidas, {skipped} omitidas (ya estaban).",
+      "confirm": "Añadir {count} tarjetas",
+      "done": "Listo: {added} tarjetas añadidas ({review} con su progreso), {skipped} omitidas (ya estaban).",
+      "undo": {
+        "button": "Deshacer esta importación",
+        "hint": "Si algo ha salido mal, quita todas las tarjetas importadas con origen «{sources}». No toca las demás.",
+        "unknown": "importación",
+        "done": "Importación deshecha: {count} tarjetas quitadas.",
+        "error": "No se pudo deshacer la importación."
+      },
       "error": {
         "read": "No se pudo leer el archivo.",
         "none": "No se encontraron tarjetas en ese archivo.",

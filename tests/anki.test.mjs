@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStorage, memoryDriver } from '../src/storage.js';
-import { createDeck } from '../src/srs.js';
+import { createDeck, isNewCard } from '../src/srs.js';
+import { buildQueue, countNewToday } from '../src/review-queue.js';
 import {
   ANKI_COLUMNS,
   detectSeparator,
@@ -17,6 +18,7 @@ import {
   previewImport,
   sourcesOf,
   splitRow,
+  undoImport,
 } from '../src/anki.js';
 
 const emptyDb = () => createStorage(memoryDriver());
@@ -96,8 +98,8 @@ test('round trip: seed 3 cards, export, reimport into empty storage gives the sa
   assert.equal(parsed.errors.length, 0);
 
   const target = emptyDb();
-  assert.deepEqual(await previewImport(parsed.entries, target), { new: 3, existing: 0 });
-  assert.deepEqual(await importCards(parsed.entries, target), { added: 3, skipped: 0 });
+  assert.deepEqual(await previewImport(parsed.entries, target), { new: 3, review: 0, existing: 0 });
+  assert.deepEqual(await importCards(parsed.entries, target), { added: 3, review: 0, skipped: 0 });
   assert.deepEqual(view(await loadCards(target)), before);
 });
 
@@ -125,10 +127,10 @@ test('duplicates: existing hanzi and repeats inside one file are skipped', async
     '好\thǎo\tgood again',
   ].join('\n');
   const parsed = parseAnkiTsv(text);
-  assert.deepEqual(await previewImport(parsed.entries, db), { new: 1, existing: 2 });
-  assert.deepEqual(await importCards(parsed.entries, db), { added: 1, skipped: 2 });
+  assert.deepEqual(await previewImport(parsed.entries, db), { new: 1, review: 0, existing: 2 });
+  assert.deepEqual(await importCards(parsed.entries, db), { added: 1, review: 0, skipped: 2 });
   assert.equal((await loadCards(db)).length, 2);
-  assert.deepEqual(await importCards(parsed.entries, db), { added: 0, skipped: 3 });
+  assert.deepEqual(await importCards(parsed.entries, db), { added: 0, review: 0, skipped: 3 });
 });
 
 test('parse: Anki file with directives, header row and HTML, numeric pinyin converted', () => {
@@ -185,4 +187,157 @@ test('I12: importing 5000 cards is linear and stays under 1 s', async () => {
   const elapsed = performance.now() - started;
   assert.equal(result.added, 5000);
   assert.ok(elapsed < 1000, `import of 5000 cards took ${elapsed.toFixed(0)} ms (expected < 1000)`);
+});
+
+/* ---------------------------------------------------------------------------
+ * Synthetic 10-note deck, shaped like an Anki export with planning columns.
+ * Invented content: never real deck data.
+ * ------------------------------------------------------------------------- */
+const SYNTH_COLS = [
+  'Hanzi', 'Pinyin', 'Meaning', 'Example', 'Source', 'Tags',
+  'ExamplePinyin', 'ExampleMeaning', 'Interval', 'Ease', 'Reps', 'Lapses', 'DueEpochMs', 'Order',
+];
+const NOW = new Date(2026, 11, 29, 12, 0, 0).getTime();
+const DAY = 86_400_000;
+
+function syntheticDeck() {
+  const rows = [
+    // hanzi, pinyin, meaning, example, source, tags, exPinyin, exMeaning, ivl, ease, reps, lapses, dueMs, order
+    ['甲', 'jiǎ', 'first', '甲方<b>乙</b>方。', 'synthetic-anki-deck', 'HSK1 noun', 'Jiǎ fāng yǐ fāng.', 'Party A and party B.', '', '', '', '', '', '1'],
+    ['乙', 'yǐ', 'second', '乙<b>方</b>。', 'synthetic-anki-deck', 'HSK2 verb', 'Yǐ fāng.', 'Party B.', '', '', '', '', '', '2'],
+    ['丙', 'bǐng', 'third', '', 'synthetic-anki-deck', 'HSK1 adj', '', '', '', '', '', '', '', '3'],
+    ['丁', 'dīng', 'fourth', '丁&nbsp;字。', 'synthetic-anki-deck', 'HSK1', 'Dīng zì.', 'The character ding.', '8', '2.5', '4', '0', String(NOW + 2 * DAY), '4'],
+    ['戊', 'wù', 'fifth', '戊<br>second line', 'synthetic-anki-deck', 'HSK1', 'Wù.', 'Fifth.', '10', '2.6', '3', '1', String(NOW + 5 * DAY), '5'],
+    ['己', 'jǐ', 'sixth', '', 'synthetic-anki-deck', 'HSK2', '', '', '9', '2.4', '2', '0', String(NOW + 1 * DAY), '6'],
+    ['庚', 'gēng', 'seventh', '', 'synthetic-anki-deck', 'HSK1', '', '', '', '', '', '', '', '7'],
+    ['辛', 'xīn', 'eighth', '', 'synthetic-anki-deck', 'HSK1', '', '', '', '', '', '', '', '8'],
+    ['壬', 'rén', 'ninth', '', 'synthetic-anki-deck', 'HSK1', '', '', '', '', '', '', '', '9'],
+    ['癸', 'guǐ', 'tenth', '', 'synthetic-anki-deck', 'HSK1', '', '', '', '', '', '', '', '10'],
+  ];
+  return [
+    '#separator:tab',
+    `#columns:${SYNTH_COLS.join('\t')}`,
+    ...rows.map((r) => r.join('\t')),
+  ].join('\n');
+}
+
+test('synthetic deck: preview splits new / review / existing and keeps a duplicate out', async () => {
+  const db = emptyDb();
+  const deck = createDeck(db);
+  await deck.addToReview({ hanzi: '甲', pinyin: 'jiǎ', english: ['first'], source: 'dict' });
+  const { entries } = parseAnkiTsv(syntheticDeck());
+  assert.equal(entries.length, 10);
+  // 甲 already exists -> 6 new, 3 review, 1 existing.
+  assert.deepEqual(await previewImport(entries, db), { new: 6, review: 3, existing: 1 });
+  assert.deepEqual(await importCards(entries, db, { now: NOW }), { added: 9, review: 3, skipped: 1 });
+  assert.equal((await loadCards(db)).length, 10);
+});
+
+test('planning columns create a review card with its SM-2 state', async () => {
+  const db = emptyDb();
+  const { entries } = parseAnkiTsv(syntheticDeck());
+  await importCards(entries, db, { now: NOW });
+  const card = (await loadCards(db)).find((c) => c.hanzi === '丁');
+  assert.equal(card.learning, false);
+  assert.equal(card.interval, 8);
+  assert.equal(card.ease, 2.5);
+  assert.equal(card.reps, 4);
+  assert.equal(card.reviews, 4);
+  assert.equal(card.lapses, 0);
+  assert.equal(card.due, NOW + 2 * DAY);
+  assert.ok(card.firstReviewedAt < NOW, 'an imported review card is not new today');
+  assert.equal(isNewCard(card), false);
+});
+
+test('imported review cards never use up today\'s cap of new cards', async () => {
+  const db = emptyDb();
+  await importCards(parseAnkiTsv(syntheticDeck()).entries, db, { now: NOW });
+  const cards = await loadCards(db);
+  assert.equal(countNewToday(cards, NOW), 0);
+  const { queue, allowance } = buildQueue({ cards, now: NOW + 60_000, newLimit: 20, newToday: countNewToday(cards, NOW) });
+  assert.equal(allowance, 20);
+  assert.equal(queue.length, 7); // only the 7 new cards of the synthetic file
+});
+
+test('ease is clamped to the SM-2 minimum and lapses are kept', async () => {
+  const db = emptyDb();
+  const text = [
+    '#separator:tab',
+    '#columns:Hanzi\tPinyin\tMeaning\tInterval\tEase\tReps\tLapses\tDueEpochMs\tOrder',
+    `戊\twù\tfifth\t10\t1.0\t3\t2\t${NOW}\t1`,
+  ].join('\n');
+  await importCards(parseAnkiTsv(text).entries, db, { now: NOW });
+  const card = (await loadCards(db))[0];
+  assert.equal(card.ease, 1.3);
+  assert.equal(card.lapses, 2);
+});
+
+test('example columns land on the card with HTML entities decoded', async () => {
+  const db = emptyDb();
+  await importCards(parseAnkiTsv(syntheticDeck()).entries, db, { now: NOW });
+  const jia = (await loadCards(db)).find((c) => c.hanzi === '甲');
+  assert.equal(jia.example, '甲方乙方。');
+  assert.equal(jia.examplePinyin, 'Jiǎ fāng yǐ fāng.');
+  assert.equal(jia.exampleMeaning, 'Party A and party B.');
+  const ding = (await loadCards(db)).find((c) => c.hanzi === '丁');
+  assert.equal(ding.example, '丁 字。'); // &nbsp; decoded to a space
+  const wu = (await loadCards(db)).find((c) => c.hanzi === '戊');
+  assert.equal(wu.example, '戊 second line'); // <br> flattened
+});
+
+test('new cards keep the deck Order and the daily cap only lets 20 in', async () => {
+  const db = emptyDb();
+  const lines = ['#separator:tab', '#columns:Hanzi\tPinyin\tMeaning\tOrder'];
+  for (let i = 0; i < 40; i += 1) {
+    lines.push(`${String.fromCodePoint(0x4e00 + i)}\tpy${i}\tm${i}\t${40 - i}`);
+  }
+  await importCards(parseAnkiTsv(lines.join('\n')).entries, db, { now: NOW });
+  const fresh = (await loadCards(db)).sort((a, b) => a.due - b.due);
+  assert.equal(fresh.length, 40);
+  assert.deepEqual(fresh.slice(0, 3).map((c) => c.order), [1, 2, 3]);
+  const { queue, skippedNew } = buildQueue({ cards: fresh, now: NOW + 60_000, newLimit: 20, newToday: 0 });
+  assert.equal(queue.length, 20);
+  assert.equal(skippedNew, 20);
+  assert.deepEqual(queue.map((c) => c.order), Array.from({ length: 20 }, (_, i) => i + 1));
+});
+
+test('reimporting never overwrites the progress of a word already in the deck', async () => {
+  const db = emptyDb();
+  const deck = createDeck(db);
+  const { card } = await deck.addToReview({ hanzi: '戊', pinyin: 'wù', english: ['fifth'], source: 'lesson' });
+  const { entries } = parseAnkiTsv(syntheticDeck());
+  const before = await previewImport(entries, db);
+  assert.equal(before.existing, 1);
+  await importCards(entries, db, { now: NOW });
+  const kept = (await loadCards(db)).find((c) => c.hanzi === '戊');
+  assert.equal(kept.id, card.id);
+  assert.equal(kept.source, 'lesson');
+  assert.equal(kept.interval, 0);
+  assert.equal(kept.reviews, 0);
+});
+
+test('undoImport removes only the cards of that Source', async () => {
+  const db = emptyDb();
+  const deck = createDeck(db);
+  await deck.addToReview({ hanzi: '子', pinyin: 'zǐ', english: ['child'], source: 'dict' });
+  await importCards(parseAnkiTsv(syntheticDeck()).entries, db, { now: NOW });
+  assert.equal((await loadCards(db)).length, 11);
+  assert.deepEqual(await undoImport('synthetic-anki-deck', db), { removed: 10, source: 'synthetic-anki-deck' });
+  const left = await loadCards(db);
+  assert.equal(left.length, 1);
+  assert.equal(left[0].source, 'dict');
+  // Undo again is a no-op.
+  assert.deepEqual(await undoImport('synthetic-anki-deck', db), { removed: 0, source: 'synthetic-anki-deck' });
+});
+
+test('legacy TSV without the new columns still imports as new cards', async () => {
+  const db = emptyDb();
+  const { entries } = parseAnkiTsv('你\tnǐ\tyou\t\tlesson\thsk:1');
+  assert.equal(entries[0].planning, null);
+  assert.equal(entries[0].order, null);
+  assert.deepEqual(await previewImport(entries, db), { new: 1, review: 0, existing: 0 });
+  await importCards(entries, db);
+  const [card] = await loadCards(db);
+  assert.equal(isNewCard(card), true);
+  assert.equal(card.learning, true);
 });

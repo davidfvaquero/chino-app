@@ -7,7 +7,7 @@
  * Two rules live here:
  *
  *  1. Daily cap of NEW cards. `buildQueue` receives the due cards, the limit
- *     (`newLimit`, settings.newPerDay, default 15) and how many new cards were
+ *     (`newLimit`, settings.newPerDay, default 20) and how many new cards were
  *     already introduced today (`countNewToday`, by local calendar day). It
  *     keeps at most `newLimit - newToday` never-answered cards; the rest stay
  *     due in the deck and enter on the following days. A "add all" that dumps
@@ -23,7 +23,7 @@
 import { grade, isNewCard, RATINGS } from './srs.js';
 import { localDayNumber } from './day.js';
 
-export const DEFAULT_NEW_PER_DAY = 15;
+export const DEFAULT_NEW_PER_DAY = 20;
 export const RELEARN_MIN = 5;
 export const RELEARN_MAX = 10;
 

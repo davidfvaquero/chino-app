@@ -204,7 +204,7 @@ test('buildQueue puts due review cards first and caps new cards to the daily all
   assert.equal(new Set(built.queue.slice(2).map((c) => c.id)).size, 15);
   assert.equal(built.skippedNew, 5, 'the other 5 stay waiting for another day');
   assert.equal(built.allowance, 15);
-  assert.equal(DEFAULT_NEW_PER_DAY, 15);
+  assert.equal(DEFAULT_NEW_PER_DAY, 20);
 
   // Already introduced 10 today -> only 5 more new cards this session.
   const later = buildQueue({ cards: [...fresh, review], now: T0, newLimit: 15, newToday: 10 });

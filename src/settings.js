@@ -15,8 +15,10 @@
  * Pinyin: boolean (default true = shown). Off sets <html data-pinyin="off">,
  *   which hides every .py element (see styles.css).
  * Daily goal: integer (default 20)
- * New cards per day: integer (default 15), the daily cap of never-seen cards
+ * New cards per day: integer (default 20), the daily cap of never-seen cards
  *   the review session introduces; the rest wait for the following days.
+ *   Stores written before 29-12-2026 with the old default of 15 are migrated
+ *   to 20 once (a value the user chose, e.g. 5, 10, 30 or 50, is kept).
  * Lesson words to review: boolean (default true). When true, finishing a
  *   lesson adds its vocabulary to the review deck (addToReview, idempotent).
  * Review audio: boolean (default true). When true, the review card plays its
@@ -43,7 +45,7 @@ export const DEFAULTS = {
   toneColors: true,
   pinyin: true,
   dailyGoal: 20,
-  newPerDay: 15,
+  newPerDay: 20,
   reviewFromLessons: true,
   reviewAudio: true,
   readingLevel: 'hsk1',
@@ -65,6 +67,8 @@ const ALLOWED = {
 
 /** Storage keys (single 'settings' store, one key per setting). */
 const KEYS = Object.keys(DEFAULTS);
+/** One-shot migration marker: old default of 15 new cards/day -> 20. */
+const MIGRATED_NEW_PER_DAY_KEY = 'newPerDayMigratedTo20';
 
 /** Current cached settings (populated by initCache). */
 let settingsCache = null;
@@ -132,6 +136,12 @@ function syncAutoListener(settings, doc = document) {
   mql.addEventListener('change', mqlListener);
 }
 
+/** One-shot migration of the new-card cap: the old default 15 becomes 20. */
+export function migrateNewPerDay(stored) {
+  if (stored === undefined || stored === null) return DEFAULTS.newPerDay;
+  return stored === 15 ? 20 : stored;
+}
+
 /**
  * Load all settings from storage, falling back to DEFAULTS.
  * @returns {Promise<Object>}
@@ -147,6 +157,24 @@ async function loadFromStorage() {
     } catch {
       // ignore storage errors, keep default
     }
+  }
+  // Migration (29-12-2026): the daily cap of new cards moved from 15 to 20.
+  // Anyone still on the old default moves to 20; a deliberately chosen value
+  // (5, 10, 30, 50) is kept. The marker stops a later explicit choice of 15
+  // from being migrated again.
+  try {
+    const migrated = await storage.get('settings', MIGRATED_NEW_PER_DAY_KEY);
+    if (!migrated) {
+      const stored = await storage.get('settings', 'newPerDay');
+      const next = migrateNewPerDay(validate('newPerDay', stored) ? stored : undefined);
+      if (next !== out.newPerDay) {
+        out.newPerDay = next;
+        await storage.set('settings', 'newPerDay', next);
+      }
+      await storage.set('settings', MIGRATED_NEW_PER_DAY_KEY, true);
+    }
+  } catch {
+    // ignore storage errors
   }
   return out;
 }

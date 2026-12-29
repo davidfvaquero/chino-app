@@ -69,6 +69,10 @@ const CSS = `
 .rv-listen-hint { font-size: var(--fs-lg); color: var(--ink-soft); }
 .rv-kind { justify-self: center; }
 .rv-speed { flex: none; }
+.rv-example { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.rv-example p { margin: 0.15rem 0; }
+.rv-example-zh { font-size: var(--fs-md); line-height: 1.5; }
+.rv-example-pinyin, .rv-example-tr { color: var(--ink-soft); }
 `;
 
 function ensureStyles(doc = globalThis.document) {
@@ -283,7 +287,7 @@ export function render(container, ctx = {}) {
     }
 
     if (!state.alive) return;
-    // Daily cap of new cards (settings.newPerDay, default 15): review cards
+    // Daily cap of new cards (settings.newPerDay, default 20): review cards
     // first, then at most (limit - introduced today) never-seen cards.
     const newLimit = Number(state.settings?.newPerDay ?? DEFAULT_NEW_PER_DAY);
     const newToday = countNewToday(all, now);
@@ -549,6 +553,17 @@ export function render(container, ctx = {}) {
     Promise.resolve(speak(hanzi, { rate: state.rate })).catch(() => {});
   }
 
+  /** Imported example sentence (Anki fields): hanzi, pinyin, translation. */
+  function exampleBlock(card) {
+    return h(
+      'div',
+      { class: 'rv-example' },
+      h('p', { class: 'rv-example-zh', lang: 'zh-Hans', text: card.example }),
+      card.examplePinyin ? h('p', { class: 'rv-example-pinyin', text: card.examplePinyin }) : null,
+      card.exampleMeaning ? h('p', { class: 'rv-example-tr', text: card.exampleMeaning }) : null,
+    );
+  }
+
   function paintCard(card) {
     const hanzi = card.hanzi ?? card.simp ?? '';
     const defs = cardMeaning(card);
@@ -573,6 +588,9 @@ export function render(container, ctx = {}) {
     if (!front) {
       parts.push(h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }));
       if (defs.length) parts.push(h('p', { class: 'rv-defs', text: defs.join('; ') }));
+      // Sentence example imported with the card (Anki deck): shown on the back,
+      // and in «listen»/«oigo y entiendo» once the answer is revealed.
+      if (card.example) parts.push(exampleBlock(card));
     }
     if (typing) parts.push(...paintTyping(card, pinyin, defs));
 
