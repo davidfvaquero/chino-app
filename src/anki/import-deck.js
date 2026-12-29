@@ -52,6 +52,11 @@ const modelAsCard = (model) => ({
 
 const RATING_BY_EASE = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' };
 
+/** The note type this app writes for its own cards (src/anki/exporter.js). */
+const OWN_MODEL_ID = 9900000001;
+const isOwnModel = (model) => Number(model?.id) === OWN_MODEL_ID || asText(model?.name) === 'Chino app';
+const asText = (value) => (value === null || value === undefined ? '' : String(value));
+
 /** Deck name for a card: its own deck (`odid` when filtered), else the first. */
 function deckNameOf(card, decks) {
   const wanted = Number(card.odid) > 0 ? Number(card.odid) : Number(card.did);
@@ -161,7 +166,11 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
         ankiAnswers: answersOf(adapted, note, front.typeFields),
         media,
       };
-      if (modelMapping?.convert) {
+      if (isOwnModel(model)) {
+        // Our own note type: give the phrase its Spanish meaning back instead
+        // of leaving it as an Anki card with the text baked into the sides.
+        record = ownCardFromFields(record, model, note, { name: name || collectionId });
+      } else if (modelMapping?.convert) {
         const converted = convertToWordCard(record, model, note, modelMapping, { name: name || collectionId });
         record = converted;
       }
@@ -211,6 +220,39 @@ function fieldText(model, note, fieldName) {
   const index = (model.fields ?? []).findIndex((field) => field.name === fieldName);
   if (index < 0) return '';
   return stripAnki(String(note.fields?.[index] ?? '')).text.trim();
+}
+
+/**
+ * Rebuilds one of our own exported cards (note type "Chino app"): the phrase
+ * keeps its kind and Spanish translation, so a round trip does not lose them.
+ */
+function ownCardFromFields(record, model, note, { name = '' } = {}) {
+  const names = (model.fields ?? []).map((field) => field.name);
+  const field = (fieldName, fallbackIndex) => {
+    const index = names.indexOf(fieldName);
+    const value = note.fields?.[index >= 0 ? index : fallbackIndex] ?? '';
+    return stripAnki(String(value)).text.trim();
+  };
+  const hanzi = field('Hanzi', 0);
+  const pinyin = field('Pinyin', 1);
+  const meaning = field('Meaning', 2);
+  const english = meaning ? meaning.split(/\s*[;；]\s*/).filter(Boolean) : [];
+  const meaningEs = field('MeaningEs', 5);
+  const flags = field('Tags', 4).split(/\s+/).filter(Boolean);
+  return {
+    ...record,
+    kind: flags.includes('phrase') ? 'phrase' : null,
+    hanzi,
+    simp: hanzi,
+    trad: hanzi,
+    pinyin,
+    pinyinNumeric: tonelessKey(pinyin),
+    english,
+    defs: english,
+    meaningEs: meaningEs ? meaningEs.split(/\s*[;；]\s*/).filter(Boolean) : [],
+    example: field('Example', 3),
+    sourceDetail: name || record.sourceDetail,
+  };
 }
 
 /**

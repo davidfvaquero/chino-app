@@ -45,13 +45,15 @@ const SYNTH_MODEL = {
     { name: 'Meaning', ord: 2 },
     { name: 'Example', ord: 3 },
     { name: 'Tags', ord: 4 },
+    { name: 'MeaningEs', ord: 5 },
   ],
   templates: [
     {
       name: 'Card 1',
       ord: 0,
       qfmt: '<div class="hanzi">{{Hanzi}}</div>',
-      afmt: '{{FrontSide}}<hr id="answer"><div>{{Pinyin}}</div><div>{{Meaning}}</div><div>{{Example}}</div>',
+      afmt: '{{FrontSide}}<hr id="answer"><div>{{Pinyin}}</div><div>{{Meaning}}</div>'
+        + '<div>{{Example}}</div>{{#MeaningEs}}<div class="meaning-es">{{MeaningEs}}</div>{{/MeaningEs}}',
     },
   ],
   css: '.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .hanzi { font-size: 40px; }',
@@ -231,6 +233,8 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
         asString((card.english ?? card.defs ?? []).join('; ')),
         asString(card.example ?? card.ankiBack ?? ''),
         [card.kind, card.source].filter(Boolean).join(' '),
+        // Spanish translation, shown on the exported back and read back on import.
+        asString((card.meaningEs ?? []).join('; ')),
       ];
       deckId = hashId(`deck:own:${deckName}`, 5);
       if (!notes.has(guid)) {

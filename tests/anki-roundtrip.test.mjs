@@ -13,6 +13,7 @@ import { createStorage, memoryDriver } from '../src/storage.js';
 import { makeCard, grade, isNewCard } from '../src/srs.js';
 import { importCollection } from '../src/anki/importer.js';
 import { exportPackage, guidFor } from '../src/anki/exporter.js';
+import { renderNote } from '../src/anki/template.js';
 
 const DAY = 86_400_000;
 const TZ_LIST = ['UTC', 'Europe/Madrid', 'America/Los_Angeles'];
@@ -345,6 +346,41 @@ test('two reviews in the same millisecond keep their exact timestamps after a ro
   } finally {
     process.env.TZ = previous;
   }
+});
+
+test('a phrase whose only meaning is Spanish keeps it after export and reimport', async () => {
+  const at = localTime(2026, 11, 29, 18, 0, 0);
+  const base = makeCard(
+    { id: 777, hanzi: '我很高兴', pinyin: 'wǒ hěn gāoxìng', english: [], meaningEs: ['Estoy muy contento'], kind: 'phrase' },
+    at - DAY,
+  );
+  const card = { ...grade(base, 'good', at), reviews: 1, firstReviewedAt: at };
+  const media = { listCollections: async () => [], getBlob: async () => null };
+  const exported = await exportPackage({ cards: [card], media, now: at + 1000 });
+  const reread = await readAnkiPackage(exported.bytes);
+  assert.equal(reread.ok, true);
+  const note = reread.notes[0];
+  // The Spanish meaning is a real field of the exported note, so it shows in
+  // Anki outside this app...
+  assert.equal(note.fields[5], 'Estoy muy contento');
+  const model = reread.models.find((entry) => entry.name === 'Chino app');
+  const back = renderNote({
+    model: { type: 0, flds: model.fields, tmpls: model.templates },
+    note: { flds: note.fields, tags: note.tags, deckName: 'Chino app' },
+    side: 'back',
+  });
+  assert.match(back.html, /Estoy muy contento/);
+
+  // ...and comes back as the same phrase card, with its type and progress.
+  const store = createStorage(memoryDriver());
+  await importCollection(reread, { name: 'Frase', now: at + 2000, store, media: createMediaStore() });
+  const [copy] = (await store.list('srs')).map((row) => row.value);
+  assert.equal(copy.kind, 'phrase');
+  assert.deepEqual(copy.meaningEs, ['Estoy muy contento']);
+  assert.equal(copy.hanzi, '我很高兴');
+  assert.equal(copy.learning, false);
+  assert.equal(copy.reviews, 1);
+  compareCard(card, copy, reread.crt * 1000);
 });
 
 test('dayOf / msOfDay round-trip around the 04:00 rollover in each timezone', () => {
