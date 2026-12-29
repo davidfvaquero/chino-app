@@ -62,27 +62,31 @@ blobs is out of scope for now.
 
 ## Limitaciones
 
-- **No password sign-in for now.** The email provider is **disabled on the
-  server** (Supabase dashboard) and in the app (`src/sync/providers.js`,
-  `password: enabled:false`): with no SMTP nobody has to prove an address, so an
-  open password signup would let anyone register somebody else's email and
-  later capture their Google sign-in. Hiding the form is not enough — the
-  publishable key is public, so `POST /auth/v1/signup` from outside the app
-  still works while the provider is on; only the dashboard switch closes it.
-  The entry screen offers **Continue with Google** and *Continue without an
-  account* only; `#/extras/account` shows no password form. To bring the
-  password back, in this order: set up SMTP, turn **Confirm email** on
-  (Authentication → Emails), turn the **Email** provider on, then flip the app
-  provider to `enabled: true`.
-- **Email is not verified, and there is only Google left.** "Confirm email" is
-  **off**, but with the Email provider disabled the only way in is Google, whose
-  addresses Google has already verified, so nobody can pre-register
-  `tu@gmail.com`. If Email is turned back on: **Confirm email on, with SMTP**
-  first (Supabase → Authentication → Emails), then the password provider. The
-  app already handles the "Confirm email" answer (`account.errorConfirmEmail`,
-  signup does not pretend to be signed in). These settings live in the Supabase
-  dashboard, not in this repo: applying them is an ops step (see
-  `docs/PENDIENTES-thermo.md`).
+- **The recommended mode is Google only: Email provider off.** With no SMTP
+  nobody has to prove an address, so an open password signup lets anyone
+  register somebody else's email and later capture their Google sign-in. Hiding
+  the form is not enough — the publishable key is public, so
+  `POST /auth/v1/signup` from outside the app still works while the provider is
+  on; only the dashboard switch closes it.
+  **The app follows that switch.** The entry screen and `#/extras/account` ask
+  the public `GET /auth/v1/settings` once per browser session (4 s timeout,
+  silent failure) and read `external.email` / `external.google`: with Email off
+  the email form, its modes and the *"if you forget your password"* note are
+  not drawn (Google and *Continue without an account* only), and with Google off
+  its button is hidden. If the server cannot be asked, the static list in
+  `src/sync/providers.js` decides. To bring the password back, in this order:
+  set up SMTP, turn **Confirm email** on (Authentication → Emails), turn the
+  **Email** provider on.
+- **Email is not verified, and the recommended mode leaves only Google.**
+  "Confirm email" is **off**, but with the Email provider disabled the only way
+  in is Google, whose addresses Google has already verified, so nobody can
+  pre-register `tu@gmail.com`. If Email is turned back on: **Confirm email on,
+  with SMTP** first (Supabase → Authentication → Emails), then the password
+  provider. The app already handles the "Confirm email" answer
+  (`account.errorConfirmEmail`, signup does not pretend to be signed in) and
+  shows the form again as soon as the server reports `"email":true`. These
+  settings live in the Supabase dashboard, not in this repo: applying them is
+  an ops step (see `docs/PENDIENTES-thermo.md`).
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
   wait a moment.
@@ -91,6 +95,32 @@ blobs is out of scope for now.
   up to **1 year** after the pause. The homelab cron queries it once a day so it
   stays awake; while it is down the app keeps working offline and the Account
   screen warns that the server is not responding.
+
+## Recommended mode: Google only, and how to check it
+
+**Email off, Google on.** The app reads the live settings, so the screen follows
+the dashboard with no redeploy:
+
+| Server says | Entry screen and Account show |
+| --- | --- |
+| `"email":false`, `"google":true` | **Continue with Google** + *Continue without an account*. No email form, no «or», no password-recovery note. |
+| `"email":true` | Google + the email form (only recommended with SMTP and *Confirm email* on). |
+| `"google":false` | No Google button. |
+| no answer (offline, timeout, error) | The static list in `src/sync/providers.js` (today: both). Nothing is blocked. |
+
+The question is `GET /auth/v1/settings` with the public key only, asked **once
+per browser session**, with a 4 s timeout: it never delays the screen (a
+skeleton holds the provider area) and a failed request is silent. To check it
+from a terminal, using the project URL and the publishable key from
+`src/sync/config.js`:
+
+```sh
+curl -s "$URL/auth/v1/settings" -H "apikey: $PUBLISHABLE_KEY" | grep -E '"(email|google)"'
+```
+
+The recommended answer is `"email":false` and `"google":true`. `"email":true`
+means the pre-registration risk is still open on the server (see
+*Limitaciones*) even though the app will show the form again.
 
 ## Setup steps for David
 
@@ -107,7 +137,8 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
    `deploy/supabase-schema.sql` and click **Run**. It creates the
    `sync_blobs` table and turns on Row Level Security.
 4. Open **Authentication → Sign In / Providers → Email** and set **Email** to
-   **disabled**. This is not cosmetic: the publishable key ships inside the app,
+   **disabled**. **This is the recommended mode: Google only.** It is not
+   cosmetic: the publishable key ships inside the app,
    so leaving Email on lets anyone `POST /auth/v1/signup` with somebody else's
    address — with "Confirm email" off nothing proves the address is theirs, and
    the later Google sign-in is captured by that account. With Email off the
@@ -139,8 +170,9 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
 
 7. Rebuild/redeploy. Open `#/extras/account` (or the entry gate) and tap
    **Continuar con Google / Continue with Google**; on the other device use the
-   same Google account. Both devices then share the same data. There is no
-   password form while there is no SMTP (see *Limitaciones*).
+   same Google account. Both devices then share the same data. With Email off
+   the password form is not drawn (see *Limitaciones*); turn Email on and it
+   comes back on the next visit.
 
 To turn sync off again, empty the two constants and redeploy; the app goes back
 to being fully local (the server copy is untouched until you delete it from the
@@ -151,8 +183,10 @@ Account screen).
 With sync configured, the app opens on a full-screen sign-in screen (no tab
 bar) whenever there is **no saved session**. It shows the app name, the
 **Continuar con Google / Continue with Google** button and a full-width
-**Continue without an account** button. The email + password form is not drawn
-while its provider is off (no SMTP yet, see *Limitaciones*).
+**Continue without an account** button. While the server is being asked which
+providers it has, a small skeleton holds the provider area, so the email form
+can never flash and then disappear. With Email off (the recommended mode) the
+form is never drawn: Google and the guest link only.
 
 - **Continue without an account** stores `meta.guest = true` and opens the app
   in local-only mode: that choice is remembered, so the gate is not shown on
@@ -168,12 +202,18 @@ while its provider is off (no SMTP yet, see *Limitaciones*).
   `fetch` (the app starts exactly as before).
 
 The providers live in one place, `src/sync/providers.js`
-(`[{id:'password', kind:'form', enabled:false}, {id:'google', kind:'oauth',
-enabled:true, …}]`). The gate paints one button per provider with
-`enabled: true` (separated by an "or" when there is more than one) and the
-email form only when the `password` provider is enabled. Google is **enabled**,
-so **Continuar con Google / Continue with Google** is the first thing on the
-entry screen; the password form stays hidden until SMTP exists.
+(`[{id:'password', kind:'form', enabled:true}, {id:'google', kind:'oauth',
+enabled:true, …}]`), narrowed at runtime by
+`src/auth/providers-settings.js` with the server's answer. The gate paints one
+button per enabled OAuth provider (separated by an "or" when an email form
+follows) and the email form only when the `password` provider is still enabled
+after the server's answer. With `"email":false` there is no form at all; with
+the server unreachable the static list is painted unchanged.
+
+A saved **email** session whose renewal is refused (for example, because Email
+was turned off in the dashboard) is treated as expired: the gate comes back with
+**Continue with Google**, and the local progress — which never left the device —
+is merged as usual on the next sign-in.
 
 ### Activar Google (ya hecho; pasos por si hay que rehacerlo)
 
