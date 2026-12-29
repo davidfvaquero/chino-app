@@ -15,7 +15,7 @@ import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import * as dictionary from '../dictionary.js';
 import { addToReview } from '../srs.js';
-import { speak, isTtsAvailable } from '../audio.js';
+import { speak, speakAll, stopSpeaking, isTtsAvailable } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { pinyinToggle, getSettings, setSetting } from '../settings.js';
 import { normalizeReading, tokenizeLine, wordPanel, reviewEntryFrom } from '../reading/model.js';
@@ -273,11 +273,9 @@ async function renderReader(container, ctx, id, level) {
   const article = h('article', { class: 'reading', 'data-reading': reading.id }, ...lines);
   const pinyinButton = pinyinToggle();
   let playing = false;
-  let playTimer = null;
   const stopPlay = () => {
     playing = false;
-    if (playTimer) clearTimeout(playTimer);
-    playTimer = null;
+    stopSpeaking(); // silence the line playing right now
   };
   const playAll = async () => {
     if (playing) {
@@ -285,16 +283,14 @@ async function renderReader(container, ctx, id, level) {
       return;
     }
     playing = true;
-    for (const line of reading.lines) {
-      if (!playing) break;
-      await speak(line.hanzi, { voice: line.speaker === 'B' ? 'b' : 'a' });
-      if (!playing) break;
-      await new Promise((resolve) => {
-        playTimer = setTimeout(resolve, 400 + line.hanzi.length * 180);
-      });
-    }
+    await speakAll(
+      reading.lines.map((line) => line.hanzi),
+      {
+        optionsOf: (_text, i) => ({ voice: reading.lines[i].speaker === 'B' ? 'b' : 'a' }),
+        isPlaying: () => playing,
+      },
+    );
     playing = false;
-    playTimer = null;
   };
 
   container.append(

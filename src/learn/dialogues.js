@@ -29,7 +29,7 @@ import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { shuffle } from '../random.js';
 import storage from '../storage.js';
-import { speak } from '../audio.js';
+import { speak, speakAll, stopSpeaking } from '../audio.js';
 import { addToReview } from '../srs.js';
 import { phraseSaveControl } from '../phrase.js';
 import { pinyinHtml } from '../tone.js';
@@ -354,20 +354,13 @@ async function renderDialogue(container, ctx, id) {
   let mode = 'read';
   let showTranslation = true;
   let playing = false;
-  let timer = null;
 
   const stopPlay = () => {
     playing = false;
-    if (timer) clearTimeout(timer);
-    timer = null;
+    stopSpeaking(); // silence the line playing right now
     playButton.textContent = t('dialogues.playAll');
     playButton.setAttribute('aria-pressed', 'false');
   };
-
-  const wait = (ms) =>
-    new Promise((resolve) => {
-      timer = setTimeout(resolve, ms);
-    });
 
   const playAll = async () => {
     if (playing) {
@@ -377,12 +370,16 @@ async function renderDialogue(container, ctx, id) {
     playing = true;
     playButton.textContent = t('dialogues.stop');
     playButton.setAttribute('aria-pressed', 'true');
-    for (const line of lines) {
-      if (!playing) break;
-      await speak(line.zh, { rate: rateFor(line), voice: line.speaker === 'B' ? 'b' : 'a' });
-      if (!playing) break;
-      await wait(400 + line.zh.length * 180);
-    }
+    await speakAll(
+      lines.map((line) => line.zh),
+      {
+        optionsOf: (_text, i) => ({
+          rate: rateFor(lines[i]),
+          voice: lines[i].speaker === 'B' ? 'b' : 'a',
+        }),
+        isPlaying: () => playing,
+      },
+    );
     if (playing) stopPlay();
   };
 

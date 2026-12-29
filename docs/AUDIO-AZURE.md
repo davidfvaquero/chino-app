@@ -27,7 +27,7 @@ Voces:
 - **B** de los diálogos y lecturas (claves con prefijo `b:`): `zh-CN-YunyangNeural`.
 
 Las dos voces son distintas de verdad: el índice guarda la misma línea dos veces
-(`你好` y `b:你好`) con ficheros distintos, así que «escuchar todo» alterna dos
+(`你好！` y `b:你好！`) con ficheros distintos, así que «escuchar todo» alterna dos
 personas.
 
 ## Cómo se genera
