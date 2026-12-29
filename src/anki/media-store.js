@@ -261,6 +261,8 @@ export function createMediaStore({ factory = globalThis.indexedDB, urlApi = glob
 
   const putCollection = (record) => backend.put(COLLECTIONS_STORE, record.id, record);
   const getCollection = (id) => backend.get(COLLECTIONS_STORE, id);
+  /** Drops only the collection record (media rows stay: rollback support). */
+  const removeCollection = (id) => backend.delete(COLLECTIONS_STORE, id);
   const listCollections = async () => (await backend.list(COLLECTIONS_STORE)).map(({ value }) => value);
 
   /** Asks the browser to keep this data (no eviction). Never throws. */
@@ -275,7 +277,7 @@ export function createMediaStore({ factory = globalThis.indexedDB, urlApi = glob
   };
 
   return { backend: backend.name, save, getBlob, has, preload, url, usage, rows, putRow, remove, deleteCollection, revoke, revokeAll,
-    putCollection, getCollection, listCollections, persist };
+    putCollection, getCollection, removeCollection, listCollections, persist };
 }
 
 const shared = createMediaStore();

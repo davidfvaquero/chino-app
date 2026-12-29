@@ -18,9 +18,10 @@ import { createStorage, memoryDriver } from '../src/storage.js';
 import { createDeck } from '../src/srs.js';
 import {
   detectMapping, deckTree, packageWarnings, usesFsrs, previewPackage, importCollection,
-  undoCollection, listCollections, mergeCard,
+  undoCollection, listCollections, mergeCard, createJournal,
 } from '../src/anki/importer.js';
 import { exportPackage, guidFor, hashId } from '../src/anki/exporter.js';
+import { collectionIdFor } from '../src/anki/import-deck.js';
 
 // ------------------------------------------------------------------ zip writer
 const CRC_TABLE = (() => {
@@ -463,6 +464,128 @@ test('cancel while updating an existing collection leaves it exactly as it was',
   assert.equal(done.updated, 1);
   const merged = (await store.list('srs')).map((row) => row.value).find((card) => card.anki.noteGuid === 'guid-2');
   assert.match(merged.ankiBack, /nuevo/);
+});
+
+// ------------------------------------------------------- failing writes (quota)
+const quotaError = () => {
+  const error = new Error('quota exceeded');
+  error.name = 'QuotaExceededError';
+  return error;
+};
+
+/** The real in-memory store, but `set` throws when `shouldFail` says so. */
+function failingStore(base, shouldFail) {
+  const counts = { srs: 0, progress: 0, gamification: 0 };
+  return {
+    get: (name, key) => base.get(name, key),
+    list: (name) => base.list(name),
+    remove: (name, key) => base.remove(name, key),
+    onWrite: (fn) => base.onWrite(fn),
+    async set(name, key, value) {
+      counts[name] = (counts[name] ?? 0) + 1;
+      if (shouldFail(name, key, counts[name], value)) throw quotaError();
+      return base.set(name, key, value);
+    },
+  };
+}
+
+/** The real media store, but `save` fails on the nth file / nth collection put. */
+function failingMedia(real, { saveAt = Infinity, putAt = Infinity } = {}) {
+  let saved = 0;
+  let puts = 0;
+  return {
+    backend: real.backend,
+    rows: (...args) => real.rows(...args),
+    putRow: (...args) => real.putRow(...args),
+    remove: (...args) => real.remove(...args),
+    usage: (...args) => real.usage(...args),
+    deleteCollection: (...args) => real.deleteCollection(...args),
+    listCollections: (...args) => real.listCollections(...args),
+    getCollection: (...args) => real.getCollection(...args),
+    removeCollection: (...args) => real.removeCollection(...args),
+    async putCollection(record) {
+      puts += 1;
+      if (puts === putAt) throw quotaError();
+      return real.putCollection(record);
+    },
+    async save(collectionId, items, options) {
+      for (const item of items) {
+        saved += 1;
+        if (saved === saveAt) throw quotaError();
+        await real.save(collectionId, [item], options);
+      }
+      return real.usage(collectionId);
+    },
+  };
+}
+
+async function expectUntouched({ store, media }, collectionId) {
+  assert.equal((await store.list('srs')).length, 0, 'no cards left');
+  assert.equal((await store.list('progress')).length, 0, 'no stats left');
+  assert.equal((await store.list('gamification')).length, 0, 'no streak left');
+  assert.equal((await media.usage(collectionId)).count, 0, 'no media left');
+  assert.equal((await media.listCollections()).length, 0, 'no receipt left');
+}
+
+test('a quota error on the second media file rolls the whole import back', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media: real } = await freshWorld();
+  const media = failingMedia(real, { saveAt: 2 });
+  await assert.rejects(importCollection(result, { name: 'Sintético', now: NOW, store, media }), /quota/);
+  await expectUntouched({ store, media: real }, collectionIdFor('Sintético', NOW));
+  // Retrying with a working store imports everything, once.
+  const retry = await importCollection(result, { name: 'Sintético', now: NOW + 1000, store, media: real });
+  assert.equal(retry.cancelled, false);
+  assert.ok(retry.added >= 3);
+  assert.equal(await real.usage(retry.collectionId).then((usage) => usage.count), 2);
+  assert.equal((await store.list('progress')).reduce((sum, row) => sum + Number(row.value.reviews ?? 0), 0), 3);
+});
+
+test('a quota error while writing a card rolls back media, cards and stats', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store: base, media } = await freshWorld();
+  const store = failingStore(base, (name, key, count) => name === 'srs' && count === 2);
+  await assert.rejects(importCollection(result, { name: 'Sintético', now: NOW, store, media }), /quota/);
+  assert.equal((await base.list('srs')).length, 0);
+  assert.equal((await base.list('progress')).length, 0);
+  assert.equal((await media.listCollections()).length, 0);
+  assert.equal((await media.usage((await media.listCollections())[0]?.id ?? 'x')).count, 0);
+  // The same import on the healthy store works and leaves one receipt.
+  const done = await importCollection(result, { name: 'Sintético', now: NOW + 1000, store: base, media });
+  assert.ok(done.added >= 3);
+  assert.equal((await media.listCollections()).length, 1);
+});
+
+test('a quota error on the final collection record leaves no half import behind', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media: real } = await freshWorld();
+  // putCollection #1 is the pending receipt, #2 the final one: fail there.
+  const media = failingMedia(real, { putAt: 2 });
+  await assert.rejects(importCollection(result, { name: 'Sintético', now: NOW, store, media }), /quota/);
+  assert.equal((await store.list('srs')).length, 0);
+  assert.equal((await store.list('progress')).length, 0);
+  assert.equal((await real.listCollections()).length, 0);
+  assert.equal((await real.rows('none')).length, 0);
+  const retry = await importCollection(result, { name: 'Sintético', now: NOW + 1000, store, media: real });
+  assert.equal(retry.cancelled, false);
+  assert.equal((await real.listCollections()).length, 1);
+  // Re-importing the same package twice must not double the revlog stats.
+  const total = (await store.list('progress')).reduce((sum, row) => sum + Number(row.value.reviews ?? 0), 0);
+  assert.equal(total, 3);
+});
+
+test('rollback keeps a review another tab wrote after our import write', async () => {
+  const store = createStorage(memoryDriver());
+  await store.set('srs', 'card-1', { id: 'card-1', reviews: 1, lastReviewed: 10 });
+  const journal = createJournal(store);
+  await journal.set('srs', 'card-1', { id: 'card-1', reviews: 1, lastReviewed: 10, imported: true });
+  // Another tab answers the card while the import is still committing.
+  await store.set('srs', 'card-1', { id: 'card-1', reviews: 2, lastReviewed: 99, imported: true });
+  const result = await journal.rollback();
+  assert.equal(result.kept, 1, 'the newer review is not overwritten');
+  const current = await store.get('srs', 'card-1');
+  assert.equal(current.reviews, 2);
+  assert.equal(current.lastReviewed, 99);
 });
 
 // ------------------------------------------------------------------ undo/list

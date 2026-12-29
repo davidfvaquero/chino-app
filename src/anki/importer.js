@@ -257,27 +257,40 @@ const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
  * Write log for all-or-nothing operations: every `set` remembers the previous
+ * (exported for the failure test; the import uses it through importCollection)
  * value (or its absence) so `rollback()` can put the stores back exactly as
  * they were. Used by the import so cancelling mid-write leaves no cards, no
  * stats and no rotated media behind.
  */
-function createJournal(store) {
+function sameValue(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+export function createJournal(store) {
   const entries = [];
   return {
     entries,
     async set(storeName, key, value) {
       const previous = await store.get(storeName, key);
-      entries.push({ store: storeName, key: String(key), previous });
+      entries.push({ store: storeName, key: String(key), previous, written: value });
       await store.set(storeName, key, value);
       return value;
     },
     async rollback() {
+      let kept = 0;
       for (let index = entries.length - 1; index >= 0; index -= 1) {
         const entry = entries[index];
+        // Another tab may have reviewed the card after our write: reverting
+        // would erase that review, so keep the newer value and report it.
+        if (!sameValue(await store.get(entry.store, entry.key), entry.written)) {
+          kept += 1;
+          continue;
+        }
         if (entry.previous === undefined || entry.previous === null) await store.remove(entry.store, entry.key);
         else await store.set(entry.store, entry.key, entry.previous);
       }
       entries.length = 0;
+      return { kept };
     },
   };
 }
@@ -374,76 +387,109 @@ export async function importCollection(result, {
   }
   if (cards.length) report('cards', cards.length, cards.length);
 
-  // Commit (media, cards, stats). Every write is journaled; a cancel from here
-  // on rolls the stores back to exactly what they held before the import,
-  // including an existing collection whose cards/media were being updated.
+  // Commit (receipt, media, cards, stats). Every write is journaled and any
+  // failure — a quota error, a broken disk — rolls back exactly like Cancel:
+  // the receipt is restored/removed last, so the collection is never left with
+  // cards and stats but no receipt.
   const journal = createJournal(store);
+  const previousRecord = target.previous ?? null;
   const beforeMedia = new Map(((await mediaStore.rows?.(collectionId)) ?? []).map((row) => [row.name, row]));
-  const saved = await mediaStore.save(collectionId, items, {
-    onProgress: ({ done: mediaWritten, total }) => report('media', mediaWritten, total),
-  });
   const savedNames = items.map((item) => item.name);
-  if (cancelled()) {
-    await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
-    return zeroSummary(collectionId);
-  }
+  let receipt = false;
+  let saved = { count: 0, bytes: 0 };
 
-  let written = 0;
-  for (const step of plan) {
+  const restoreReceipt = async () => {
+    if (!receipt) return;
+    if (previousRecord) await mediaStore.putCollection?.(previousRecord);
+    else await mediaStore.removeCollection?.(collectionId);
+    receipt = false;
+  };
+  const rollbackAll = async () => {
+    const result = await journal.rollback();
+    await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
+    await restoreReceipt();
+    return result;
+  };
+
+  try {
+    // Recoverable receipt BEFORE any card or media is written: if the app dies
+    // now, the collection is recognisable (and undoable) on the next open.
+    await mediaStore.putCollection?.({
+      ...collection,
+      importedAt: previousRecord?.importedAt ?? now,
+      updatedAt: now,
+      pending: true,
+    });
+    receipt = true;
+
+    saved = await mediaStore.save(collectionId, items, {
+      onProgress: ({ done: mediaWritten, total }) => report('media', mediaWritten, total),
+    });
     if (cancelled()) {
-      await journal.rollback();
-      await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
+      await rollbackAll();
       return zeroSummary(collectionId);
     }
-    await journal.set('srs', step.id, step.card);
-    written += 1;
-    if (written % 25 === 0) {
-      report('cards', written, plan.length);
-      await yieldToUi();
+
+    let written = 0;
+    for (const step of plan) {
+      if (cancelled()) {
+        await rollbackAll();
+        return zeroSummary(collectionId);
+      }
+      await journal.set('srs', step.id, step.card);
+      written += 1;
+      if (written % 25 === 0) {
+        report('cards', written, plan.length);
+        await yieldToUi();
+      }
     }
-  }
 
-  // Revlog -> daily stats and streak days, only rows never imported before.
-  const revlogResult = await importRevlog(packageRevlog, {
-    store,
-    collectionId,
-    seen: target.previous?.revlogSeen ?? [],
-    journal,
-  });
-  if (cancelled()) {
-    await journal.rollback();
-    await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
-    return zeroSummary(collectionId);
-  }
+    // Revlog -> daily stats and streak days, only rows never imported before.
+    const revlogResult = await importRevlog(packageRevlog, {
+      store,
+      collectionId,
+      seen: previousRecord?.revlogSeen ?? [],
+      journal,
+    });
+    if (cancelled()) {
+      await rollbackAll();
+      return zeroSummary(collectionId);
+    }
 
-  // Collection record: totals across everything stored for this collection.
-  const allRows = (await store.list('srs')).map((row) => row.value).filter(Boolean);
-  const ownCards = allRows.filter((card) => card.anki?.collectionId === collectionId);
-  const counts = stateCounts(ownCards.map((card) => ({ ...card, reps: card.anki?.converted ? card.reviews : card.reps })));
-  counts.notes = new Set(ownCards.map((card) => card.anki?.noteGuid).filter(Boolean)).size || (result.stats?.notes ?? 0);
-  counts.media = Object.keys(result.media ?? {}).length;
-  const statsAdded = mergeStatsAdded(target.previous?.statsAdded, revlogResult.statsAdded);
-  const record = {
-    ...collection,
-    importedAt: target.previous?.importedAt ?? now,
-    updatedAt: now,
-    counts,
-    mediaBytes: (await mediaStore.usage?.(collectionId))?.bytes ?? saved.bytes,
-    revlogSeen: revlogResult.seen,
-    statsAdded,
-  };
-  await mediaStore.putCollection?.(record);
-  return {
-    collectionId,
-    collection: record,
-    added,
-    updated,
-    skipped,
-    cancelled: false,
-    media: saved,
-    revlogAdded: revlogResult.added,
-    deckIds: deckIds ? [...deckIds] : null,
-  };
+    // Collection record: totals across everything stored for this collection.
+    const allRows = (await store.list('srs')).map((row) => row.value).filter(Boolean);
+    const ownCards = allRows.filter((card) => card.anki?.collectionId === collectionId);
+    const counts = stateCounts(ownCards.map((card) => ({ ...card, reps: card.anki?.converted ? card.reviews : card.reps })));
+    counts.notes = new Set(ownCards.map((card) => card.anki?.noteGuid).filter(Boolean)).size || (result.stats?.notes ?? 0);
+    counts.media = Object.keys(result.media ?? {}).length;
+    const statsAdded = mergeStatsAdded(previousRecord?.statsAdded, revlogResult.statsAdded);
+    const record = {
+      ...collection,
+      importedAt: previousRecord?.importedAt ?? now,
+      updatedAt: now,
+      counts,
+      mediaBytes: (await mediaStore.usage?.(collectionId))?.bytes ?? saved.bytes,
+      revlogSeen: revlogResult.seen,
+      statsAdded,
+    };
+    // Final receipt: everything above is durable before the pending mark goes.
+    await mediaStore.putCollection?.(record);
+    receipt = false;
+    return {
+      collectionId,
+      collection: record,
+      added,
+      updated,
+      skipped,
+      cancelled: false,
+      media: saved,
+      revlogAdded: revlogResult.added,
+      deckIds: deckIds ? [...deckIds] : null,
+    };
+  } catch (error) {
+    await rollbackAll();
+    throw error;
+  }
 }
 
 function mergeStatsAdded(previous, added) {
@@ -526,16 +572,9 @@ async function subtractGameDays(store, gameDays) {
 export async function undoCollection(collectionId, { store = storage, media } = {}) {
   const mediaStore = media ?? createMediaStore();
   const record = (await mediaStore.getCollection?.(collectionId)) ?? null;
-  const rows = (await store.list('srs')).map((row) => row.value).filter(Boolean);
-  let removed = 0;
-  for (const card of rows) {
-    if (card.anki?.collectionId !== collectionId) continue;
-    await store.remove('srs', card.id);
-    removed += 1;
-  }
-  const mediaRemoved = (await mediaStore.deleteCollection?.(collectionId)) ?? { files: 0, bytes: 0 };
-  // Revert the revlog stats this collection had added.
-  if (record?.statsAdded) {
+  // 1. Stats first: the receipt stays until the subtraction is on disk, so a
+  // failure here leaves the collection recognisable and undoable.
+  if (record?.statsAdded && !record.statsReverted) {
     for (const [key, count] of Object.entries(record.statsAdded.days ?? {})) {
       const current = await store.get('progress', `stats:${key}`);
       if (current) {
@@ -545,7 +584,18 @@ export async function undoCollection(collectionId, { store = storage, media } = 
       }
     }
     await subtractGameDays(store, record.statsAdded.gameDays);
+    await mediaStore.putCollection?.({ ...record, statsReverted: true });
   }
+  // 2. Cards.
+  const rows = (await store.list('srs')).map((row) => row.value).filter(Boolean);
+  let removed = 0;
+  for (const card of rows) {
+    if (card.anki?.collectionId !== collectionId) continue;
+    await store.remove('srs', card.id);
+    removed += 1;
+  }
+  // 3. Media and the receipt, last.
+  const mediaRemoved = (await mediaStore.deleteCollection?.(collectionId)) ?? { files: 0, bytes: 0 };
   return { removed, media: mediaRemoved };
 }
 
@@ -564,8 +614,10 @@ export async function listCollections({ store = storage, media } = {}) {
   for (const record of records) {
     const usage = (await mediaStore.usage?.(record.id)) ?? { count: 0, bytes: record.mediaBytes ?? 0 };
     const cards = counts.get(record.id) ?? 0;
-    // A record left without cards (e.g. cards removed elsewhere) is hidden.
-    if (!cards && !usage.count) continue;
+    // A record left without cards (e.g. cards removed elsewhere) is hidden,
+    // except an interrupted import (pending receipt): that one must be visible
+    // so it can be undone.
+    if (!cards && !usage.count && !record.pending) continue;
     out.push({
       id: record.id,
       name: record.name,
