@@ -25,8 +25,7 @@
       "done": "Listo: {added} tarjetas añadidas ({review} con su progreso), {skipped} omitidas (ya estaban).",
       "undo": {
         "button": "Deshacer esta importación",
-        "hint": "Si algo ha salido mal, quita todas las tarjetas importadas con origen «{sources}». No toca las demás.",
-        "unknown": "importación",
+        "hint": "Si algo ha salido mal, quita las {count} tarjetas que acaba de añadir esta importación. No toca las demás.",
         "done": "Importación deshecha: {count} tarjetas quitadas.",
         "error": "No se pudo deshacer la importación."
       },

@@ -23,6 +23,9 @@ import {
 
 const emptyDb = () => createStorage(memoryDriver());
 
+/** Import summary without the internal id list, for readable assertions. */
+const countsOf = ({ added, review, skipped }) => ({ added, review, skipped });
+
 /** Seeds cards through the real deck API; `example` is written onto the record. */
 async function seed(db, list) {
   const deck = createDeck(db);
@@ -99,7 +102,9 @@ test('round trip: seed 3 cards, export, reimport into empty storage gives the sa
 
   const target = emptyDb();
   assert.deepEqual(await previewImport(parsed.entries, target), { new: 3, review: 0, existing: 0 });
-  assert.deepEqual(await importCards(parsed.entries, target), { added: 3, review: 0, skipped: 0 });
+  const written = await importCards(parsed.entries, target);
+  assert.deepEqual(countsOf(written), { added: 3, review: 0, skipped: 0 });
+  assert.equal(written.ids.length, 3);
   assert.deepEqual(view(await loadCards(target)), before);
 });
 
@@ -128,9 +133,9 @@ test('duplicates: existing hanzi and repeats inside one file are skipped', async
   ].join('\n');
   const parsed = parseAnkiTsv(text);
   assert.deepEqual(await previewImport(parsed.entries, db), { new: 1, review: 0, existing: 2 });
-  assert.deepEqual(await importCards(parsed.entries, db), { added: 1, review: 0, skipped: 2 });
+  assert.deepEqual(countsOf(await importCards(parsed.entries, db)), { added: 1, review: 0, skipped: 2 });
   assert.equal((await loadCards(db)).length, 2);
-  assert.deepEqual(await importCards(parsed.entries, db), { added: 0, review: 0, skipped: 3 });
+  assert.deepEqual(countsOf(await importCards(parsed.entries, db)), { added: 0, review: 0, skipped: 3 });
 });
 
 test('duplicates: tones keep two readings apart, a row without pinyin matches the old card', async () => {
@@ -151,7 +156,7 @@ test('duplicates: tones keep two readings apart, a row without pinyin matches th
   // hǎo is a duplicate; hào is a new reading; the bare 好 is ambiguous -> duplicate.
   assert.deepEqual(preview, { new: 3, review: 0, existing: 2 });
   const written = await importCards(parsed.entries, db);
-  assert.deepEqual(written, { added: 3, review: 0, skipped: 2 });
+  assert.deepEqual(countsOf(written), { added: 3, review: 0, skipped: 2 });
   const readings = (await loadCards(db)).filter((card) => card.hanzi === '好').map((card) => card.pinyin).sort();
   assert.deepEqual(readings, ['hào', 'hǎo']);
   assert.equal((await loadCards(db)).length, 4);
@@ -253,7 +258,7 @@ test('synthetic deck: preview splits new / review / existing and keeps a duplica
   assert.equal(entries.length, 10);
   // 甲 already exists -> 6 new, 3 review, 1 existing.
   assert.deepEqual(await previewImport(entries, db), { new: 6, review: 3, existing: 1 });
-  assert.deepEqual(await importCards(entries, db, { now: NOW }), { added: 9, review: 3, skipped: 1 });
+  assert.deepEqual(countsOf(await importCards(entries, db, { now: NOW })), { added: 9, review: 3, skipped: 1 });
   assert.equal((await loadCards(db)).length, 10);
 });
 
@@ -340,18 +345,34 @@ test('reimporting never overwrites the progress of a word already in the deck', 
   assert.equal(kept.reviews, 0);
 });
 
-test('undoImport removes only the cards of that Source', async () => {
+test('undoImport removes exactly the batch it wrote, not every card of the Source', async () => {
   const db = emptyDb();
   const deck = createDeck(db);
-  await deck.addToReview({ hanzi: '子', pinyin: 'zǐ', english: ['child'], source: 'dict' });
-  await importCards(parseAnkiTsv(syntheticDeck()).entries, db, { now: NOW });
-  assert.equal((await loadCards(db)).length, 11);
-  assert.deepEqual(await undoImport('synthetic-anki-deck', db), { removed: 10, source: 'synthetic-anki-deck' });
+  // An older card of the SAME source, already studied: undo must not touch it.
+  const { card: old } = await deck.addToReview({ hanzi: '丙', pinyin: 'bǐng', english: ['third'], source: 'synthetic-anki-deck' });
+  const reviewed = await deck.answer(old.id, 'good', NOW);
+
+  const text = [
+    '#separator:tab',
+    '#columns:Hanzi\tPinyin\tMeaning\tSource',
+    '甲\tjiǎ\tfirst\tsynthetic-anki-deck',
+    '乙\tyǐ\tsecond\tsynthetic-anki-deck',
+    '甲\tjiǎ\tfirst again\tsynthetic-anki-deck',
+  ].join('\n');
+  const { entries } = parseAnkiTsv(text);
+  const first = await importCards(entries, db, { now: NOW });
+  assert.deepEqual(countsOf(first), { added: 2, review: 0, skipped: 1 });
+  assert.equal((await loadCards(db)).length, 3);
+
+  assert.equal((await undoImport(first.ids, db)).removed, 2);
   const left = await loadCards(db);
   assert.equal(left.length, 1);
-  assert.equal(left[0].source, 'dict');
+  assert.equal(left[0].id, old.id);
+  assert.equal(left[0].reviews, reviewed.reviews);
+  assert.equal(left[0].lastReviewed, reviewed.lastReviewed);
+  assert.equal(left[0].interval, reviewed.interval);
   // Undo again is a no-op.
-  assert.deepEqual(await undoImport('synthetic-anki-deck', db), { removed: 0, source: 'synthetic-anki-deck' });
+  assert.deepEqual(await undoImport(first.ids, db), { removed: 0, ids: first.ids });
 });
 
 test('legacy TSV without the new columns still imports as new cards', async () => {

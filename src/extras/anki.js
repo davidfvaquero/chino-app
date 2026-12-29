@@ -728,9 +728,8 @@ export function render(container) {
     );
   }
 
-  /** Undo block: removes every card of the Source the import just wrote. */
-  function showUndo(sources) {
-    const list = sources.length ? sources.join(', ') : t('anki.import.undo.unknown');
+  /** Undo block: removes exactly the cards this import wrote, by id. */
+  function showUndo(ids) {
     const button = h('button', {
       type: 'button',
       class: 'btn danger anki-undo',
@@ -738,8 +737,7 @@ export function render(container) {
       onclick: async () => {
         button.disabled = true;
         try {
-          let removed = 0;
-          for (const source of sources) removed += (await undoImport(source)).removed;
+          const removed = (await undoImport(ids)).removed;
           setStatus(null, t('anki.import.undo.done', { count: removed }));
           previewEl.replaceChildren();
           await refresh();
@@ -754,7 +752,7 @@ export function render(container) {
       h(
         'div',
         { class: 'anki-preview anki-undo-area' },
-        h('p', { text: t('anki.import.undo.hint', { sources: list }) }),
+        h('p', { text: t('anki.import.undo.hint', { count: ids.length }) }),
         h('div', { class: 'btn-row' }, button),
       ),
     );
@@ -763,12 +761,11 @@ export function render(container) {
   async function applyImport() {
     if (!parsed) return;
     const entries = parsed;
-    const sources = [...new Set(entries.map((entry) => entry.source).filter(Boolean))];
     clearImport();
     try {
       const result = await importCards(entries);
       setStatus(null, t('anki.import.done', result));
-      showUndo(sources);
+      showUndo(result.ids);
     } catch (err) {
       console.error('anki: import failed', err);
       setStatus('error', t('anki.import.error.apply'));

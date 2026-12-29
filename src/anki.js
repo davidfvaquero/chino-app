@@ -25,8 +25,8 @@
  *   exportCards(cards)               -> TSV string
  *   parseAnkiTsv(text)               -> { entries: [...], errors: [...] }
  *   previewImport(entries, db?)      -> { new, review, existing }
- *   importCards(entries, db?)        -> { added, skipped }   (dedupe by hanzi)
- *   undoImport(source, db?)          -> { removed, source }
+ *   importCards(entries, db?)        -> { added, review, skipped, ids }
+ *   undoImport(ids, db?)            -> { removed, ids }   (only that batch)
  *   exportFilename(ts?)              -> 'chino-anki-YYYY-MM-DD.tsv'
  *
  * Ceilings (deliberate): a line break inside a field becomes a space; Meaning
@@ -326,22 +326,33 @@ export async function importCards(entries, db = storage, { now = Date.now() } = 
   const newestOrder = Math.max(0, ...fresh.map((entry) => (entry.order ?? 0)));
   let added = 0;
   let addedReview = 0;
+  const ids = [];
   for (const entry of fresh) {
     const card = makeCard(entry, now);
     const patch = importPatch(entry, card, now, newestOrder);
     await db.set('srs', card.id, Object.keys(patch).length ? { ...card, ...patch } : card);
+    ids.push(card.id);
     if (entry.planning) addedReview += 1;
     added += 1;
   }
-  return { added, review: addedReview, skipped: entries.length - added };
+  // `ids` is the batch this call actually wrote: undo removes exactly those,
+  // never every card that happens to share the TSV's Source column.
+  return { added, review: addedReview, skipped: entries.length - added, ids };
 }
 
-/** Removes every card of one source (the import's Source column). */
-export async function undoImport(source, db = storage) {
-  if (!source) return { removed: 0, source: '' };
-  const cards = await loadCards(db, { source });
-  for (const card of cards) await db.remove('srs', card.id);
-  return { removed: cards.length, source };
+/**
+ * Undo one import batch: removes the cards created by that call, by id.
+ * Cards of the same source that existed before (with their progress) stay.
+ */
+export async function undoImport(ids, db = storage) {
+  const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+  let removed = 0;
+  for (const id of list) {
+    if ((await db.get('srs', id)) == null) continue;
+    await db.remove('srs', id);
+    removed += 1;
+  }
+  return { removed, ids: list };
 }
 
 export function exportFilename(ts = Date.now()) {

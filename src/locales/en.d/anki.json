@@ -25,8 +25,7 @@
       "done": "Done: {added} cards added ({review} with their progress), {skipped} skipped (already there).",
       "undo": {
         "button": "Undo this import",
-        "hint": "If something went wrong, remove every imported card from source «{sources}». Nothing else is touched.",
-        "unknown": "import",
+        "hint": "If something went wrong, remove the {count} cards this import just added. Nothing else is touched.",
         "done": "Import undone: {count} cards removed.",
         "error": "Could not undo the import."
       },
