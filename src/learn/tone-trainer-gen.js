@@ -89,8 +89,6 @@ const CHOICE_COUNT = 4;
 const WEAK_COUNT = 3;
 /** Weight of a never-answered pair, relative to a mastered one. */
 const WEIGHT_SPREAD = 4;
-/** Attempts a pair needs before it may count as one of the worst. */
-const MIN_ATTEMPTS = 5;
 /** Failures waiting in the repeat queue at most (oldest dropped). */
 const MAX_QUEUE = 12;
 /** Pairs an `easy` session may offer. */
@@ -299,25 +297,26 @@ export function topConfusion(stats, pair) {
 /**
  * The worst pairs, weakest first.
  *
- * Pairs with `minAttempts` answers come first (accuracy ascending); if there
- * are fewer than `count` of them the list is completed with the least
- * practised pairs (unseen ones first), so a session always has material.
+ * Pairs with answers are ranked by accuracy ascending (a miss in a short
+ * session counts, so "Tus 3 puntos flojos" shows what actually failed);
+ * never-answered pairs always come last and only fill the list when there are
+ * not enough answered pairs, so a session always has material.
  *
  * @returns {Array<{pair:string, attempts:number, correct:number, accuracy:number|null}>}
  */
-export function worstPairs(stats, { count = WEAK_COUNT, minAttempts = MIN_ATTEMPTS } = {}) {
+export function worstPairs(stats, { count = WEAK_COUNT } = {}) {
   const base = normalizeStats(stats);
   const rows = PAIR_KEYS.map((pair) => {
     const entry = base.pairs[pair];
     return { pair, attempts: entry.attempts, correct: entry.correct, accuracy: accuracyOf(entry) };
   });
-  const weak = rows
-    .filter((row) => row.attempts >= minAttempts)
+  const answered = rows
+    .filter((row) => row.attempts > 0)
     .sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts || PAIR_KEYS.indexOf(a.pair) - PAIR_KEYS.indexOf(b.pair));
-  const rest = rows
-    .filter((row) => row.attempts < minAttempts)
-    .sort((a, b) => a.attempts - b.attempts || PAIR_KEYS.indexOf(a.pair) - PAIR_KEYS.indexOf(b.pair));
-  return [...weak, ...rest].slice(0, Math.max(0, count));
+  const unseen = rows
+    .filter((row) => row.attempts === 0)
+    .sort((a, b) => PAIR_KEYS.indexOf(a.pair) - PAIR_KEYS.indexOf(b.pair));
+  return [...answered, ...unseen].slice(0, Math.max(0, count));
 }
 
 /** Accuracy of a pair with Laplace smoothing, so unseen pairs are not extreme. */

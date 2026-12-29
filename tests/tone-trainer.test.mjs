@@ -286,19 +286,32 @@ test('las estadísticas por par se actualizan sin mutar y guardan la confusión'
   assert.throws(() => recordAnswer(stats, { pair: '9-9' }), TypeError);
 });
 
-test('los 3 peores pares piden un mínimo de intentos', () => {
+test('los 3 peores pares salen de los pares con respuestas; los no practicados, al final', () => {
   const stats = statsWith(['1-1', '2-2', '3-3', '4-4']);
   const worst = worstPairs(stats);
   assert.equal(worst.length, 3);
   assert.deepEqual(worst.map((row) => row.pair), ['1-1', '2-2', '3-3']);
   for (const row of worst) assert.equal(row.accuracy, 0);
 
-  const barely = recordAnswer(recordAnswer(emptyStats(), { pair: '4-0', answered: '1-1' }), { pair: '4-0', answered: '1-1' });
-  assert.equal(worstPairs(barely).length, 3);
-  assert.ok(!worstPairs(barely, { count: 20 }).slice(0, 3).some((row) => row.pair === '4-0'),
-    'dos intentos no bastan para ser de los peores');
-  // Nothing answered: the list fills with the least practised pairs.
-  assert.equal(worstPairs(emptyStats()).length, 3);
+  // A miss in a short session counts: the pair that failed is listed and the
+  // never-practised pairs stay behind it (fallo de «Mis tonos»).
+  let few = emptyStats();
+  few = recordAnswer(few, { pair: '3-3', answered: '1-1' });
+  few = recordAnswer(few, { pair: '3-3', answered: '3-3' });
+  const short = worstPairs(few);
+  assert.equal(short[0].pair, '3-3');
+  assert.equal(short[0].accuracy, 0.5);
+  assert.ok(short.slice(1).every((row) => row.attempts === 0), 'los no practicados van al final');
+  assert.equal(weakPairsOf(few, pool)[0], '3-3', 'la práctica floja carga hacia el par real');
+
+  // Only answered pairs fill the list while there are enough of them.
+  let mixed = few;
+  mixed = recordAnswer(mixed, { pair: '4-4', answered: '4-4' });
+  assert.deepEqual(worstPairs(mixed, { count: 20 }).slice(0, 2).map((row) => row.pair), ['3-3', '4-4']);
+  assert.ok(worstPairs(mixed, { count: 20 }).slice(2).every((row) => row.attempts === 0));
+
+  // Nothing answered: the list fills with unseen pairs, in grid order.
+  assert.deepEqual(worstPairs(emptyStats()).map((row) => row.pair), PAIR_KEYS.slice(0, 3));
 });
 
 /* --------------------------------------------------------------- sesión -- */
