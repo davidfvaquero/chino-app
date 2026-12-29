@@ -1,0 +1,13 @@
+{
+  "phrase": {
+    "save": "Guardar frase",
+    "saveFor": "Guardar frase: {hanzi}",
+    "saved": "Frase guardada",
+    "alreadySaved": "Ya estaba guardada",
+    "limit": "Ya guardaste {max} frases hoy. Vuelve mañana.",
+    "unknownWord": "¿Qué palabra no sabías? Tócala para repasarla también.",
+    "wordAdded": "{word} añadida al repaso",
+    "wordAlreadyAdded": "{word} ya estaba en el repaso",
+    "error": "No se pudo guardar. Prueba otra vez."
+  }
+}

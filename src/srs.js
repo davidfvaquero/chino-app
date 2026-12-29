@@ -25,6 +25,11 @@
  *     firstReviewedAt: number|null  epoch ms of the first answer (used for the daily new-card cap)
  *     lastReviewed:  number|null
  *     lastRating:    string|null
+ *     kind:          string|null  optional card kind; 'phrase' = a mined sentence
+ *                             (hanzi is a full sentence, `meaningEs` its translation).
+ *                             Cards saved before this field existed have no kind and
+ *                             are word cards — they keep working untouched.
+ *     unknownWord:   string|null  optional i+1 word inside a phrase card
  *   }
  *
  * Scheduling (learning steps + review ladder):
@@ -51,8 +56,12 @@
  */
 import storage from './storage.js';
 import { tonelessKey } from './pinyin.js';
+import { localDayNumber } from './day.js';
 
 export const DAY_MS = 86_400_000;
+/** Sentence cards a reader may mine per local calendar day. */
+export const MAX_NEW_PHRASES_PER_DAY = 10;
+export const PHRASE_KIND = 'phrase';
 export const RATINGS = ['again', 'hard', 'good', 'easy'];
 export const DEFAULT_EASE = 2.5;
 export const MIN_EASE = 1.3;
@@ -193,11 +202,29 @@ export function makeCard(entry = {}, now = Date.now()) {
     meaningEs: asArray(entry.meaningEs ?? entry.defsEs ?? []),
     source: entry.source ?? 'dict',
     sourceDetail: entry.sourceDetail ?? null,
+    kind: entry.kind ?? null,
+    unknownWord: entry.unknownWord ?? null,
     addedAt: now,
     firstReviewedAt: null,
     reviews: 0,
     ...newCardState(now),
   };
+}
+
+/** True for a mined sentence card (`kind: 'phrase'`). Legacy cards are words. */
+export function isPhraseCard(card) {
+  return card?.kind === PHRASE_KIND;
+}
+
+/** Phrase cards mined during the local calendar day of `now` (the daily cap). */
+export function countPhrasesToday(cards, now = Date.now()) {
+  const today = localDayNumber(now);
+  let count = 0;
+  for (const card of cards ?? []) {
+    if (!isPhraseCard(card) || card.addedAt == null) continue;
+    if (localDayNumber(card.addedAt) === today) count += 1;
+  }
+  return count;
 }
 
 /**
@@ -309,6 +336,21 @@ export function createDeck(store = storage) {
     return { results, createdCards };
   };
 
+  /**
+   * Adds a mined sentence card (kind 'phrase'). The daily cap is 10 per local
+   * calendar day: once that many phrases were added today, returns
+   * `{ card: null, created: false, limited: true }` and writes nothing. Same
+   * dedupe rules as addToReview (saving the same sentence twice is a no-op).
+   * `maxPerDay: 0` disables mining.
+   */
+  const addPhrase = async (entry = {}, { now = Date.now(), maxPerDay = MAX_NEW_PHRASES_PER_DAY } = {}) => {
+    const limit = Math.max(0, Math.floor(Number(maxPerDay) || 0));
+    const used = countPhrasesToday(await listCards(), now);
+    if (used >= limit) return { card: null, created: false, limited: true, used, limit };
+    const result = await addToReview({ ...entry, kind: PHRASE_KIND }, { now });
+    return { ...result, limited: false, used: used + (result.created ? 1 : 0), limit };
+  };
+
   /** Applies a rating to a stored card, persists and returns the new card. */
   const answer = async (id, rating, now = Date.now()) => {
     const card = await store.get('srs', id);
@@ -327,7 +369,7 @@ export function createDeck(store = storage) {
     return { total: cards.length, due: cards.filter((card) => (card.due ?? 0) <= now).length };
   };
 
-  return { addToReview, addMany, getDueCards, answer, gradeCard: answer, countDue, countDueBySource, getCard, listCards, removeCard, deckStats };
+  return { addToReview, addMany, addPhrase, getDueCards, answer, gradeCard: answer, countDue, countDueBySource, getCard, listCards, removeCard, deckStats };
 }
 
 const deck = createDeck();
@@ -350,6 +392,7 @@ export async function answerAndNotify(id, rating, remaining, now = Date.now()) {
 }
 
 export const addToReview = deck.addToReview;
+export const addPhrase = deck.addPhrase;
 export const getDueCards = deck.getDueCards;
 export const answer = deck.answer;
 export const countDue = deck.countDue;

@@ -20,6 +20,7 @@ import { pinyinHtml } from '../tone.js';
 import { pinyinToggle, getSettings, setSetting } from '../settings.js';
 import { normalizeReading, tokenizeLine, wordPanel, reviewEntryFrom } from '../reading/model.js';
 import { loadIndex, loadReading, LEVELS, DEFAULT_LEVEL, normalizeLevel } from '../reading/data.js';
+import { phraseSaveControl } from '../phrase.js';
 
 export const titleKey = 'screens.read.title';
 
@@ -266,7 +267,7 @@ async function renderReader(container, ctx, id, level) {
 
   const ttsOk = isTtsAvailable();
   const lines = await Promise.all(
-    reading.lines.map((line, index) => buildLine(line, index, ttsOk, showWord)),
+    reading.lines.map((line, index) => buildLine(line, index, ttsOk, showWord, reading.id)),
   );
 
   const article = h('article', { class: 'reading', 'data-reading': reading.id }, ...lines);
@@ -345,7 +346,7 @@ async function renderReader(container, ctx, id, level) {
   return stopPlay;
 }
 
-async function buildLine(line, index, ttsOk, showWord) {
+async function buildLine(line, index, ttsOk, showWord, readingId) {
   const tokens = await tokenizeLine(line.hanzi, dictionary.segment);
   const body = tokens.map((token) =>
     token.word
@@ -366,15 +367,23 @@ async function buildLine(line, index, ttsOk, showWord) {
     h('p', { class: 'hanzi' }, ...body),
     h('p', { class: 'pinyin', html: pinyinHtml(line.pinyin) }),
     h('p', { class: 'english muted', text: line.english }),
-    ttsOk
-      ? h('button', {
-          type: 'button',
-          class: 'btn sm play',
-          'data-action': 'play-line',
-          'aria-label': t('read.playLine', { n: index + 1 }),
-          text: '▶',
-          onclick: () => speak(line.hanzi, { voice: line.speaker === 'B' ? 'b' : 'a' }),
-        })
-      : null,
+    h(
+      'div',
+      { class: 'row line-actions' },
+      ttsOk
+        ? h('button', {
+            type: 'button',
+            class: 'btn sm play',
+            'data-action': 'play-line',
+            'aria-label': t('read.playLine', { n: index + 1 }),
+            text: '▶',
+            onclick: () => speak(line.hanzi, { voice: line.speaker === 'B' ? 'b' : 'a' }),
+          })
+        : null,
+      phraseSaveControl(
+        { hanzi: line.hanzi, pinyin: line.pinyin, translation: line.english },
+        { source: 'reading', sourceDetail: readingId },
+      ),
+    ),
   );
 }

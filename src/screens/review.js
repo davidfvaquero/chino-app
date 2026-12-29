@@ -28,6 +28,12 @@
  *               tone marks or plain all accepted) and Good/Again is suggested.
  *   - mistakes: the classic face, but the queue keeps only cards that have
  *               lapsed (lapses > 0) or whose ease dropped below LOW_EASE.
+ *   - listen  : «oigo y entiendo» (Refold). The sentence plays with the text
+ *               hidden; after showing the answer the hanzi + pinyin +
+ *               translation appear and you rate it. A normal/slow speed
+ *               toggle (1x / 0.7x) sits next to the audio button.
+ * Phrase cards (`kind: 'phrase'`, mined from Leer/Diálogos/dictionary
+ * examples) print as a sentence instead of the single-word calligraphy cell.
  * The mode composes with the origin filter.
  */
 import { t, getLocale } from '../i18n.js';
@@ -44,15 +50,34 @@ import storage from '../storage.js';
 
 export const titleKey = 'screens.review.title';
 
-/** The four card modes and the default. */
-export const REVIEW_MODES = ['classic', 'reverse', 'pinyin', 'mistakes'];
+/** The card modes and the default. `listen` = audio first, text after (Refold). */
+export const REVIEW_MODES = ['classic', 'reverse', 'pinyin', 'mistakes', 'listen'];
 export const DEFAULT_REVIEW_MODE = 'classic';
+/** Playback speed for the slow toggle in listen mode (1x is normal). */
+export const SLOW_RATE = 0.7;
 /** Settings key the chosen mode is remembered under. */
 export const MODE_KEY = 'reviewMode';
 /** A card counts as "a mistake" when its ease drops below this. */
 export const LOW_EASE = 2;
 
 const FILTER_KEY = 'reviewFilter';
+
+/** Small additions for sentence cards and the listen face (own style shard). */
+const STYLE_ID = 'review-phrase-style';
+const CSS = `
+.rv-phrase { font-size: var(--fs-xl); font-weight: 600; line-height: 1.45; }
+.rv-listen-hint { font-size: var(--fs-lg); color: var(--ink-soft); }
+.rv-kind { justify-self: center; }
+.rv-speed { flex: none; }
+`;
+
+function ensureStyles(doc = globalThis.document) {
+  if (!doc || doc.getElementById(STYLE_ID)) return;
+  const style = doc.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = CSS;
+  doc.head.append(style);
+}
 
 /** i18n keys for this module's own texts (built dynamically so no literal
  *  key string leaks into the static-key scan of the review shard). */
@@ -198,12 +223,13 @@ async function getSourceCounts() {
 }
 
 export function render(container, ctx = {}) {
+  ensureStyles();
   const state = {
     queue: [], index: 0, done: 0, flipped: false, busy: false, ready: false, alive: true,
     filter: null, counts: {}, saved: null,
     mode: DEFAULT_REVIEW_MODE, checked: false, input: '', answer: null,
     settings: {}, newToday: 0, newLimit: DEFAULT_NEW_PER_DAY, skippedNew: 0,
-    cardSeq: 0, audioKey: '',
+    cardSeq: 0, audioKey: '', rate: 1,
   };
   const go = (path) =>
     typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`);
@@ -350,10 +376,30 @@ export function render(container, ctx = {}) {
       text: t('review.audioShort'),
       'aria-label': t('review.audio'),
       onclick: async () => {
-        const result = await speak(hanzi);
+        const result = await speak(hanzi, { rate: state.rate });
         if (!result.ok) notice('review.audioUnavailable');
       },
     });
+  }
+
+  /** Normal (1x) / slow (0.7x) toggle for listen mode; replays on change. */
+  function speedButton(hanzi, front) {
+    const isSlow = () => state.rate !== 1;
+    const label = () => t(isSlow() ? 'review.normalSpeed' : 'review.slowSpeed');
+    const button = h('button', {
+      type: 'button',
+      class: 'btn ghost sm rv-speed',
+      'data-action': 'toggle-speed',
+      'aria-pressed': String(isSlow()),
+      text: label(),
+      onclick: () => {
+        state.rate = isSlow() ? 1 : SLOW_RATE;
+        button.textContent = label();
+        button.setAttribute('aria-pressed', String(isSlow()));
+        if (front) speak(hanzi, { rate: state.rate }).catch(() => {});
+      },
+    });
+    return button;
   }
 
   function paintRatings(card, suggested) {
@@ -492,7 +538,7 @@ export function render(container, ctx = {}) {
     const key = `${state.cardSeq}:${card.id}`;
     if (state.audioKey === key) return;
     state.audioKey = key;
-    Promise.resolve(speak(hanzi)).catch(() => {});
+    Promise.resolve(speak(hanzi, { rate: state.rate })).catch(() => {});
   }
 
   function paintCard(card) {
@@ -504,13 +550,21 @@ export function render(container, ctx = {}) {
     const pinyin = card.pinyin ?? '';
     const reverse = state.mode === 'reverse';
     const typing = state.mode === 'pinyin';
+    const listen = state.mode === 'listen';
+    const phrase = card.kind === 'phrase';
     const front = !state.flipped;
 
     const parts = [];
     if (reverse && front) {
       parts.push(h('p', { class: 'rv-meaning', text: defs.length ? defs.join('; ') : hanzi }));
+    } else if (listen && front) {
+      // «Oigo y entiendo»: the sentence plays with no text on screen.
+      parts.push(h('p', { class: 'rv-listen-hint', text: t('review.listenHint') }));
+    } else if (phrase) {
+      parts.push(h('p', { class: 'rv-phrase', lang: 'zh-Hans', text: hanzi }));
+    } else {
+      parts.push(hanziCell(hanzi, 'lg'));
     }
-    if (!reverse || !front) parts.push(hanziCell(hanzi, 'lg'));
     if (!front) {
       parts.push(h('p', { class: 'rv-pinyin py-keep', html: pinyinHtml(pinyin) }));
       if (defs.length) parts.push(h('p', { class: 'rv-defs', text: defs.join('; ') }));
@@ -524,8 +578,9 @@ export function render(container, ctx = {}) {
         h('span', { class: 'pill', text: t('review.remaining', { count: state.queue.length }) }),
         paintModeSelect(),
         audioButton(hanzi),
+        listen ? speedButton(hanzi, front) : null,
       ),
-      h('div', { class: 'card rv-card rv-card-area' }, ...parts),
+      h('div', { class: 'card rv-card rv-card-area' }, phrase ? [h('p', { class: 'rv-kind pill', text: t('review.phraseBadge') }), ...parts] : parts),
       paintBar(card),
     );
     maybeAutoSpeak(card);

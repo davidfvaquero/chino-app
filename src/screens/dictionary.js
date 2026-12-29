@@ -20,7 +20,7 @@ import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { href } from '../router.js';
 import { search, distinctDefs, examplesFor, highlightWord, exampleTranslation } from '../dictionary.js';
-import { addToReview, listCards, cardId } from '../srs.js';
+import { addPhrase, addToReview, listCards, cardId, MAX_NEW_PHRASES_PER_DAY } from '../srs.js';
 import { speak, isTtsAvailable } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
@@ -259,21 +259,29 @@ export async function render(container, ctx = {}) {
       h('button', {
         type: 'button',
         class: 'btn sm',
-        text: t('dict.addToReview'),
-        'aria-label': t('dict.addToReview'),
+        text: t('phrase.save'),
+        'aria-label': t('phrase.saveFor', { hanzi: sentence.zh }),
         onclick: async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
           try {
-            // Same shape as the phrases screen; `ex` keeps the id out of the
-            // dictionary entry id space (both are small integers).
-            const result = await addToReview({
+            // A phrase card (kind 'phrase'): hanzi + pinyin + translation, and
+            // the 10-a-day sentence cap shared with Leer and Diálogos. `ex`
+            // keeps the id out of the dictionary entry id space (both are
+            // small integers).
+            const result = await addPhrase({
               id: `ex${sentence.id}`,
               hanzi: sentence.zh,
               pinyin: sentence.pinyin,
               english: sentence.en,
+              meaningEs: getLocale() === 'es' ? [exampleTranslation(sentence, getLocale())] : [],
               source: 'sentences',
             });
+            if (result.limited) {
+              button.disabled = false;
+              setStatus('phrase.limit', { max: MAX_NEW_PHRASES_PER_DAY });
+              return;
+            }
             button.textContent = t('dict.added');
             setStatus(result.created ? 'dict.addedToReview' : 'dict.exampleAlreadyInReview', {
               hanzi: sentence.zh,

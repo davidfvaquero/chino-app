@@ -20,6 +20,10 @@
       "years": "{n} a"
     },
     "newLimitNote": "Tope diario: {count} tarjetas nuevas. Quedan {left} para los próximos días.",
+    "listenHint": "Escucha y entiende. ¿Lo pillas? Después ves el texto.",
+    "slowSpeed": "Más lenta",
+    "normalSpeed": "Velocidad normal",
+    "phraseBadge": "Frase",
     "empty": {
       "title": "Nada pendiente",
       "body": "Ahora mismo no hay tarjetas en espera. Añade palabras desde el diccionario y aparecerán aquí.",

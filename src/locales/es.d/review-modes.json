@@ -5,13 +5,15 @@
       "classic": "Clásico",
       "reverse": "Inversa",
       "pinyin": "Escribir pinyin",
-      "mistakes": "Solo mis fallos"
+      "mistakes": "Solo mis fallos",
+      "listen": "Oigo y entiendo"
     },
     "hint": {
       "classic": "Ves el hanzi, dices el significado.",
       "reverse": "Ves el significado, dices el hanzi.",
       "pinyin": "Ves el hanzi, escribes su pinyin.",
-      "mistakes": "Solo las tarjetas que se te atascan."
+      "mistakes": "Solo las tarjetas que se te atascan.",
+      "listen": "Suena la frase sin texto; luego la ves."
     },
     "answerLabel": "Escribe el pinyin",
     "answerPlaceholder": "p. ej. ni3 o nǐ",

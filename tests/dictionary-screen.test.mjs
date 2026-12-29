@@ -21,6 +21,9 @@ const flatKeys = (obj, parents = []) =>
 const source = readFileSync(new URL('../src/screens/dictionary.js', import.meta.url), 'utf8');
 const shard = readJson(new URL('../src/locales/en.d/dict.json', import.meta.url));
 const shell = readJson(new URL('../src/locales/en.json', import.meta.url));
+// The example rows are sentence mining (step 11): their «Guardar frase» texts
+// live in the shared phrase shard (src/phrase.js owns them).
+const phraseShard = readJson(new URL('../src/locales/en.d/phrase.json', import.meta.url));
 
 test('module keeps the screen contract', () => {
   assert.equal(titleKey, 'screens.dictionary.title');
@@ -32,7 +35,7 @@ test('module keeps the screen contract', () => {
 test('every static text key used by the screen exists in the shard or the shell', () => {
   const staticKeys = [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]);
   assert.ok(staticKeys.length > 0, 'the screen reads its texts from i18n');
-  const available = new Set(flatKeys(shard).concat(flatKeys(shell)));
+  const available = new Set(flatKeys(shard).concat(flatKeys(shell)).concat(flatKeys(phraseShard)));
   for (const key of staticKeys) {
     assert.ok(available.has(key), `missing locale key: ${key}`);
   }

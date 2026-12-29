@@ -42,9 +42,9 @@ test('module keeps the screen contract', () => {
   assert.equal(typeof render, 'function');
 });
 
-test('mode constants: classic is the default, four modes, one settings key', () => {
+test('mode constants: classic is the default, five modes, one settings key', () => {
   assert.equal(DEFAULT_REVIEW_MODE, 'classic');
-  assert.deepEqual(REVIEW_MODES, ['classic', 'reverse', 'pinyin', 'mistakes']);
+  assert.deepEqual(REVIEW_MODES, ['classic', 'reverse', 'pinyin', 'mistakes', 'listen']);
   assert.equal(MODE_KEY, 'reviewMode');
 });
 

@@ -31,6 +31,7 @@ import { shuffle } from '../random.js';
 import storage from '../storage.js';
 import { speak } from '../audio.js';
 import { addToReview } from '../srs.js';
+import { phraseSaveControl } from '../phrase.js';
 import { pinyinHtml } from '../tone.js';
 import { pinyinToggle } from '../settings.js';
 import { fetchData } from '../data-url.js';
@@ -424,6 +425,14 @@ async function renderDialogue(container, ctx, id) {
       }),
       h('p', { class: 'pinyin', html: pinyinHtml(line.pinyin) }),
       showTranslation ? h('p', { class: 'dlg-en', text: line.en }) : null,
+      h(
+        'div',
+        { class: 'dlg-actions dlg-line-actions' },
+        phraseSaveControl(
+          { hanzi: line.zh, pinyin: line.pinyin, translation: line.en },
+          { source: 'dialogue', sourceDetail: dialogue.id },
+        ),
+      ),
     );
 
   const renderRead = () => {

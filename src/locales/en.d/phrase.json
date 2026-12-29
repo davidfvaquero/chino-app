@@ -1,0 +1,13 @@
+{
+  "phrase": {
+    "save": "Save sentence",
+    "saveFor": "Save sentence: {hanzi}",
+    "saved": "Sentence saved",
+    "alreadySaved": "Already saved",
+    "limit": "You already saved {max} sentences today. Come back tomorrow.",
+    "unknownWord": "Which word didn't you know? Tap it to review it too.",
+    "wordAdded": "{word} added to review",
+    "wordAlreadyAdded": "{word} was already in review",
+    "error": "Could not save. Try again."
+  }
+}

@@ -5,13 +5,15 @@
       "classic": "Classic",
       "reverse": "Reverse",
       "pinyin": "Type pinyin",
-      "mistakes": "Only my mistakes"
+      "mistakes": "Only my mistakes",
+      "listen": "Listen first"
     },
     "hint": {
       "classic": "You see the hanzi, say the meaning.",
       "reverse": "You see the meaning, say the hanzi.",
       "pinyin": "You see the hanzi, type its pinyin.",
-      "mistakes": "Only the cards you keep missing."
+      "mistakes": "Only the cards you keep missing.",
+      "listen": "The sentence plays with no text; then you see it."
     },
     "answerLabel": "Type the pinyin",
     "answerPlaceholder": "e.g. ni3 or nǐ",
