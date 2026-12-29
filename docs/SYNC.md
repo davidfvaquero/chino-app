@@ -62,25 +62,27 @@ blobs is out of scope for now.
 
 ## Limitaciones
 
-- **No password sign-in for now.** The project has no SMTP server, so "Confirm
-  email" is off and the email + password provider is **disabled in the app**
-  (`src/sync/providers.js`, `password: enabled:false`): signing up with a
-  password nobody has to prove would let anyone register somebody else's email
-  and later capture their Google sign-in. The entry screen offers **Continue
-  with Google** and *Continue without an account* only; `#/extras/account`
-  shows no password form. To bring the password back: set up SMTP, turn
-  **Confirm email** on (Supabase → Authentication → Emails) and flip the
+- **No password sign-in for now.** The email provider is **disabled on the
+  server** (Supabase dashboard) and in the app (`src/sync/providers.js`,
+  `password: enabled:false`): with no SMTP nobody has to prove an address, so an
+  open password signup would let anyone register somebody else's email and
+  later capture their Google sign-in. Hiding the form is not enough — the
+  publishable key is public, so `POST /auth/v1/signup` from outside the app
+  still works while the provider is on; only the dashboard switch closes it.
+  The entry screen offers **Continue with Google** and *Continue without an
+  account* only; `#/extras/account` shows no password form. To bring the
+  password back, in this order: set up SMTP, turn **Confirm email** on
+  (Authentication → Emails), turn the **Email** provider on, then flip the app
   provider to `enabled: true`.
-- **Email is not verified (decision: turn it on before the app is public).**
-  "Confirm email" is **off** today, which is what makes signup work without
-  sending mail. With the address unconfirmed, anyone who knows `tu@gmail.com`
-  could register it first with their own password — which is why the password
-  form stays off until SMTP exists. Before the app is public: **Confirm email
-  on, with SMTP** (Supabase → Authentication → Emails), then the password
-  provider can be enabled again. The app already handles the "Confirm email"
-  answer (`account.errorConfirmEmail`, signup does not pretend to be signed
-  in). These settings live in the Supabase dashboard, not in this repo: applying
-  them is an ops step (see `docs/PENDIENTES-thermo.md`).
+- **Email is not verified, and there is only Google left.** "Confirm email" is
+  **off**, but with the Email provider disabled the only way in is Google, whose
+  addresses Google has already verified, so nobody can pre-register
+  `tu@gmail.com`. If Email is turned back on: **Confirm email on, with SMTP**
+  first (Supabase → Authentication → Emails), then the password provider. The
+  app already handles the "Confirm email" answer (`account.errorConfirmEmail`,
+  signup does not pretend to be signed in). These settings live in the Supabase
+  dashboard, not in this repo: applying them is an ops step (see
+  `docs/PENDIENTES-thermo.md`).
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
   wait a moment.
@@ -104,12 +106,22 @@ hiding them. **Never** copy the `service_role` key — it bypasses RLS.
 3. Wait for provisioning, then open **SQL Editor**, paste the whole of
    `deploy/supabase-schema.sql` and click **Run**. It creates the
    `sync_blobs` table and turns on Row Level Security.
-4. Open **Authentication → Sign In / Providers → Email** and make sure **Email**
-   is enabled, **Confirm email** is **disabled** (that is what lets signup return
-   a session without sending any mail) and **Allow new users to sign up** is
-   enabled. Nothing to edit in *Email Templates*: no email is ever sent. The app
-   does not draw the password form while there is no SMTP, so this only matters
-   once the password provider is turned back on.
+4. Open **Authentication → Sign In / Providers → Email** and set **Email** to
+   **disabled**. This is not cosmetic: the publishable key ships inside the app,
+   so leaving Email on lets anyone `POST /auth/v1/signup` with somebody else's
+   address — with "Confirm email" off nothing proves the address is theirs, and
+   the later Google sign-in is captured by that account. With Email off the
+   server refuses `/signup` and `grant_type=password`, and Google keeps working;
+   leave **Allow new users to sign up** enabled (it gates new Google users too).
+   Nothing to edit in *Email Templates*: no email is ever sent. Do **not** turn
+   Email back on without SMTP (see *Limitaciones*). To check it, with the
+   project URL and the public key:
+
+   ```sh
+   curl -s "$URL/auth/v1/settings" -H "apikey: $PUBLISHABLE_KEY" | grep '"email"'
+   ```
+
+   It must print `"email":false`.
 5. Open **Authentication → URL Configuration** and set **Site URL** to where the
    app is served, e.g. `https://<your-user>.github.io/chino-app/`.
 6. Open **Project Settings → API**, copy **Project URL** and the **publishable**
