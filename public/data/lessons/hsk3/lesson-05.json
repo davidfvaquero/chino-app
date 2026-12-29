@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 经常 mean?", "options": ["often", "old", "blue"], "answer": "often" },
-    { "type": "choose", "prompt": "Which word means 'thirsty'?", "options": ["渴", "哭", "可爱"], "answer": "渴" },
-    { "type": "listen", "audio": "礼物", "pinyin": "lǐwù", "prompt": "Listen and choose what you hear.", "options": ["礼物", "历史", "离开"], "answer": "礼物" },
+    { "type": "choose", "prompt": "Which word means 'thirsty'?", "options": ["哭", "渴", "可爱"], "answer": "渴" },
+    { "type": "listen", "audio": "礼物", "pinyin": "lǐwù", "prompt": "Listen and choose what you hear.", "options": ["历史", "离开", "礼物"], "answer": "礼物" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Make the phrase 'long time no see'.", "tokens": ["好", "久", "不", "见"], "answer": "好久不见" },
     { "type": "order", "prompt": "Put the characters in order to say 'I'm thirsty'.", "tokens": ["了", "我", "渴"], "answer": "我渴了" },
     { "type": "listen", "audio": "练习", "pinyin": "liànxí", "prompt": "Listen and choose what you hear.", "options": ["练习", "历史", "脸"], "answer": "练习" },
-    { "type": "choose", "prompt": "Which character means 'mouth'?", "options": ["口", "哭", "蓝"], "answer": "口" }
+    { "type": "choose", "prompt": "Which character means 'mouth'?", "options": ["哭", "口", "蓝"], "answer": "口" }
   ]
 }

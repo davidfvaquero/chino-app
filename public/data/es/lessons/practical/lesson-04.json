@@ -21,13 +21,13 @@
     { "hanzi": "迟到", "pinyin": "chí dào", "english": "llegar tarde", "example": { "hanzi": "不要迟到", "pinyin": "bú yào chí dào", "english": "no llegues tarde" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 点 en expresiones de hora?", "options": ["minuto", "hora/en punto", "media"], "answer": "hora/en punto" },
+    { "type": "choose", "prompt": "¿Qué significa 点 en expresiones de hora?", "options": ["hora/en punto", "minuto", "media"], "answer": "hora/en punto" },
     { "type": "choose", "prompt": "¿Cómo se dice '3:30'?", "options": ["三点三十", "三点半", "半三点"], "answer": "三点半" },
-    { "type": "listen", "audio": "现在几点？", "pinyin": "xiàn zài jǐ diǎn?", "prompt": "Escucha y elige lo que oyes.", "options": ["现在几点？", "现在几分？", "几点现在？"], "answer": "现在几点？" },
+    { "type": "listen", "audio": "现在几点？", "pinyin": "xiàn zài jǐ diǎn?", "prompt": "Escucha y elige lo que oyes.", "options": ["现在几分？", "几点现在？", "现在几点？"], "answer": "现在几点？" },
     { "type": "match", "prompt": "Une cada palabra de hora con su significado.", "pairs": [ { "hanzi": "半", "english": "y media" }, { "hanzi": "分", "english": "minuto" }, { "hanzi": "刻", "english": "cuarto (15 min)" }, { "hanzi": "差", "english": "minutos para la hora" } ] },
     { "type": "order", "prompt": "Ordena para formar '3:15'.", "tokens": ["刻", "一", "点", "三"], "answer": "三点一刻" },
     { "type": "order", "prompt": "Forma '5 minutos para las 4' (差五分四点).", "tokens": ["点", "四", "分", "五", "差"], "answer": "差五分四点" },
-    { "type": "choose", "prompt": "¿Qué es 上午九点 en español?", "options": ["9 PM", "9 AM", "9:00"], "answer": "9 AM" },
-    { "type": "listen", "audio": "下午三点半", "pinyin": "xià wǔ sān diǎn bàn", "prompt": "Escucha y elige lo que oyes.", "options": ["下午三点半", "上午三点半", "晚上三点半"], "answer": "下午三点半" }
+    { "type": "choose", "prompt": "¿Qué es 上午九点 en español?", "options": ["9 AM", "9 PM", "9:00"], "answer": "9 AM" },
+    { "type": "listen", "audio": "下午三点半", "pinyin": "xià wǔ sān diǎn bàn", "prompt": "Escucha y elige lo que oyes.", "options": ["上午三点半", "下午三点半", "晚上三点半"], "answer": "下午三点半" }
   ]
 }

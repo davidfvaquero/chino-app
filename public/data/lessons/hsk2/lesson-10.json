@@ -179,8 +179,8 @@
       "type": "choose",
       "prompt": "Which word means '(physical) exercise'?",
       "options": [
-        "运动",
         "再",
+        "运动",
         "早上"
       ],
       "answer": "运动"
@@ -191,9 +191,9 @@
       "pinyin": "zhàngfu",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "丈夫",
         "找",
-        "着"
+        "着",
+        "丈夫"
       ],
       "answer": "丈夫"
     },
@@ -254,8 +254,8 @@
       "type": "choose",
       "prompt": "Which character means 'the most'?",
       "options": [
-        "最",
         "右边",
+        "最",
         "鱼"
       ],
       "answer": "最"

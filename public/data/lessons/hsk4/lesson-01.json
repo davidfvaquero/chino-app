@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "Which word means 'on time'?",
       "options": [
-        "按时",
         "按照",
+        "按时",
         "百分之"
       ],
       "answer": "按时"
@@ -331,9 +331,9 @@
       "pinyin": "bàoqiàn",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "抱歉",
         "报名",
-        "抱"
+        "抱",
+        "抱歉"
       ],
       "answer": "抱歉"
     },
@@ -395,8 +395,8 @@
       "type": "choose",
       "prompt": "Which character means 'standard'?",
       "options": [
-        "标准",
         "表格",
+        "标准",
         "表示"
       ],
       "answer": "标准"

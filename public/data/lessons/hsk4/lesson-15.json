@@ -35,13 +35,13 @@
     { "hanzi": "味道", "pinyin": "wèidao", "english": "flavor; taste", "example": { "hanzi": "这菜味道很好", "pinyin": "zhè cài wèidao hěn hǎo", "english": "this dish tastes very good" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 提供 mean?", "options": ["provide", "discuss", "postpone"], "answer": "provide" },
+    { "type": "choose", "prompt": "What does 提供 mean?", "options": ["discuss", "postpone", "provide"], "answer": "provide" },
     { "type": "choose", "prompt": "Which word means 'tennis'?", "options": ["网球", "网站", "味道"], "answer": "网球" },
-    { "type": "listen", "audio": "卫生间", "pinyin": "wèishēngjiān", "prompt": "Listen and choose what you hear.", "options": ["卫生间", "味道", "完全"], "answer": "卫生间" },
+    { "type": "listen", "audio": "卫生间", "pinyin": "wèishēngjiān", "prompt": "Listen and choose what you hear.", "options": ["味道", "卫生间", "完全"], "answer": "卫生间" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [ { "hanzi": "推迟", "english": "postpone" }, { "hanzi": "危险", "english": "dangerous" }, { "hanzi": "袜子", "english": "socks" }, { "hanzi": "提醒", "english": "remind" } ] },
     { "type": "order", "prompt": "Make the phrase 'put on socks'.", "tokens": ["上", "袜子", "穿"], "answer": "穿上袜子" },
     { "type": "order", "prompt": "Put the characters in order to say 'thanks for the reminder'.", "tokens": ["提醒", "谢", "谢"], "answer": "谢谢提醒" },
-    { "type": "listen", "audio": "讨论", "pinyin": "tǎolùn", "prompt": "Listen and choose what you hear.", "options": ["讨论", "讨厌", "特点"], "answer": "讨论" },
+    { "type": "listen", "audio": "讨论", "pinyin": "tǎolùn", "prompt": "Listen and choose what you hear.", "options": ["讨厌", "特点", "讨论"], "answer": "讨论" },
     { "type": "choose", "prompt": "Which character means 'soup'?", "options": ["汤", "糖", "躺"], "answer": "汤" }
   ]
 }

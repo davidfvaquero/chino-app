@@ -22,7 +22,7 @@
   "exercises": [
     { "type": "choose", "prompt": "What does 朋友 mean?", "options": ["friend", "enemy", "stranger"], "answer": "friend" },
     { "type": "choose", "prompt": "Which word means 'apple'?", "options": ["香蕉", "苹果", "西瓜"], "answer": "苹果" },
-    { "type": "listen", "audio": "请坐", "pinyin": "qǐng zuò", "prompt": "Listen and choose what you hear.", "options": ["请坐", "去坐", "请走"], "answer": "请坐" },
+    { "type": "listen", "audio": "请坐", "pinyin": "qǐng zuò", "prompt": "Listen and choose what you hear.", "options": ["去坐", "请走", "请坐"], "answer": "请坐" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [
       { "hanzi": "去", "english": "go" },
       { "hanzi": "钱", "english": "money" },

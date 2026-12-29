@@ -22,11 +22,11 @@
   "exercises": [
     { "type": "choose", "prompt": "What does 姐姐 mean?", "options": ["older sister", "younger sister", "mother"], "answer": "older sister" },
     { "type": "choose", "prompt": "Which word means 'coffee'?", "options": ["考试", "咖啡", "开始"], "answer": "咖啡" },
-    { "type": "listen", "audio": "快乐", "pinyin": "kuàilè", "prompt": "Listen and choose what you hear.", "options": ["快乐", "快", "累"], "answer": "快乐" },
+    { "type": "listen", "audio": "快乐", "pinyin": "kuàilè", "prompt": "Listen and choose what you hear.", "options": ["快", "累", "快乐"], "answer": "快乐" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [ { "hanzi": "介绍", "english": "introduce" }, { "hanzi": "考试", "english": "exam" }, { "hanzi": "可以", "english": "can" }, { "hanzi": "累", "english": "tired" } ] },
     { "type": "order", "prompt": "Make the phrase 'I think it is good'.", "tokens": ["好", "觉", "得", "我", "很"], "answer": "我觉得很好" },
     { "type": "order", "prompt": "Put the characters in order to say 'have class'.", "tokens": ["上", "课"], "answer": "上课" },
     { "type": "listen", "audio": "可能", "pinyin": "kěnéng", "prompt": "Listen and choose what you hear.", "options": ["可能", "可以", "开始"], "answer": "可能" },
-    { "type": "choose", "prompt": "Which character means 'fast'?", "options": ["快", "累", "课"], "answer": "快" }
+    { "type": "choose", "prompt": "Which character means 'fast'?", "options": ["累", "快", "课"], "answer": "快" }
   ]
 }

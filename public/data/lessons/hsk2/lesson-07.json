@@ -169,8 +169,8 @@
       "type": "choose",
       "prompt": "Which word means 'matter'?",
       "options": [
-        "事情",
         "手表",
+        "事情",
         "手机"
       ],
       "answer": "事情"
@@ -181,9 +181,9 @@
       "pinyin": "shuōhuà",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "说话",
         "送",
-        "虽然"
+        "虽然",
+        "说话"
       ],
       "answer": "说话"
     },
@@ -244,8 +244,8 @@
       "type": "choose",
       "prompt": "Which character means 'outer'?",
       "options": [
-        "外",
         "生病",
+        "外",
         "生日"
       ],
       "answer": "外"

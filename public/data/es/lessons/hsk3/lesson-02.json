@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 超市?", "options": ["supermercado", "ciudad", "diccionario"], "answer": "supermercado" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «limpiar»?", "options": ["打扫", "打算", "带"], "answer": "打扫" },
-    { "type": "listen", "audio": "蛋糕", "pinyin": "dàngāo", "prompt": "Escucha y elige lo que oyes.", "options": ["蛋糕", "当然", "地图"], "answer": "蛋糕" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «limpiar»?", "options": ["打算", "打扫", "带"], "answer": "打扫" },
+    { "type": "listen", "audio": "蛋糕", "pinyin": "dàngāo", "prompt": "Escucha y elige lo que oyes.", "options": ["当然", "地图", "蛋糕"], "answer": "蛋糕" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Forma la frase «enciende la luz».", "tokens": ["灯", "开"], "answer": "开灯" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «hago ejercicio todos los días».", "tokens": ["天", "每", "炼", "锻", "我"], "answer": "我每天锻炼" },
     { "type": "listen", "audio": "地铁", "pinyin": "dìtiě", "prompt": "Escucha y elige lo que oyes.", "options": ["地铁", "电梯", "地图"], "answer": "地铁" },
-    { "type": "choose", "prompt": "¿Qué carácter significa «el este»?", "options": ["东", "冬", "动"], "answer": "东" }
+    { "type": "choose", "prompt": "¿Qué carácter significa «el este»?", "options": ["冬", "东", "动"], "answer": "东" }
   ]
 }

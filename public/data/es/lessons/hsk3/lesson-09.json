@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 需要?", "options": ["necesitar", "elegir", "encontrar"], "answer": "necesitar" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «tarjeta de crédito»?", "options": ["信用卡", "行李箱", "熊猫"], "answer": "信用卡" },
-    { "type": "listen", "audio": "新闻", "pinyin": "xīnwén", "prompt": "Escucha y elige lo que oyes.", "options": ["新闻", "新鲜", "信用卡"], "answer": "新闻" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «tarjeta de crédito»?", "options": ["行李箱", "信用卡", "熊猫"], "answer": "信用卡" },
+    { "type": "listen", "audio": "新闻", "pinyin": "xīnwén", "prompt": "Escucha y elige lo que oyes.", "options": ["新鲜", "信用卡", "新闻"], "answer": "新闻" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Forma la frase «necesito ayuda».", "tokens": ["帮助", "我", "需要"], "answer": "我需要帮助" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «espera un momento».", "tokens": ["等", "儿", "会", "一"], "answer": "等一会儿" },
     { "type": "listen", "audio": "应该", "pinyin": "yīnggāi", "prompt": "Escucha y elige lo que oyes.", "options": ["应该", "影响", "用"], "answer": "应该" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «famoso»?", "options": ["有名", "音乐", "一般"], "answer": "有名" }
+    { "type": "choose", "prompt": "¿Qué palabra significa «famoso»?", "options": ["音乐", "有名", "一般"], "answer": "有名" }
   ]
 }

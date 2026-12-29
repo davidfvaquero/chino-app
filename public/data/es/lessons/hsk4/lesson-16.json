@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "¿Qué significa 温度?",
       "options": [
-        "temperatura",
         "artículo",
-        "contaminación"
+        "contaminación",
+        "temperatura"
       ],
       "answer": "temperatura"
     },
@@ -331,8 +331,8 @@
       "pinyin": "xiànjīn",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "现金",
         "羡慕",
+        "现金",
         "相反"
       ],
       "answer": "现金"
@@ -343,9 +343,9 @@
       "pinyin": "xiǎochī",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "小吃",
         "小说",
-        "笑话"
+        "笑话",
+        "小吃"
       ],
       "answer": "小吃"
     },

@@ -159,8 +159,8 @@
       "type": "choose",
       "prompt": "What does 女 mean?",
       "options": [
-        "woman",
         "side, beside",
+        "woman",
         "to run"
       ],
       "answer": "woman"
@@ -169,9 +169,9 @@
       "type": "choose",
       "prompt": "Which word means 'cheap'?",
       "options": [
-        "便宜",
         "票",
-        "妻子"
+        "妻子",
+        "便宜"
       ],
       "answer": "便宜"
     },
@@ -233,8 +233,8 @@
       "pinyin": "shàngbān",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "上班",
         "身体",
+        "上班",
         "女"
       ],
       "answer": "上班"
@@ -243,9 +243,9 @@
       "type": "choose",
       "prompt": "Which character means 'health'?",
       "options": [
-        "身体",
         "女",
-        "旁边"
+        "旁边",
+        "身体"
       ],
       "answer": "身体"
     }

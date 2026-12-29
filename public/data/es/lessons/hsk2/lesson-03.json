@@ -21,12 +21,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 火车站?", "options": ["aeropuerto", "estación de tren", "parada de autobús"], "answer": "estación de tren" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'caro'?", "options": ["贵", "过", "还"], "answer": "贵" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'caro'?", "options": ["过", "还", "贵"], "answer": "贵" },
     { "type": "listen", "audio": "机场", "pinyin": "jīchǎng", "prompt": "Escucha y elige lo que oyes.", "options": ["机场", "火车站", "公共汽车"], "answer": "机场" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "公司", "english": "empresa" }, { "hanzi": "鸡蛋", "english": "huevo" }, { "hanzi": "教室", "english": "aula" }, { "hanzi": "贵", "english": "caro" } ] },
     { "type": "order", "prompt": "Forma la frase 'coger el autobús'.", "tokens": ["车", "汽", "共", "公", "坐"], "answer": "坐公共汽车" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'haber ido a China'.", "tokens": ["过", "中", "去", "国"], "answer": "去过中国" },
-    { "type": "listen", "audio": "好吃", "pinyin": "hǎochī", "prompt": "Escucha y elige lo que oyes.", "options": ["好吃", "黑", "红"], "answer": "好吃" },
-    { "type": "choose", "prompt": "¿Qué palabra es el contador para objetos?", "options": ["件", "教", "公"], "answer": "件" }
+    { "type": "listen", "audio": "好吃", "pinyin": "hǎochī", "prompt": "Escucha y elige lo que oyes.", "options": ["黑", "好吃", "红"], "answer": "好吃" },
+    { "type": "choose", "prompt": "¿Qué palabra es el contador para objetos?", "options": ["教", "公", "件"], "answer": "件" }
   ]
 }

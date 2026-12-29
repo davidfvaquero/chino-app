@@ -20,9 +20,9 @@
     { "hanzi": "女儿", "pinyin": "nǚ'ér", "english": "hija", "example": { "hanzi": "我的女儿", "pinyin": "wǒ de nǚ'ér", "english": "mi hija" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 女儿?", "options": ["hijo", "hija", "niño"], "answer": "hija" },
+    { "type": "choose", "prompt": "¿Qué significa 女儿?", "options": ["hija", "hijo", "niño"], "answer": "hija" },
     { "type": "choose", "prompt": "¿Qué palabra significa «comprar»?", "options": ["卖", "买", "没有"], "answer": "买" },
-    { "type": "listen", "audio": "明天", "pinyin": "míngtiān", "prompt": "Escucha y elige lo que oyes.", "options": ["明天", "今天", "后天"], "answer": "明天" },
+    { "type": "listen", "audio": "明天", "pinyin": "míngtiān", "prompt": "Escucha y elige lo que oyes.", "options": ["今天", "后天", "明天"], "answer": "明天" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "女儿", "english": "hija" },
       { "hanzi": "买", "english": "comprar" },
@@ -30,7 +30,7 @@
       { "hanzi": "年", "english": "año" }
     ]},
     { "type": "order", "prompt": "Forma la frase «comer arroz».", "tokens": ["米饭", "吃"], "answer": "吃米饭" },
-    { "type": "choose", "prompt": "¿Qué significa 哪儿?", "options": ["quién", "dónde", "qué"], "answer": "dónde" },
-    { "type": "listen", "audio": "没有", "pinyin": "méiyǒu", "prompt": "Escucha y elige lo que oyes.", "options": ["没有", "没关系", "能有"], "answer": "没有" }
+    { "type": "choose", "prompt": "¿Qué significa 哪儿?", "options": ["dónde", "quién", "qué"], "answer": "dónde" },
+    { "type": "listen", "audio": "没有", "pinyin": "méiyǒu", "prompt": "Escucha y elige lo que oyes.", "options": ["没关系", "没有", "能有"], "answer": "没有" }
   ]
 }

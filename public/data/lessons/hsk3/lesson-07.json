@@ -35,9 +35,9 @@
     { "hanzi": "太阳", "pinyin": "tàiyáng", "english": "the sun", "example": { "hanzi": "太阳出来了", "pinyin": "tàiyáng chūlái le", "english": "the sun came out" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 然后 mean?", "options": ["then", "if", "because"], "answer": "then" },
+    { "type": "choose", "prompt": "What does 然后 mean?", "options": ["if", "because", "then"], "answer": "then" },
     { "type": "choose", "prompt": "Which word means 'umbrella'?", "options": ["伞", "山", "水"], "answer": "伞" },
-    { "type": "listen", "audio": "如果", "pinyin": "rúguǒ", "prompt": "Listen and choose what you hear.", "options": ["如果", "热情", "认识"], "answer": "如果" },
+    { "type": "listen", "audio": "如果", "pinyin": "rúguǒ", "prompt": "Listen and choose what you hear.", "options": ["热情", "如果", "认识"], "answer": "如果" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'if it rains'.", "tokens": ["下", "雨", "如", "果"], "answer": "如果下雨" },
     { "type": "order", "prompt": "Put the characters in order to say 'brush teeth'.", "tokens": ["牙", "刷"], "answer": "刷牙" },
-    { "type": "listen", "audio": "太阳", "pinyin": "tàiyáng", "prompt": "Listen and choose what you hear.", "options": ["太阳", "天气", "秋"], "answer": "太阳" },
+    { "type": "listen", "audio": "太阳", "pinyin": "tàiyáng", "prompt": "Listen and choose what you hear.", "options": ["天气", "秋", "太阳"], "answer": "太阳" },
     { "type": "choose", "prompt": "Which character means 'tree'?", "options": ["树", "水", "双"], "answer": "树" }
   ]
 }

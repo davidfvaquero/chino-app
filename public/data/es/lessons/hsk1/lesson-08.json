@@ -20,9 +20,9 @@
     { "hanzi": "想", "pinyin": "xiǎng", "english": "pensar; creer; querer", "example": { "hanzi": "我想去", "pinyin": "wǒ xiǎng qù", "english": "Me gustaría ir" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 天气?", "options": ["tiempo", "clima", "temperatura"], "answer": "clima" },
+    { "type": "choose", "prompt": "¿Qué significa 天气?", "options": ["clima", "tiempo", "temperatura"], "answer": "clima" },
     { "type": "choose", "prompt": "¿Qué palabra significa «tarde»?", "options": ["上午", "下午", "晚上"], "answer": "下午" },
-    { "type": "listen", "audio": "下雨", "pinyin": "xiàyǔ", "prompt": "Escucha y elige lo que oyes.", "options": ["下雨", "下雪", "下去"], "answer": "下雨" },
+    { "type": "listen", "audio": "下雨", "pinyin": "xiàyǔ", "prompt": "Escucha y elige lo que oyes.", "options": ["下雪", "下去", "下雨"], "answer": "下雨" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "喜欢", "english": "gustar" },
       { "hanzi": "现在", "english": "ahora" },

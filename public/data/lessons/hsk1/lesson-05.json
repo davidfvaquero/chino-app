@@ -20,9 +20,9 @@
     { "hanzi": "女儿", "pinyin": "nǚ'ér", "english": "daughter", "example": { "hanzi": "我的女儿", "pinyin": "wǒ de nǚ'ér", "english": "my daughter" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 女儿 mean?", "options": ["son", "daughter", "child"], "answer": "daughter" },
+    { "type": "choose", "prompt": "What does 女儿 mean?", "options": ["daughter", "son", "child"], "answer": "daughter" },
     { "type": "choose", "prompt": "Which word means 'to buy'?", "options": ["卖", "买", "没有"], "answer": "买" },
-    { "type": "listen", "audio": "明天", "pinyin": "míngtiān", "prompt": "Listen and choose what you hear.", "options": ["明天", "今天", "后天"], "answer": "明天" },
+    { "type": "listen", "audio": "明天", "pinyin": "míngtiān", "prompt": "Listen and choose what you hear.", "options": ["今天", "后天", "明天"], "answer": "明天" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [
       { "hanzi": "女儿", "english": "daughter" },
       { "hanzi": "买", "english": "to buy" },
@@ -30,7 +30,7 @@
       { "hanzi": "年", "english": "year" }
     ]},
     { "type": "order", "prompt": "Make the phrase 'eat rice'.", "tokens": ["米饭", "吃"], "answer": "吃米饭" },
-    { "type": "choose", "prompt": "What does 哪儿 mean?", "options": ["who", "where", "what"], "answer": "where" },
-    { "type": "listen", "audio": "没有", "pinyin": "méiyǒu", "prompt": "Listen and choose what you hear.", "options": ["没有", "没关系", "能有"], "answer": "没有" }
+    { "type": "choose", "prompt": "What does 哪儿 mean?", "options": ["where", "who", "what"], "answer": "where" },
+    { "type": "listen", "audio": "没有", "pinyin": "méiyǒu", "prompt": "Listen and choose what you hear.", "options": ["没关系", "没有", "能有"], "answer": "没有" }
   ]
 }

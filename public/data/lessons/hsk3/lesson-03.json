@@ -35,8 +35,8 @@
     { "hanzi": "过去", "pinyin": "guòqù", "english": "in the past; formerly", "example": { "hanzi": "过去我很忙", "pinyin": "guòqù wǒ hěn máng", "english": "I was very busy in the past" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 复习 mean?", "options": ["to review", "to discover", "to put"], "answer": "to review" },
-    { "type": "choose", "prompt": "Which word means 'convenient'?", "options": ["方便", "放心", "附近"], "answer": "方便" },
+    { "type": "choose", "prompt": "What does 复习 mean?", "options": ["to discover", "to review", "to put"], "answer": "to review" },
+    { "type": "choose", "prompt": "Which word means 'convenient'?", "options": ["放心", "附近", "方便"], "answer": "方便" },
     { "type": "listen", "audio": "公园", "pinyin": "gōngyuán", "prompt": "Listen and choose what you hear.", "options": ["公园", "故事", "公斤"], "answer": "公园" },
     {
       "type": "match",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'I caught a cold'.", "tokens": ["我", "了", "感冒"], "answer": "我感冒了" },
     { "type": "order", "prompt": "Put the characters in order to say 'tell a story'.", "tokens": ["个", "讲", "故", "事"], "answer": "讲个故事" },
-    { "type": "listen", "audio": "关心", "pinyin": "guānxīn", "prompt": "Listen and choose what you hear.", "options": ["关心", "关系", "关于"], "answer": "关心" },
-    { "type": "choose", "prompt": "Which character means 'ear'?", "options": ["耳朵", "发", "放"], "answer": "耳朵" }
+    { "type": "listen", "audio": "关心", "pinyin": "guānxīn", "prompt": "Listen and choose what you hear.", "options": ["关系", "关心", "关于"], "answer": "关心" },
+    { "type": "choose", "prompt": "Which character means 'ear'?", "options": ["发", "放", "耳朵"], "answer": "耳朵" }
   ]
 }

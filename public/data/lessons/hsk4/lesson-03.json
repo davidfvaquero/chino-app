@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "What does 错误 mean?",
       "options": [
-        "error; mistake",
         "answer",
-        "careless"
+        "careless",
+        "error; mistake"
       ],
       "answer": "error; mistake"
     },
@@ -331,8 +331,8 @@
       "pinyin": "dàshǐguǎn",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "大使馆",
         "大夫",
+        "大使馆",
         "大约"
       ],
       "answer": "大使馆"
@@ -383,9 +383,9 @@
       "pinyin": "dàoqiàn",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "道歉",
         "到底",
-        "倒"
+        "倒",
+        "道歉"
       ],
       "answer": "道歉"
     },

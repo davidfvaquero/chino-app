@@ -20,9 +20,9 @@
     { "hanzi": "吗", "pinyin": "ma", "english": "partícula de pregunta", "example": { "hanzi": "你好吗？", "pinyin": "nǐ hǎo ma?", "english": "¿Cómo estás?" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 妈妈?", "options": ["papá", "mamá", "profesor"], "answer": "mamá" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «profesor»?", "options": ["妈妈", "老师", "爸爸"], "answer": "老师" },
-    { "type": "listen", "audio": "今天", "pinyin": "jīntiān", "prompt": "Escucha y elige lo que oyes.", "options": ["今天", "明天", "昨天"], "answer": "今天" },
+    { "type": "choose", "prompt": "¿Qué significa 妈妈?", "options": ["papá", "profesor", "mamá"], "answer": "mamá" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «profesor»?", "options": ["老师", "妈妈", "爸爸"], "answer": "老师" },
+    { "type": "listen", "audio": "今天", "pinyin": "jīntiān", "prompt": "Escucha y elige lo que oyes.", "options": ["明天", "今天", "昨天"], "answer": "今天" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "妈妈", "english": "mamá" },
       { "hanzi": "老师", "english": "profesor" },
@@ -30,7 +30,7 @@
       { "hanzi": "冷", "english": "frío" }
     ]},
     { "type": "order", "prompt": "Forma la frase «seis yuanes».", "tokens": ["块", "六"], "answer": "六块" },
-    { "type": "choose", "prompt": "¿Qué hace 吗 en una frase?", "options": ["la convierte en pregunta", "significa «madre»", "significa «caballo»"], "answer": "la convierte en pregunta" },
+    { "type": "choose", "prompt": "¿Qué hace 吗 en una frase?", "options": ["significa «madre»", "significa «caballo»", "la convierte en pregunta"], "answer": "la convierte en pregunta" },
     { "type": "listen", "audio": "老师", "pinyin": "lǎoshī", "prompt": "Escucha y elige lo que oyes.", "options": ["老师", "老是", "老鼠"], "answer": "老师" }
   ]
 }

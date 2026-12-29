@@ -36,12 +36,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 民族 mean?", "options": ["nationality", "mother", "dream"], "answer": "nationality" },
-    { "type": "choose", "prompt": "Which word means 'password'?", "options": ["密码", "目的", "秒"], "answer": "密码" },
-    { "type": "listen", "audio": "免费", "pinyin": "miǎnfèi", "prompt": "Listen and choose what you hear.", "options": ["免费", "迷路", "母亲"], "answer": "免费" },
+    { "type": "choose", "prompt": "Which word means 'password'?", "options": ["目的", "密码", "秒"], "answer": "密码" },
+    { "type": "listen", "audio": "免费", "pinyin": "miǎnfèi", "prompt": "Listen and choose what you hear.", "options": ["迷路", "母亲", "免费"], "answer": "免费" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [ { "hanzi": "耐心", "english": "patient" }, { "hanzi": "年龄", "english": "age" }, { "hanzi": "皮肤", "english": "skin" }, { "hanzi": "排队", "english": "queue" } ] },
     { "type": "order", "prompt": "Make the phrase 'don't cheat me'.", "tokens": ["我", "骗", "不", "要"], "answer": "不要骗我" },
     { "type": "order", "prompt": "Put the characters in order to say 'I had a nice dream'.", "tokens": ["个", "梦", "了", "美", "我", "做"], "answer": "我做了个美梦" },
     { "type": "listen", "audio": "乒乓球", "pinyin": "pīngpāngqiú", "prompt": "Listen and choose what you hear.", "options": ["乒乓球", "平时", "破"], "answer": "乒乓球" },
-    { "type": "choose", "prompt": "Which character means 'inside'?", "options": ["内", "弄", "暖"], "answer": "内" }
+    { "type": "choose", "prompt": "Which character means 'inside'?", "options": ["弄", "内", "暖"], "answer": "内" }
   ]
 }

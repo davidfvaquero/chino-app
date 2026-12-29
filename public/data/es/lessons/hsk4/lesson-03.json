@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "¿Qué significa 错误?",
       "options": [
-        "error; equivocación",
         "respuesta",
-        "descuidado"
+        "descuidado",
+        "error; equivocación"
       ],
       "answer": "error; equivocación"
     },
@@ -331,8 +331,8 @@
       "pinyin": "dàshǐguǎn",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "大使馆",
         "大夫",
+        "大使馆",
         "大约"
       ],
       "answer": "大使馆"
@@ -383,9 +383,9 @@
       "pinyin": "dàoqiàn",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "道歉",
         "到底",
-        "倒"
+        "倒",
+        "道歉"
       ],
       "answer": "道歉"
     },

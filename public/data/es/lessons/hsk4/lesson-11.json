@@ -36,12 +36,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 民族?", "options": ["nacionalidad", "madre", "sueño"], "answer": "nacionalidad" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «contraseña»?", "options": ["密码", "目的", "秒"], "answer": "密码" },
-    { "type": "listen", "audio": "免费", "pinyin": "miǎnfèi", "prompt": "Escucha y elige lo que oyes.", "options": ["免费", "迷路", "母亲"], "answer": "免费" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «contraseña»?", "options": ["目的", "密码", "秒"], "answer": "密码" },
+    { "type": "listen", "audio": "免费", "pinyin": "miǎnfèi", "prompt": "Escucha y elige lo que oyes.", "options": ["迷路", "母亲", "免费"], "answer": "免费" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "耐心", "english": "paciente" }, { "hanzi": "年龄", "english": "edad" }, { "hanzi": "皮肤", "english": "piel" }, { "hanzi": "排队", "english": "cola" } ] },
     { "type": "order", "prompt": "Forma la frase «no me engañes».", "tokens": ["我", "骗", "不", "要"], "answer": "不要骗我" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «tuve un sueño bonito».", "tokens": ["个", "梦", "了", "美", "我", "做"], "answer": "我做了个美梦" },
     { "type": "listen", "audio": "乒乓球", "pinyin": "pīngpāngqiú", "prompt": "Escucha y elige lo que oyes.", "options": ["乒乓球", "平时", "破"], "answer": "乒乓球" },
-    { "type": "choose", "prompt": "¿Qué carácter significa «interior»?", "options": ["内", "弄", "暖"], "answer": "内" }
+    { "type": "choose", "prompt": "¿Qué carácter significa «interior»?", "options": ["弄", "内", "暖"], "answer": "内" }
   ]
 }

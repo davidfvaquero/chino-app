@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «responsabilidad»?",
       "options": [
-        "责任",
         "增加",
+        "责任",
         "招聘"
       ],
       "answer": "责任"
@@ -331,9 +331,9 @@
       "pinyin": "yìnxiàng",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "印象",
         "赢",
-        "应聘"
+        "应聘",
+        "印象"
       ],
       "answer": "印象"
     },

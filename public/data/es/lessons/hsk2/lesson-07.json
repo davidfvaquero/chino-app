@@ -21,12 +21,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 生病?", "options": ["enfermar", "cumpleaños", "tiempo"], "answer": "enfermar" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'asunto'?", "options": ["事情", "手表", "手机"], "answer": "事情" },
-    { "type": "listen", "audio": "说话", "pinyin": "shuōhuà", "prompt": "Escucha y elige lo que oyes.", "options": ["说话", "送", "虽然"], "answer": "说话" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'asunto'?", "options": ["手表", "事情", "手机"], "answer": "事情" },
+    { "type": "listen", "audio": "说话", "pinyin": "shuōhuà", "prompt": "Escucha y elige lo que oyes.", "options": ["送", "虽然", "说话"], "answer": "说话" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "但是", "english": "pero" }, { "hanzi": "它", "english": "ello" }, { "hanzi": "踢足球", "english": "jugar al fútbol" }, { "hanzi": "题", "english": "pregunta" } ] },
     { "type": "order", "prompt": "Forma la frase 'se enfermó'.", "tokens": ["生", "病", "了"], "answer": "生病了" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'cumpleaños'.", "tokens": ["生", "日"], "answer": "生日" },
     { "type": "listen", "audio": "跳舞", "pinyin": "tiàowǔ", "prompt": "Escucha y elige lo que oyes.", "options": ["跳舞", "外", "生病"], "answer": "跳舞" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'fuera'?", "options": ["外", "生病", "生日"], "answer": "外" }
+    { "type": "choose", "prompt": "¿Qué carácter significa 'fuera'?", "options": ["生病", "外", "生日"], "answer": "外" }
   ]
 }

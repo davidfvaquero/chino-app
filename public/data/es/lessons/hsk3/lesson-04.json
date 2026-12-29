@@ -35,9 +35,9 @@
     { "hanzi": "街道", "pinyin": "jiēdào", "english": "calle", "example": { "hanzi": "这条街道很宽", "pinyin": "zhè tiáo jiēdào hěn kuān", "english": "esta calle es muy ancha" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 护照?", "options": ["pasaporte", "reunión", "calle"], "answer": "pasaporte" },
+    { "type": "choose", "prompt": "¿Qué significa 护照?", "options": ["reunión", "calle", "pasaporte"], "answer": "pasaporte" },
     { "type": "choose", "prompt": "¿Qué palabra significa «dar la bienvenida»?", "options": ["欢迎", "环境", "换"], "answer": "欢迎" },
-    { "type": "listen", "audio": "街道", "pinyin": "jiēdào", "prompt": "Escucha y elige lo que oyes.", "options": ["街道", "接", "教"], "answer": "街道" },
+    { "type": "listen", "audio": "街道", "pinyin": "jiēdào", "prompt": "Escucha y elige lo que oyes.", "options": ["接", "街道", "教"], "answer": "街道" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «te deseo salud».", "tokens": ["健康", "你", "祝"], "answer": "祝你健康" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «voy a recogerte».", "tokens": ["去", "我", "你", "接"], "answer": "我去接你" },
-    { "type": "listen", "audio": "几乎", "pinyin": "jīhū", "prompt": "Escucha y elige lo que oyes.", "options": ["几乎", "机会", "极"], "answer": "几乎" },
+    { "type": "listen", "audio": "几乎", "pinyin": "jīhū", "prompt": "Escucha y elige lo que oyes.", "options": ["机会", "极", "几乎"], "answer": "几乎" },
     { "type": "choose", "prompt": "¿Qué carácter significa «pie»?", "options": ["脚", "角", "接"], "answer": "脚" }
   ]
 }

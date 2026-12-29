@@ -20,9 +20,9 @@
     { "hanzi": "分钟", "pinyin": "fēnzhōng", "english": "minuto", "example": { "hanzi": "五分钟", "pinyin": "wǔ fēnzhōng", "english": "cinco minutos" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 儿子?", "options": ["hijo", "hija", "padre"], "answer": "hijo" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «ordenador»?", "options": ["电视", "电脑", "电影"], "answer": "电脑" },
-    { "type": "listen", "audio": "对不起", "pinyin": "duìbuqǐ", "prompt": "Escucha y elige lo que oyes.", "options": ["对不起", "没关系", "谢谢"], "answer": "对不起" },
+    { "type": "choose", "prompt": "¿Qué significa 儿子?", "options": ["hija", "padre", "hijo"], "answer": "hijo" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «ordenador»?", "options": ["电脑", "电视", "电影"], "answer": "电脑" },
+    { "type": "listen", "audio": "对不起", "pinyin": "duìbuqǐ", "prompt": "Escucha y elige lo que oyes.", "options": ["没关系", "对不起", "谢谢"], "answer": "对不起" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "儿子", "english": "hijo" },
       { "hanzi": "电脑", "english": "ordenador" },
@@ -30,7 +30,7 @@
       { "hanzi": "飞机", "english": "avión" }
     ]},
     { "type": "order", "prompt": "Forma la frase «ver la tele».", "tokens": ["电视", "看"], "answer": "看电视" },
-    { "type": "choose", "prompt": "¿Qué significa 多少?", "options": ["mucho", "¿cuánto/cuántos?", "todos"], "answer": "¿cuánto/cuántos?" },
+    { "type": "choose", "prompt": "¿Qué significa 多少?", "options": ["mucho", "todos", "¿cuánto/cuántos?"], "answer": "¿cuánto/cuántos?" },
     { "type": "listen", "audio": "飞机", "pinyin": "fēijī", "prompt": "Escucha y elige lo que oyes.", "options": ["飞机", "电脑", "电影"], "answer": "飞机" }
   ]
 }

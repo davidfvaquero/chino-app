@@ -20,13 +20,13 @@
     { "hanzi": "牛奶", "pinyin": "niúnǎi", "english": "leche", "example": { "hanzi": "喝牛奶", "pinyin": "hē niúnǎi", "english": "beber leche" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 妹妹?", "options": ["hermana mayor", "hermana menor", "madre"], "answer": "hermana menor" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'leche'?", "options": ["面条", "牛奶", "咖啡"], "answer": "牛奶" },
-    { "type": "listen", "audio": "旅游", "pinyin": "lǚyóu", "prompt": "Escucha y elige lo que oyes.", "options": ["旅游", "路", "离"], "answer": "旅游" },
+    { "type": "choose", "prompt": "¿Qué significa 妹妹?", "options": ["hermana mayor", "madre", "hermana menor"], "answer": "hermana menor" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'leche'?", "options": ["牛奶", "面条", "咖啡"], "answer": "牛奶" },
+    { "type": "listen", "audio": "旅游", "pinyin": "lǚyóu", "prompt": "Escucha y elige lo que oyes.", "options": ["路", "旅游", "离"], "answer": "旅游" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "慢", "english": "lento" }, { "hanzi": "忙", "english": "ocupado" }, { "hanzi": "门", "english": "puerta" }, { "hanzi": "您", "english": "usted (educado)" } ] },
     { "type": "order", "prompt": "Forma la frase 'cada día'.", "tokens": ["天", "每"], "answer": "每天" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'comer fideos'.", "tokens": ["条", "面", "吃"], "answer": "吃面条" },
-    { "type": "listen", "audio": "两", "pinyin": "liǎng", "prompt": "Escucha y elige lo que oyes.", "options": ["两", "零", "离"], "answer": "两" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'lento'?", "options": ["忙", "慢", "每"], "answer": "慢" }
+    { "type": "listen", "audio": "两", "pinyin": "liǎng", "prompt": "Escucha y elige lo que oyes.", "options": ["零", "离", "两"], "answer": "两" },
+    { "type": "choose", "prompt": "¿Qué carácter significa 'lento'?", "options": ["慢", "忙", "每"], "answer": "慢" }
   ]
 }

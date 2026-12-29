@@ -20,13 +20,13 @@
     { "hanzi": "哥哥", "pinyin": "gēge", "english": "hermano mayor", "example": { "hanzi": "我的哥哥", "pinyin": "wǒ de gēge", "english": "mi hermano mayor" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 弟弟?", "options": ["hermano mayor", "hermano menor", "hermana"], "answer": "hermano menor" },
+    { "type": "choose", "prompt": "¿Qué significa 弟弟?", "options": ["hermano mayor", "hermana", "hermano menor"], "answer": "hermano menor" },
     { "type": "choose", "prompt": "¿Qué palabra significa 'muy'?", "options": ["非常", "第一", "等"], "answer": "非常" },
-    { "type": "listen", "audio": "哥哥", "pinyin": "gēge", "prompt": "Escucha y elige lo que oyes.", "options": ["哥哥", "弟弟", "姐姐"], "answer": "哥哥" },
+    { "type": "listen", "audio": "哥哥", "pinyin": "gēge", "prompt": "Escucha y elige lo que oyes.", "options": ["弟弟", "哥哥", "姐姐"], "answer": "哥哥" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "弟弟", "english": "hermano menor" }, { "hanzi": "房间", "english": "habitación" }, { "hanzi": "高", "english": "alto" }, { "hanzi": "告诉", "english": "decir" } ] },
     { "type": "order", "prompt": "Forma la frase 'hola a todos'.", "tokens": ["好", "大", "家"], "answer": "大家好" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'espera un momento'.", "tokens": ["一", "下", "等"], "answer": "等一下" },
-    { "type": "listen", "audio": "服务员", "pinyin": "fúwùyuán", "prompt": "Escucha y elige lo que oyes.", "options": ["服务员", "弟弟", "哥哥"], "answer": "服务员" },
+    { "type": "listen", "audio": "服务员", "pinyin": "fúwùyuán", "prompt": "Escucha y elige lo que oyes.", "options": ["弟弟", "哥哥", "服务员"], "answer": "服务员" },
     { "type": "choose", "prompt": "¿Qué carácter significa 'primero'?", "options": ["第", "得", "等"], "answer": "第" }
   ]
 }

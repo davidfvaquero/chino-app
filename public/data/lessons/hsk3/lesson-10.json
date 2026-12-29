@@ -32,9 +32,9 @@
     { "hanzi": "作业", "pinyin": "zuòyè", "english": "school assignment; homework; task", "example": { "hanzi": "做完作业了吗", "pinyin": "zuòwán zuòyè le ma", "english": "have you finished your homework" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 愿意 mean?", "options": ["be willing", "the moon", "even more"], "answer": "be willing" },
+    { "type": "choose", "prompt": "What does 愿意 mean?", "options": ["the moon", "even more", "be willing"], "answer": "be willing" },
     { "type": "choose", "prompt": "Which word means 'homework'?", "options": ["作业", "周末", "主要"], "answer": "作业" },
-    { "type": "listen", "audio": "自行车", "pinyin": "zìxíngchē", "prompt": "Listen and choose what you hear.", "options": ["自行车", "自己", "周末"], "answer": "自行车" },
+    { "type": "listen", "audio": "自行车", "pinyin": "zìxíngchē", "prompt": "Listen and choose what you hear.", "options": ["自己", "自行车", "周末"], "answer": "自行车" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -47,7 +47,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'I do it myself'.", "tokens": ["做", "我", "自己"], "answer": "我自己做" },
     { "type": "order", "prompt": "Put the characters in order to say 'pay attention to safety'.", "tokens": ["意", "安全", "注"], "answer": "注意安全" },
-    { "type": "listen", "audio": "最近", "pinyin": "zuìjìn", "prompt": "Listen and choose what you hear.", "options": ["最近", "最后", "嘴"], "answer": "最近" },
+    { "type": "listen", "audio": "最近", "pinyin": "zuìjìn", "prompt": "Listen and choose what you hear.", "options": ["最后", "嘴", "最近"], "answer": "最近" },
     { "type": "choose", "prompt": "Which character means 'bike'?", "options": ["自行车", "自己", "总是"], "answer": "自行车" }
   ]
 }

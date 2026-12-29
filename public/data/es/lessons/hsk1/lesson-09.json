@@ -21,7 +21,7 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 学习?", "options": ["enseñar", "estudiar", "jugar"], "answer": "estudiar" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «médico»?", "options": ["老师", "医生", "学生"], "answer": "医生" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «médico»?", "options": ["老师", "学生", "医生"], "answer": "医生" },
     { "type": "listen", "audio": "写字", "pinyin": "xiě zì", "prompt": "Escucha y elige lo que oyes.", "options": ["写字", "睡觉", "谢谢"], "answer": "写字" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "学生", "english": "estudiante" },
@@ -30,8 +30,8 @@
       { "hanzi": "医生", "english": "médico" }
     ]},
     { "type": "order", "prompt": "Forma la frase «estudiar chino».", "tokens": ["中文", "学习"], "answer": "学习中文" },
-    { "type": "listen", "audio": "医院", "pinyin": "yīyuàn", "prompt": "Escucha y elige lo que oyes.", "options": ["医院", "医生", "椅子"], "answer": "医院" },
-    { "type": "choose", "prompt": "¿Qué significa 一点儿?", "options": ["mucho", "un poco / unos pocos", "muchos"], "answer": "un poco / unos pocos" },
+    { "type": "listen", "audio": "医院", "pinyin": "yīyuàn", "prompt": "Escucha y elige lo que oyes.", "options": ["医生", "医院", "椅子"], "answer": "医院" },
+    { "type": "choose", "prompt": "¿Qué significa 一点儿?", "options": ["mucho", "muchos", "un poco / unos pocos"], "answer": "un poco / unos pocos" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «comprar ropa».", "tokens": ["衣服", "买"], "answer": "买衣服" }
   ]
 }

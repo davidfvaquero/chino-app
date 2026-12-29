@@ -20,9 +20,9 @@
     { "hanzi": "家", "pinyin": "jiā", "english": "familia; casa; hogar", "example": { "hanzi": "我的家", "pinyin": "wǒ de jiā", "english": "mi casa / mi familia" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 狗?", "options": ["gato", "perro", "pájaro"], "answer": "perro" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «casa» o «familia»?", "options": ["家", "狗", "工作"], "answer": "家" },
-    { "type": "listen", "audio": "喝水", "pinyin": "hē shuǐ", "prompt": "Escucha y elige lo que oyes.", "options": ["喝水", "吃饭", "看书"], "answer": "喝水" },
+    { "type": "choose", "prompt": "¿Qué significa 狗?", "options": ["perro", "gato", "pájaro"], "answer": "perro" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «casa» o «familia»?", "options": ["狗", "家", "工作"], "answer": "家" },
+    { "type": "listen", "audio": "喝水", "pinyin": "hē shuǐ", "prompt": "Escucha y elige lo que oyes.", "options": ["吃饭", "看书", "喝水"], "answer": "喝水" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "狗", "english": "perro" },
       { "hanzi": "工作", "english": "trabajo" },
@@ -30,7 +30,7 @@
       { "hanzi": "高兴", "english": "contento" }
     ]},
     { "type": "order", "prompt": "Forma la frase «volver a casa».", "tokens": ["家", "回"], "answer": "回家" },
-    { "type": "choose", "prompt": "¿Qué significa 几?", "options": ["mucho", "¿cuántos/varios?", "todos"], "answer": "¿cuántos/varios?" },
-    { "type": "listen", "audio": "高兴", "pinyin": "gāoxìng", "prompt": "Escucha y elige lo que oyes.", "options": ["高兴", "高", "工作"], "answer": "高兴" }
+    { "type": "choose", "prompt": "¿Qué significa 几?", "options": ["¿cuántos/varios?", "mucho", "todos"], "answer": "¿cuántos/varios?" },
+    { "type": "listen", "audio": "高兴", "pinyin": "gāoxìng", "prompt": "Escucha y elige lo que oyes.", "options": ["高", "高兴", "工作"], "answer": "高兴" }
   ]
 }

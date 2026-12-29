@@ -22,12 +22,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Cuál es la palabra coloquial para 'yuan'?", "options": ["元", "块", "毛"], "answer": "块" },
-    { "type": "choose", "prompt": "¿Cuánto es 五毛?", "options": ["5 yuanes", "0.5 yuanes", "0.05 yuanes"], "answer": "0.5 yuanes" },
+    { "type": "choose", "prompt": "¿Cuánto es 五毛?", "options": ["5 yuanes", "0.05 yuanes", "0.5 yuanes"], "answer": "0.5 yuanes" },
     { "type": "listen", "audio": "多少钱？", "pinyin": "duō shao qián?", "prompt": "Escucha y elige lo que oyes.", "options": ["多少钱？", "几块钱？", "多少人？"], "answer": "多少钱？" },
     { "type": "match", "prompt": "Une cada unidad monetaria con su valor.", "pairs": [ { "hanzi": "元", "english": "yuan (formal)" }, { "hanzi": "块", "english": "yuan (coloquial)" }, { "hanzi": "毛", "english": "0.1 yuan (jiao)" }, { "hanzi": "分", "english": "0.01 yuan (fen)" } ] },
     { "type": "order", "prompt": "Ordena para decir '¿Puede ser más barato?'.", "tokens": ["吗", "点", "便宜", "可以"], "answer": "可以便宜点吗" },
     { "type": "order", "prompt": "Forma 'Esto es demasiado caro.'.", "tokens": ["了", "贵", "太", "这"], "answer": "这太贵了" },
-    { "type": "choose", "prompt": "¿Qué dices para cerrar un precio?", "options": ["成交！", "不买了", "太贵了"], "answer": "成交！" },
-    { "type": "listen", "audio": "现金还是微信？", "pinyin": "xiàn jīn hái shì wēi xìn?", "prompt": "Escucha y elige lo que oyes.", "options": ["现金还是微信？", "扫码还是现金？", "微信还是支付宝？"], "answer": "现金还是微信？" }
+    { "type": "choose", "prompt": "¿Qué dices para cerrar un precio?", "options": ["不买了", "成交！", "太贵了"], "answer": "成交！" },
+    { "type": "listen", "audio": "现金还是微信？", "pinyin": "xiàn jīn hái shì wēi xìn?", "prompt": "Escucha y elige lo que oyes.", "options": ["扫码还是现金？", "微信还是支付宝？", "现金还是微信？"], "answer": "现金还是微信？" }
   ]
 }

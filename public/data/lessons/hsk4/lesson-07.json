@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "Which word means 'persist'?",
       "options": [
-        "坚持",
         "减肥",
+        "坚持",
         "建议"
       ],
       "answer": "坚持"
@@ -331,9 +331,9 @@
       "pinyin": "jiānglái",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "将来",
         "奖金",
-        "降低"
+        "降低",
+        "将来"
       ],
       "answer": "将来"
     },
@@ -396,8 +396,8 @@
       "type": "choose",
       "prompt": "Which character means 'bonus'?",
       "options": [
-        "奖金",
         "降低",
+        "奖金",
         "交流"
       ],
       "answer": "奖金"

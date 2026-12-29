@@ -20,9 +20,9 @@
     { "hanzi": "十", "pinyin": "shí", "english": "ten", "example": { "hanzi": "十个人", "pinyin": "shí gè rén", "english": "ten people" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 谢谢 mean?", "options": ["thank you", "goodbye", "you're welcome"], "answer": "thank you" },
-    { "type": "choose", "prompt": "Which word means 'two'?", "options": ["一", "二", "三"], "answer": "二" },
-    { "type": "listen", "audio": "你好", "pinyin": "nǐ hǎo", "prompt": "Listen and choose what you hear.", "options": ["你好", "再见", "谢谢"], "answer": "你好" },
+    { "type": "choose", "prompt": "What does 谢谢 mean?", "options": ["goodbye", "you're welcome", "thank you"], "answer": "thank you" },
+    { "type": "choose", "prompt": "Which word means 'two'?", "options": ["二", "一", "三"], "answer": "二" },
+    { "type": "listen", "audio": "你好", "pinyin": "nǐ hǎo", "prompt": "Listen and choose what you hear.", "options": ["再见", "你好", "谢谢"], "answer": "你好" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -35,7 +35,7 @@
     },
     { "type": "order", "prompt": "Put the characters in order to say 'hello'.", "tokens": ["好", "你"], "answer": "你好" },
     { "type": "order", "prompt": "Make the phrase 'five people'.", "tokens": ["个", "人", "五"], "answer": "五个人" },
-    { "type": "listen", "audio": "再见", "pinyin": "zàijiàn", "prompt": "Listen and choose what you hear.", "options": ["再见", "谢谢", "不客气"], "answer": "再见" },
-    { "type": "choose", "prompt": "Which character is 'nine'?", "options": ["六", "九", "十"], "answer": "九" }
+    { "type": "listen", "audio": "再见", "pinyin": "zàijiàn", "prompt": "Listen and choose what you hear.", "options": ["谢谢", "不客气", "再见"], "answer": "再见" },
+    { "type": "choose", "prompt": "Which character is 'nine'?", "options": ["九", "六", "十"], "answer": "九" }
   ]
 }

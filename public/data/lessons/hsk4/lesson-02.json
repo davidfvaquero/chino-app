@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "Which word means 'kitchen'?",
       "options": [
-        "厨房",
         "厕所",
+        "厨房",
         "窗户"
       ],
       "answer": "厨房"
@@ -331,9 +331,9 @@
       "pinyin": "chūfā",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "出发",
         "出差",
-        "出生"
+        "出生",
+        "出发"
       ],
       "answer": "出发"
     },
@@ -395,8 +395,8 @@
       "type": "choose",
       "prompt": "Which character means 'success'?",
       "options": [
-        "成功",
         "超过",
+        "成功",
         "成为"
       ],
       "answer": "成功"

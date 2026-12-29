@@ -38,6 +38,7 @@ import {
 } from './exercises.js';
 import { ensureExerciseStyles } from './exercise-ui.css.js';
 import { exerciseView, finish, feedbackBox, progressBar, pinyinForText, pinyinLine } from './exercise-view.js';
+import { optionSeed as optionSeedOf } from './option-order.js';
 import { shuffle } from '../random.js';
 import { fetchData } from '../data-url.js';
 
@@ -257,8 +258,20 @@ async function renderLesson(container, ctx, lessonId, level) {
   const readings = pinyinMapOf(lesson.vocabulary);
   /** hanzi -> vocabulary entry, for the meaning in the failure text. */
   const vocabWords = new Map((lesson.vocabulary ?? []).map((word) => [String(word.hanzi), word]));
+  /**
+   * Shuffle seed per question: lesson id + question + how often it was shown.
+   * Repeating the lesson gives a new attempt, so the right answer changes place
+   * (src/learn/option-order.js); the data itself is never modified.
+   */
+  const attempts = new Map();
+  const optionSeed = (exercise) => {
+    const index = exercises.indexOf(exercise);
+    const attempt = (attempts.get(index) ?? 0) + 1;
+    attempts.set(index, attempt);
+    return optionSeedOf(lesson.id, index, attempt);
+  };
   /** The lessons screen renders the rich exercise body (readings, right/wrong, live region). */
-  const viewConfig = { readings, vocabWords, orderBody, matchBody };
+  const viewConfig = { readings, vocabWords, orderBody, matchBody, optionSeed };
   let step = 'intro';
   let current = 0;
 

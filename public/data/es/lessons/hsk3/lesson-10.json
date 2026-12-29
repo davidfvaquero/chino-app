@@ -32,9 +32,9 @@
     { "hanzi": "作业", "pinyin": "zuòyè", "english": "deberes; tarea escolar", "example": { "hanzi": "做完作业了吗", "pinyin": "zuòwán zuòyè le ma", "english": "¿has terminado los deberes?" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 愿意?", "options": ["estar dispuesto", "la luna", "aún más"], "answer": "estar dispuesto" },
+    { "type": "choose", "prompt": "¿Qué significa 愿意?", "options": ["la luna", "aún más", "estar dispuesto"], "answer": "estar dispuesto" },
     { "type": "choose", "prompt": "¿Qué palabra significa «deberes»?", "options": ["作业", "周末", "主要"], "answer": "作业" },
-    { "type": "listen", "audio": "自行车", "pinyin": "zìxíngchē", "prompt": "Escucha y elige lo que oyes.", "options": ["自行车", "自己", "周末"], "answer": "自行车" },
+    { "type": "listen", "audio": "自行车", "pinyin": "zìxíngchē", "prompt": "Escucha y elige lo que oyes.", "options": ["自己", "自行车", "周末"], "answer": "自行车" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -47,7 +47,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «lo hago yo mismo».", "tokens": ["做", "我", "自己"], "answer": "我自己做" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «presta atención a la seguridad».", "tokens": ["意", "安全", "注"], "answer": "注意安全" },
-    { "type": "listen", "audio": "最近", "pinyin": "zuìjìn", "prompt": "Escucha y elige lo que oyes.", "options": ["最近", "最后", "嘴"], "answer": "最近" },
+    { "type": "listen", "audio": "最近", "pinyin": "zuìjìn", "prompt": "Escucha y elige lo que oyes.", "options": ["最后", "嘴", "最近"], "answer": "最近" },
     { "type": "choose", "prompt": "¿Qué carácter significa «bicicleta»?", "options": ["自行车", "自己", "总是"], "answer": "自行车" }
   ]
 }

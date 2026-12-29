@@ -107,7 +107,10 @@ test('every exercise offers unique options and includes its answer', async () =>
   for (const ex of lesson.exercises) {
     assert.equal(new Set(ex.options).size, ex.options.length, 'options are unique');
     assert.ok(ex.options.includes(ex.answer), 'the answer is one of the options');
-    if (ex.type === 'listen') assert.deepEqual(ex.options, toneChoices);
+    if (ex.type === 'listen') {
+      // The same five tones in whatever order the data/shuffle puts them.
+      assert.deepEqual([...ex.options].sort(), [...toneChoices].sort());
+    }
   }
 });
 

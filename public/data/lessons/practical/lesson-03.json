@@ -23,12 +23,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 年 mean?", "options": ["month", "year", "day"], "answer": "year" },
-    { "type": "choose", "prompt": "How do you say 'March'?", "options": ["一月", "三月", "三十"], "answer": "三月" },
+    { "type": "choose", "prompt": "How do you say 'March'?", "options": ["一月", "三十", "三月"], "answer": "三月" },
     { "type": "listen", "audio": "今天几号？", "pinyin": "jīn tiān jǐ hào?", "prompt": "Listen and choose what you hear.", "options": ["今天几号？", "明天几号？", "昨天几号？"], "answer": "今天几号？" },
     { "type": "match", "prompt": "Match each weekday to its English.", "pairs": [ { "hanzi": "星期一", "english": "Monday" }, { "hanzi": "星期三", "english": "Wednesday" }, { "hanzi": "星期五", "english": "Friday" }, { "hanzi": "星期日", "english": "Sunday" } ] },
     { "type": "order", "prompt": "Arrange to form '2024-03-15'.", "tokens": ["日", "五", "十", "三", "月", "零", "二", "四", "二", "年"], "answer": "二零二四年三月十五日" },
     { "type": "order", "prompt": "Make 'next Monday'.", "tokens": ["一", "下", "星", "期"], "answer": "下星期一" },
     { "type": "choose", "prompt": "Which means 'the 20th'?", "options": ["二十日", "二十号", "both are correct"], "answer": "both are correct" },
-    { "type": "listen", "audio": "下周五", "pinyin": "xià zhōu wǔ", "prompt": "Listen and choose what you hear.", "options": ["下周五", "这周五", "上周五"], "answer": "下周五" }
+    { "type": "listen", "audio": "下周五", "pinyin": "xià zhōu wǔ", "prompt": "Listen and choose what you hear.", "options": ["这周五", "下周五", "上周五"], "answer": "下周五" }
   ]
 }

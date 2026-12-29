@@ -20,13 +20,13 @@
     { "hanzi": "身体", "pinyin": "shēntǐ", "english": "salud; cuerpo", "example": { "hanzi": "身体好", "pinyin": "shēntǐ hǎo", "english": "buena salud" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 女?", "options": ["mujer", "lado, al lado", "correr"], "answer": "mujer" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'barato'?", "options": ["便宜", "票", "妻子"], "answer": "便宜" },
+    { "type": "choose", "prompt": "¿Qué significa 女?", "options": ["lado, al lado", "mujer", "correr"], "answer": "mujer" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'barato'?", "options": ["票", "妻子", "便宜"], "answer": "便宜" },
     { "type": "listen", "audio": "起床", "pinyin": "qǐ chuáng", "prompt": "Escucha y elige lo que oyes.", "options": ["起床", "千", "铅笔"], "answer": "起床" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "晴", "english": "despejado" }, { "hanzi": "去年", "english": "año pasado" }, { "hanzi": "让", "english": "dejar" }, { "hanzi": "日", "english": "sol" } ] },
     { "type": "order", "prompt": "Forma la palabra 'hija'.", "tokens": ["女", "儿"], "answer": "女儿" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'lado, al lado'.", "tokens": ["旁", "边"], "answer": "旁边" },
-    { "type": "listen", "audio": "上班", "pinyin": "shàngbān", "prompt": "Escucha y elige lo que oyes.", "options": ["上班", "身体", "女"], "answer": "上班" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'salud'?", "options": ["身体", "女", "旁边"], "answer": "身体" }
+    { "type": "listen", "audio": "上班", "pinyin": "shàngbān", "prompt": "Escucha y elige lo que oyes.", "options": ["身体", "上班", "女"], "answer": "上班" },
+    { "type": "choose", "prompt": "¿Qué carácter significa 'salud'?", "options": ["女", "旁边", "身体"], "answer": "身体" }
   ]
 }

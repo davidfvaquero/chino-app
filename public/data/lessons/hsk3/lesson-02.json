@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 超市 mean?", "options": ["supermarket", "city", "dictionary"], "answer": "supermarket" },
-    { "type": "choose", "prompt": "Which word means 'to clean'?", "options": ["打扫", "打算", "带"], "answer": "打扫" },
-    { "type": "listen", "audio": "蛋糕", "pinyin": "dàngāo", "prompt": "Listen and choose what you hear.", "options": ["蛋糕", "当然", "地图"], "answer": "蛋糕" },
+    { "type": "choose", "prompt": "Which word means 'to clean'?", "options": ["打算", "打扫", "带"], "answer": "打扫" },
+    { "type": "listen", "audio": "蛋糕", "pinyin": "dàngāo", "prompt": "Listen and choose what you hear.", "options": ["当然", "地图", "蛋糕"], "answer": "蛋糕" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Make the phrase 'turn on the light'.", "tokens": ["灯", "开"], "answer": "开灯" },
     { "type": "order", "prompt": "Put the characters in order to say 'I exercise every day'.", "tokens": ["天", "每", "炼", "锻", "我"], "answer": "我每天锻炼" },
     { "type": "listen", "audio": "地铁", "pinyin": "dìtiě", "prompt": "Listen and choose what you hear.", "options": ["地铁", "电梯", "地图"], "answer": "地铁" },
-    { "type": "choose", "prompt": "Which character means 'East'?", "options": ["东", "冬", "动"], "answer": "东" }
+    { "type": "choose", "prompt": "Which character means 'East'?", "options": ["冬", "东", "动"], "answer": "东" }
   ]
 }

@@ -299,8 +299,8 @@
       "type": "choose",
       "prompt": "Which word means \"to respect\"?",
       "options": [
-        "尊重",
         "左右",
+        "尊重",
         "作家"
       ],
       "answer": "尊重"
@@ -311,9 +311,9 @@
       "pinyin": "zhǔnshí",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "准时",
         "准确",
-        "仔细"
+        "仔细",
+        "准时"
       ],
       "answer": "准时"
     },

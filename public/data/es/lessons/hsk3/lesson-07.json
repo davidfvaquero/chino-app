@@ -35,9 +35,9 @@
     { "hanzi": "太阳", "pinyin": "tàiyáng", "english": "el sol", "example": { "hanzi": "太阳出来了", "pinyin": "tàiyáng chūlái le", "english": "salió el sol" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 然后?", "options": ["entonces", "si", "porque"], "answer": "entonces" },
+    { "type": "choose", "prompt": "¿Qué significa 然后?", "options": ["si", "porque", "entonces"], "answer": "entonces" },
     { "type": "choose", "prompt": "¿Qué palabra significa «paraguas»?", "options": ["伞", "山", "水"], "answer": "伞" },
-    { "type": "listen", "audio": "如果", "pinyin": "rúguǒ", "prompt": "Escucha y elige lo que oyes.", "options": ["如果", "热情", "认识"], "answer": "如果" },
+    { "type": "listen", "audio": "如果", "pinyin": "rúguǒ", "prompt": "Escucha y elige lo que oyes.", "options": ["热情", "如果", "认识"], "answer": "如果" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «si llueve».", "tokens": ["下", "雨", "如", "果"], "answer": "如果下雨" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «cepillarse los dientes».", "tokens": ["牙", "刷"], "answer": "刷牙" },
-    { "type": "listen", "audio": "太阳", "pinyin": "tàiyáng", "prompt": "Escucha y elige lo que oyes.", "options": ["太阳", "天气", "秋"], "answer": "太阳" },
+    { "type": "listen", "audio": "太阳", "pinyin": "tàiyáng", "prompt": "Escucha y elige lo que oyes.", "options": ["天气", "秋", "太阳"], "answer": "太阳" },
     { "type": "choose", "prompt": "¿Qué carácter significa «árbol»?", "options": ["树", "水", "双"], "answer": "树" }
   ]
 }

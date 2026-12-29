@@ -22,11 +22,11 @@
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 姐姐?", "options": ["hermana mayor", "hermana menor", "madre"], "answer": "hermana mayor" },
     { "type": "choose", "prompt": "¿Qué palabra significa 'café'?", "options": ["考试", "咖啡", "开始"], "answer": "咖啡" },
-    { "type": "listen", "audio": "快乐", "pinyin": "kuàilè", "prompt": "Escucha y elige lo que oyes.", "options": ["快乐", "快", "累"], "answer": "快乐" },
+    { "type": "listen", "audio": "快乐", "pinyin": "kuàilè", "prompt": "Escucha y elige lo que oyes.", "options": ["快", "累", "快乐"], "answer": "快乐" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "介绍", "english": "presentar" }, { "hanzi": "考试", "english": "examen" }, { "hanzi": "可以", "english": "poder" }, { "hanzi": "累", "english": "cansado" } ] },
     { "type": "order", "prompt": "Forma la frase 'creo que está bien'.", "tokens": ["好", "觉", "得", "我", "很"], "answer": "我觉得很好" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'tener clase'.", "tokens": ["上", "课"], "answer": "上课" },
     { "type": "listen", "audio": "可能", "pinyin": "kěnéng", "prompt": "Escucha y elige lo que oyes.", "options": ["可能", "可以", "开始"], "answer": "可能" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'rápido'?", "options": ["快", "累", "课"], "answer": "快" }
+    { "type": "choose", "prompt": "¿Qué carácter significa 'rápido'?", "options": ["累", "快", "课"], "answer": "快" }
   ]
 }

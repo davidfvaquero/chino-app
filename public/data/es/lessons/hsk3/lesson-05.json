@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 经常?", "options": ["a menudo", "viejo", "azul"], "answer": "a menudo" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «tener sed»?", "options": ["渴", "哭", "可爱"], "answer": "渴" },
-    { "type": "listen", "audio": "礼物", "pinyin": "lǐwù", "prompt": "Escucha y elige lo que oyes.", "options": ["礼物", "历史", "离开"], "answer": "礼物" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «tener sed»?", "options": ["哭", "渴", "可爱"], "answer": "渴" },
+    { "type": "listen", "audio": "礼物", "pinyin": "lǐwù", "prompt": "Escucha y elige lo que oyes.", "options": ["历史", "离开", "礼物"], "answer": "礼物" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Forma la frase «cuánto tiempo sin verte».", "tokens": ["好", "久", "不", "见"], "answer": "好久不见" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «tengo sed».", "tokens": ["了", "我", "渴"], "answer": "我渴了" },
     { "type": "listen", "audio": "练习", "pinyin": "liànxí", "prompt": "Escucha y elige lo que oyes.", "options": ["练习", "历史", "脸"], "answer": "练习" },
-    { "type": "choose", "prompt": "¿Qué carácter significa «boca»?", "options": ["口", "哭", "蓝"], "answer": "口" }
+    { "type": "choose", "prompt": "¿Qué carácter significa «boca»?", "options": ["哭", "口", "蓝"], "answer": "口" }
   ]
 }

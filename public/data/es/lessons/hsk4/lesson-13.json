@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "¿Qué significa 申请?",
       "options": [
-        "solicitar",
         "discutir",
+        "solicitar",
         "ahorrar"
       ],
       "answer": "solicitar"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «vida»?",
       "options": [
-        "生命",
         "生意",
-        "失败"
+        "失败",
+        "生命"
       ],
       "answer": "生命"
     },
@@ -387,8 +387,8 @@
       "pinyin": "shǐyòng",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "使用",
         "世纪",
+        "使用",
         "适合"
       ],
       "answer": "使用"
@@ -397,9 +397,9 @@
       "type": "choose",
       "prompt": "¿Qué carácter significa «profundo»?",
       "options": [
-        "深",
         "省",
-        "使"
+        "使",
+        "深"
       ],
       "answer": "深"
     }

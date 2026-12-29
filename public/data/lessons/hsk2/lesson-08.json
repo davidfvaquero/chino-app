@@ -169,8 +169,8 @@
       "type": "choose",
       "prompt": "Which word means 'to go (in a direction)'?",
       "options": [
-        "往",
         "为什么",
+        "往",
         "问"
       ],
       "answer": "往"
@@ -181,9 +181,9 @@
       "pinyin": "wèntí",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "问题",
         "西瓜",
-        "希望"
+        "希望",
+        "问题"
       ],
       "answer": "问题"
     },
@@ -244,8 +244,8 @@
       "type": "choose",
       "prompt": "Which character means 'to rest'?",
       "options": [
-        "休息",
         "完",
+        "休息",
         "玩"
       ],
       "answer": "休息"

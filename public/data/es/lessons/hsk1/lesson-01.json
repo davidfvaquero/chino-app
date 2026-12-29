@@ -20,9 +20,9 @@
     { "hanzi": "十", "pinyin": "shí", "english": "diez", "example": { "hanzi": "十个人", "pinyin": "shí gè rén", "english": "diez personas" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 谢谢?", "options": ["gracias", "adiós", "de nada"], "answer": "gracias" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «dos»?", "options": ["一", "二", "三"], "answer": "二" },
-    { "type": "listen", "audio": "你好", "pinyin": "nǐ hǎo", "prompt": "Escucha y elige lo que oyes.", "options": ["你好", "再见", "谢谢"], "answer": "你好" },
+    { "type": "choose", "prompt": "¿Qué significa 谢谢?", "options": ["adiós", "de nada", "gracias"], "answer": "gracias" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «dos»?", "options": ["二", "一", "三"], "answer": "二" },
+    { "type": "listen", "audio": "你好", "pinyin": "nǐ hǎo", "prompt": "Escucha y elige lo que oyes.", "options": ["再见", "你好", "谢谢"], "answer": "你好" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -35,7 +35,7 @@
     },
     { "type": "order", "prompt": "Ordena los caracteres para decir «hola».", "tokens": ["好", "你"], "answer": "你好" },
     { "type": "order", "prompt": "Forma la frase «cinco personas».", "tokens": ["个", "人", "五"], "answer": "五个人" },
-    { "type": "listen", "audio": "再见", "pinyin": "zàijiàn", "prompt": "Escucha y elige lo que oyes.", "options": ["再见", "谢谢", "不客气"], "answer": "再见" },
-    { "type": "choose", "prompt": "¿Qué carácter es «nueve»?", "options": ["六", "九", "十"], "answer": "九" }
+    { "type": "listen", "audio": "再见", "pinyin": "zàijiàn", "prompt": "Escucha y elige lo que oyes.", "options": ["谢谢", "不客气", "再见"], "answer": "再见" },
+    { "type": "choose", "prompt": "¿Qué carácter es «nueve»?", "options": ["九", "六", "十"], "answer": "九" }
   ]
 }

@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «educación»?",
       "options": [
-        "教育",
         "接受",
+        "教育",
         "解释"
       ],
       "answer": "教育"
@@ -331,9 +331,9 @@
       "pinyin": "jiéguǒ",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "结果",
         "节约",
-        "解释"
+        "解释",
+        "结果"
       ],
       "answer": "结果"
     },
@@ -395,8 +395,8 @@
       "type": "choose",
       "prompt": "¿Qué carácter significa «paisaje»?",
       "options": [
-        "景色",
         "精彩",
+        "景色",
         "竟然"
       ],
       "answer": "景色"

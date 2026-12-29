@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "¿Qué significa 堵车?",
       "options": [
-        "atasco de tráfico",
         "estómago",
-        "mensaje de texto"
+        "mensaje de texto",
+        "atasco de tráfico"
       ],
       "answer": "atasco de tráfico"
     },
@@ -331,8 +331,8 @@
       "pinyin": "fàngqì",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "放弃",
         "放松",
+        "放弃",
         "放暑假"
       ],
       "answer": "放弃"
@@ -384,9 +384,9 @@
       "pinyin": "fānyì",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "翻译",
         "发展",
-        "发生"
+        "发生",
+        "翻译"
       ],
       "answer": "翻译"
     },

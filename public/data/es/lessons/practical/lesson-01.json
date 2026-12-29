@@ -23,11 +23,11 @@
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 零?", "options": ["cero", "uno", "diez"], "answer": "cero" },
     { "type": "choose", "prompt": "¿Qué carácter significa 'cinco'?", "options": ["四", "五", "六"], "answer": "五" },
-    { "type": "listen", "audio": "三本书", "pinyin": "sān běn shū", "prompt": "Escucha y elige lo que oyes.", "options": ["三本书", "三只猫", "三个苹果"], "answer": "三本书" },
+    { "type": "listen", "audio": "三本书", "pinyin": "sān běn shū", "prompt": "Escucha y elige lo que oyes.", "options": ["三只猫", "三个苹果", "三本书"], "answer": "三本书" },
     { "type": "match", "prompt": "Une cada número con su carácter.", "pairs": [ { "hanzi": "一", "english": "uno" }, { "hanzi": "五", "english": "cinco" }, { "hanzi": "八", "english": "ocho" }, { "hanzi": "十", "english": "diez" } ] },
     { "type": "order", "prompt": "Ordena los caracteres para contar 1-2-3.", "tokens": ["三", "一", "二"], "answer": "一二三" },
     { "type": "order", "prompt": "Forma la frase 'dos personas'.", "tokens": ["人", "两", "个"], "answer": "两个人" },
-    { "type": "choose", "prompt": "¿Qué cuantificador se usa para libros?", "options": ["个", "本", "只"], "answer": "本" },
-    { "type": "listen", "audio": "八点", "pinyin": "bā diǎn", "prompt": "Escucha y elige lo que oyes.", "options": ["八点", "九点", "十点"], "answer": "八点" }
+    { "type": "choose", "prompt": "¿Qué cuantificador se usa para libros?", "options": ["本", "个", "只"], "answer": "本" },
+    { "type": "listen", "audio": "八点", "pinyin": "bā diǎn", "prompt": "Escucha y elige lo que oyes.", "options": ["九点", "八点", "十点"], "answer": "八点" }
   ]
 }

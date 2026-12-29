@@ -22,12 +22,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 右边?", "options": ["lado derecho", "pescado (radical Kangxi 195)", "lejos"], "answer": "lado derecho" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'ejercicio (físico)'?", "options": ["运动", "再", "早上"], "answer": "运动" },
-    { "type": "listen", "audio": "丈夫", "pinyin": "zhàngfu", "prompt": "Escucha y elige lo que oyes.", "options": ["丈夫", "找", "着"], "answer": "丈夫" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'ejercicio (físico)'?", "options": ["再", "运动", "早上"], "answer": "运动" },
+    { "type": "listen", "audio": "丈夫", "pinyin": "zhàngfu", "prompt": "Escucha y elige lo que oyes.", "options": ["找", "着", "丈夫"], "answer": "丈夫" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "真", "english": "de verdad" }, { "hanzi": "正在", "english": "en proceso de" }, { "hanzi": "知道", "english": "saber" }, { "hanzi": "准备", "english": "preparar" } ] },
     { "type": "order", "prompt": "Forma la frase 'a la derecha'.", "tokens": ["在", "右", "边"], "answer": "在右边" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'ejercicio (físico)'.", "tokens": ["运", "动"], "answer": "运动" },
     { "type": "listen", "audio": "走", "pinyin": "zǒu", "prompt": "Escucha y elige lo que oyes.", "options": ["走", "最", "右边"], "answer": "走" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'lo más'?", "options": ["最", "右边", "鱼"], "answer": "最" }
+    { "type": "choose", "prompt": "¿Qué carácter significa 'lo más'?", "options": ["右边", "最", "鱼"], "answer": "最" }
   ]
 }

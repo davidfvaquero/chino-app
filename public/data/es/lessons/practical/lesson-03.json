@@ -23,12 +23,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 年?", "options": ["mes", "año", "día"], "answer": "año" },
-    { "type": "choose", "prompt": "¿Cómo se dice 'marzo'?", "options": ["一月", "三月", "三十"], "answer": "三月" },
+    { "type": "choose", "prompt": "¿Cómo se dice 'marzo'?", "options": ["一月", "三十", "三月"], "answer": "三月" },
     { "type": "listen", "audio": "今天几号？", "pinyin": "jīn tiān jǐ hào?", "prompt": "Escucha y elige lo que oyes.", "options": ["今天几号？", "明天几号？", "昨天几号？"], "answer": "今天几号？" },
     { "type": "match", "prompt": "Une cada día de la semana con su inglés.", "pairs": [ { "hanzi": "星期一", "english": "lunes" }, { "hanzi": "星期三", "english": "miércoles" }, { "hanzi": "星期五", "english": "viernes" }, { "hanzi": "星期日", "english": "domingo" } ] },
     { "type": "order", "prompt": "Ordena para formar '2024-03-15'.", "tokens": ["日", "五", "十", "三", "月", "零", "二", "四", "二", "年"], "answer": "二零二四年三月十五日" },
     { "type": "order", "prompt": "Forma 'el próximo lunes'.", "tokens": ["一", "下", "星", "期"], "answer": "下星期一" },
     { "type": "choose", "prompt": "¿Cuál significa 'el 20'?", "options": ["二十日", "二十号", "ambas son correctas"], "answer": "ambas son correctas" },
-    { "type": "listen", "audio": "下周五", "pinyin": "xià zhōu wǔ", "prompt": "Escucha y elige lo que oyes.", "options": ["下周五", "这周五", "上周五"], "answer": "下周五" }
+    { "type": "listen", "audio": "下周五", "pinyin": "xià zhōu wǔ", "prompt": "Escucha y elige lo que oyes.", "options": ["这周五", "下周五", "上周五"], "answer": "下周五" }
   ]
 }

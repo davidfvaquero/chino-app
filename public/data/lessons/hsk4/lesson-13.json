@@ -35,13 +35,13 @@
     { "hanzi": "收", "pinyin": "shōu", "english": "receive; accept; collect; harvest", "example": { "hanzi": "我收到了礼物", "pinyin": "wǒ shōu dào le lǐwù", "english": "I received the gift" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 申请 mean?", "options": ["apply for", "discuss", "save"], "answer": "apply for" },
-    { "type": "choose", "prompt": "Which word means 'life'?", "options": ["生命", "生意", "失败"], "answer": "生命" },
+    { "type": "choose", "prompt": "What does 申请 mean?", "options": ["discuss", "apply for", "save"], "answer": "apply for" },
+    { "type": "choose", "prompt": "Which word means 'life'?", "options": ["生意", "失败", "生命"], "answer": "生命" },
     { "type": "listen", "audio": "森林", "pinyin": "sēnlín", "prompt": "Listen and choose what you hear.", "options": ["森林", "沙发", "勺子"], "answer": "森林" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [ { "hanzi": "失败", "english": "fail" }, { "hanzi": "世纪", "english": "century" }, { "hanzi": "适合", "english": "suit" }, { "hanzi": "散步", "english": "walk" } ] },
     { "type": "order", "prompt": "Make the phrase 'take a walk after dinner'.", "tokens": ["后", "散步", "饭", "晚"], "answer": "晚饭后散步" },
     { "type": "order", "prompt": "Put the characters in order to say 'I received the gift'.", "tokens": ["了", "收到", "我", "礼物"], "answer": "我收到了礼物" },
-    { "type": "listen", "audio": "使用", "pinyin": "shǐyòng", "prompt": "Listen and choose what you hear.", "options": ["使用", "世纪", "适合"], "answer": "使用" },
-    { "type": "choose", "prompt": "Which character means 'deep'?", "options": ["深", "省", "使"], "answer": "深" }
+    { "type": "listen", "audio": "使用", "pinyin": "shǐyòng", "prompt": "Listen and choose what you hear.", "options": ["世纪", "使用", "适合"], "answer": "使用" },
+    { "type": "choose", "prompt": "Which character means 'deep'?", "options": ["省", "使", "深"], "answer": "深" }
   ]
 }

@@ -319,8 +319,8 @@
       "type": "choose",
       "prompt": "Which word means \"pressure\"?",
       "options": [
-        "压力",
         "研究",
+        "压力",
         "盐"
       ],
       "answer": "压力"
@@ -331,9 +331,9 @@
       "pinyin": "yǎnjìng",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "眼镜",
         "演出",
-        "演员"
+        "演员",
+        "眼镜"
       ],
       "answer": "眼镜"
     },

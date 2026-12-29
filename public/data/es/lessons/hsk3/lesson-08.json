@@ -35,9 +35,9 @@
     { "hanzi": "像", "pinyin": "xiàng", "english": "parecerse a; ser como; aspecto; parecer", "example": { "hanzi": "他像他爸爸", "pinyin": "tā xiàng tā bàba", "english": "se parece a su padre" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 特别?", "options": ["especial", "biblioteca", "verano"], "answer": "especial" },
+    { "type": "choose", "prompt": "¿Qué significa 特别?", "options": ["biblioteca", "verano", "especial"], "answer": "especial" },
     { "type": "choose", "prompt": "¿Qué palabra significa «completar»?", "options": ["完成", "忘记", "提高"], "answer": "完成" },
-    { "type": "listen", "audio": "图书馆", "pinyin": "túshūguǎn", "prompt": "Escucha y elige lo que oyes.", "options": ["图书馆", "洗手间", "同事"], "answer": "图书馆" },
+    { "type": "listen", "audio": "图书馆", "pinyin": "túshūguǎn", "prompt": "Escucha y elige lo que oyes.", "options": ["洗手间", "图书馆", "同事"], "answer": "图书馆" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «estoy de acuerdo contigo».", "tokens": ["我", "同", "你", "意"], "answer": "我同意你" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «gira a la izquierda».", "tokens": ["转", "向", "左"], "answer": "向左转" },
-    { "type": "listen", "audio": "突然", "pinyin": "tūrán", "prompt": "Escucha y elige lo que oyes.", "options": ["突然", "特别", "头发"], "answer": "突然" },
+    { "type": "listen", "audio": "突然", "pinyin": "tūrán", "prompt": "Escucha y elige lo que oyes.", "options": ["特别", "头发", "突然"], "answer": "突然" },
     { "type": "choose", "prompt": "¿Qué carácter significa «pierna»?", "options": ["腿", "条", "位"], "answer": "腿" }
   ]
 }

@@ -21,8 +21,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 帮助 mean?", "options": ["help", "newspaper", "mistake"], "answer": "help" },
-    { "type": "choose", "prompt": "Which word means 'white'?", "options": ["白", "百", "别"], "answer": "白" },
-    { "type": "listen", "audio": "唱歌", "pinyin": "chànggē", "prompt": "Listen and choose what you hear.", "options": ["唱歌", "帮助", "报纸"], "answer": "唱歌" },
+    { "type": "choose", "prompt": "Which word means 'white'?", "options": ["百", "白", "别"], "answer": "白" },
+    { "type": "listen", "audio": "唱歌", "pinyin": "chànggē", "prompt": "Listen and choose what you hear.", "options": ["帮助", "报纸", "唱歌"], "answer": "唱歌" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -36,6 +36,6 @@
     { "type": "order", "prompt": "Make the phrase 'don't talk'.", "tokens": ["话", "别", "说"], "answer": "别说话" },
     { "type": "order", "prompt": "Put the characters in order to say 'go out'.", "tokens": ["去", "出"], "answer": "出去" },
     { "type": "listen", "audio": "从", "pinyin": "cóng", "prompt": "Listen and choose what you hear.", "options": ["从", "出", "穿"], "answer": "从" },
-    { "type": "choose", "prompt": "Which character means 'mistake'?", "options": ["长", "次", "错"], "answer": "错" }
+    { "type": "choose", "prompt": "Which character means 'mistake'?", "options": ["长", "错", "次"], "answer": "错" }
   ]
 }

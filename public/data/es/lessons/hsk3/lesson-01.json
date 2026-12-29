@@ -35,9 +35,9 @@
     { "hanzi": "层", "pinyin": "céng", "english": "piso; capa (clasificador)", "example": { "hanzi": "我住在三层", "pinyin": "wǒ zhù zài sān céng", "english": "vivo en el tercer piso" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 爱好?", "options": ["afición", "oficina", "nariz"], "answer": "afición" },
+    { "type": "choose", "prompt": "¿Qué significa 爱好?", "options": ["oficina", "nariz", "afición"], "answer": "afición" },
     { "type": "choose", "prompt": "¿Qué palabra significa «tranquilo»?", "options": ["安静", "北方", "菜单"], "answer": "安静" },
-    { "type": "listen", "audio": "比赛", "pinyin": "bǐsài", "prompt": "Escucha y elige lo que oyes.", "options": ["比赛", "帮忙", "冰箱"], "answer": "比赛" },
+    { "type": "listen", "audio": "比赛", "pinyin": "bǐsài", "prompt": "Escucha y elige lo que oyes.", "options": ["帮忙", "比赛", "冰箱"], "answer": "比赛" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «media manzana».", "tokens": ["苹", "果", "半", "个"], "answer": "半个苹果" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «estoy lleno».", "tokens": ["了", "我", "饱", "吃"], "answer": "我吃饱了" },
-    { "type": "listen", "audio": "必须", "pinyin": "bìxū", "prompt": "Escucha y elige lo que oyes.", "options": ["必须", "别人", "北方"], "answer": "必须" },
+    { "type": "listen", "audio": "必须", "pinyin": "bìxū", "prompt": "Escucha y elige lo que oyes.", "options": ["别人", "北方", "必须"], "answer": "必须" },
     { "type": "choose", "prompt": "¿Qué carácter significa «nariz»?", "options": ["鼻子", "包子", "草"], "answer": "鼻子" }
   ]
 }

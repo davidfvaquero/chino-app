@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "What does 浪费 mean?",
       "options": [
-        "waste",
         "romantic",
-        "tiger"
+        "tiger",
+        "waste"
       ],
       "answer": "waste"
     },
@@ -331,8 +331,8 @@
       "pinyin": "lǐjiě",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "理解",
         "力气",
+        "理解",
         "厉害"
       ],
       "answer": "理解"
@@ -385,9 +385,9 @@
       "pinyin": "liúlì",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "流利",
         "流行",
-        "旅行"
+        "旅行",
+        "流利"
       ],
       "answer": "流利"
     },

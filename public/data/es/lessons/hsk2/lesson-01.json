@@ -21,8 +21,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 帮助?", "options": ["ayuda", "periódico", "error"], "answer": "ayuda" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'blanco'?", "options": ["白", "百", "别"], "answer": "白" },
-    { "type": "listen", "audio": "唱歌", "pinyin": "chànggē", "prompt": "Escucha y elige lo que oyes.", "options": ["唱歌", "帮助", "报纸"], "answer": "唱歌" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'blanco'?", "options": ["百", "白", "别"], "answer": "白" },
+    { "type": "listen", "audio": "唱歌", "pinyin": "chànggē", "prompt": "Escucha y elige lo que oyes.", "options": ["帮助", "报纸", "唱歌"], "answer": "唱歌" },
     {
       "type": "match",
       "prompt": "Une cada palabra con su significado.",
@@ -36,6 +36,6 @@
     { "type": "order", "prompt": "Forma la frase 'no hables'.", "tokens": ["话", "别", "说"], "answer": "别说话" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'salir'.", "tokens": ["去", "出"], "answer": "出去" },
     { "type": "listen", "audio": "从", "pinyin": "cóng", "prompt": "Escucha y elige lo que oyes.", "options": ["从", "出", "穿"], "answer": "从" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'error'?", "options": ["长", "次", "错"], "answer": "错" }
+    { "type": "choose", "prompt": "¿Qué carácter significa 'error'?", "options": ["长", "错", "次"], "answer": "错" }
   ]
 }

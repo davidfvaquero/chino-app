@@ -18,6 +18,12 @@
  *   promptOf    fn       exercise -> prompt text. Default `ex.prompt ?? ''`.
  *   orderBody   fn       optional: (exercise, box, onContinue) for `order`.
  *   matchBody   fn       optional: (exercise, box, onContinue) for `match`.
+ *   optionSeed  fn       optional: exercise -> shuffle seed (lessons pass
+ *                        lesson id + question + attempt).
+ *
+ * The options of `choose`/`listen` are shuffled on every paint (the data keeps
+ * its own order); the seed makes the order reproducible and the right answer
+ * moves between attempts (src/learn/option-order.js).
  *
  * `h`/`t` still come from the app, so this stays a pure renderer: no storage,
  * no routing, no state.
@@ -27,6 +33,7 @@ import { t } from '../i18n.js';
 import { speak } from '../audio.js';
 import { pinyinHtml } from '../tone.js';
 import { gradeExercise, expectedAnswer } from './exercises.js';
+import { displayOptions } from './option-order.js';
 
 const HAN = /\p{Script=Han}/u;
 const HAN_RUN = /\p{Script=Han}+/gu;
@@ -127,10 +134,23 @@ export function finish(feedback, result, onContinue, config = {}) {
   }));
 }
 
+/** Paint count per exercise object, so screens without their own seed still rotate the order. */
+const paints = new WeakMap();
+
+/** Fallback shuffle seed: the exercise's own content plus how often it was shown. */
+function defaultOptionSeed(exercise) {
+  const trackable = exercise !== null && typeof exercise === 'object';
+  const key = `${exercise?.type ?? ''}|${exercise?.prompt ?? ''}|${exercise?.audio ?? ''}|${exercise?.answer ?? ''}`;
+  const attempt = ((trackable ? paints.get(exercise) : 0) ?? 0) + 1;
+  if (trackable) paints.set(exercise, attempt);
+  return `${key}#${attempt}`;
+}
+
 function choiceBody(exercise, box, onContinue, config = {}) {
   const feedback = feedbackBox(config);
   const options = h('div', { class: 'options' });
-  for (const option of exercise.options ?? []) {
+  const seed = config.optionSeed ? config.optionSeed(exercise) : defaultOptionSeed(exercise);
+  for (const option of displayOptions(exercise, seed)) {
     const value = String(option);
     const isHan = HAN.test(value);
     const reading = isHan ? pinyinForText(value, config.readings) : '';

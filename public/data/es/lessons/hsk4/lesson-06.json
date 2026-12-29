@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "¿Qué significa 号码?",
       "options": [
-        "número",
         "proceso",
+        "número",
         "océano"
       ],
       "answer": "número"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «arrepentirse»?",
       "options": [
-        "后悔",
         "厚",
-        "互相"
+        "互相",
+        "后悔"
       ],
       "answer": "后悔"
     },
@@ -384,8 +384,8 @@
       "pinyin": "hùliánwǎng",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "互联网",
         "互相",
+        "互联网",
         "护士"
       ],
       "answer": "互联网"
@@ -394,9 +394,9 @@
       "type": "choose",
       "prompt": "¿Qué carácter significa «caja»?",
       "options": [
-        "盒子",
         "号码",
-        "好处"
+        "好处",
+        "盒子"
       ],
       "answer": "盒子"
     }

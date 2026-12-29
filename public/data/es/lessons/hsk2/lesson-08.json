@@ -21,12 +21,12 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 完?", "options": ["terminar", "jugar", "noche"], "answer": "terminar" },
-    { "type": "choose", "prompt": "¿Qué palabra significa 'ir hacia (una dirección)'?", "options": ["往", "为什么", "问"], "answer": "往" },
-    { "type": "listen", "audio": "问题", "pinyin": "wèntí", "prompt": "Escucha y elige lo que oyes.", "options": ["问题", "西瓜", "希望"], "answer": "问题" },
+    { "type": "choose", "prompt": "¿Qué palabra significa 'ir hacia (una dirección)'?", "options": ["为什么", "往", "问"], "answer": "往" },
+    { "type": "listen", "audio": "问题", "pinyin": "wèntí", "prompt": "Escucha y elige lo que oyes.", "options": ["西瓜", "希望", "问题"], "answer": "问题" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "洗", "english": "lavar" }, { "hanzi": "小时", "english": "hora" }, { "hanzi": "笑", "english": "reír" }, { "hanzi": "新", "english": "nuevo" } ] },
     { "type": "order", "prompt": "Forma la frase 'terminado'.", "tokens": ["做", "完", "了"], "answer": "做完了" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'noche'.", "tokens": ["晚", "上"], "answer": "晚上" },
     { "type": "listen", "audio": "姓", "pinyin": "xìng", "prompt": "Escucha y elige lo que oyes.", "options": ["姓", "休息", "完"], "answer": "姓" },
-    { "type": "choose", "prompt": "¿Qué carácter significa 'descansar'?", "options": ["休息", "完", "玩"], "answer": "休息" }
+    { "type": "choose", "prompt": "¿Qué carácter significa 'descansar'?", "options": ["完", "休息", "玩"], "answer": "休息" }
   ]
 }

@@ -35,8 +35,8 @@
     { "hanzi": "其他", "pinyin": "qítā", "english": "other; else", "example": { "hanzi": "还有其他吗", "pinyin": "hái yǒu qítā ma", "english": "anything else?" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 马上 mean?", "options": ["right away", "on the horse", "horse"], "answer": "right away" },
-    { "type": "choose", "prompt": "Which word means 'bread'?", "options": ["面包", "米", "啤酒"], "answer": "面包" },
+    { "type": "choose", "prompt": "What does 马上 mean?", "options": ["on the horse", "right away", "horse"], "answer": "right away" },
+    { "type": "choose", "prompt": "Which word means 'bread'?", "options": ["米", "啤酒", "面包"], "answer": "面包" },
     { "type": "listen", "audio": "奶奶", "pinyin": "nǎinai", "prompt": "Listen and choose what you hear.", "options": ["奶奶", "南", "难"], "answer": "奶奶" },
     {
       "type": "match",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'I understand'.", "tokens": ["我", "明", "白"], "answer": "我明白" },
     { "type": "order", "prompt": "Put the characters in order to say 'buy bread'.", "tokens": ["面", "包", "买"], "answer": "买面包" },
-    { "type": "listen", "audio": "其实", "pinyin": "qíshí", "prompt": "Listen and choose what you hear.", "options": ["其实", "其他", "奇怪"], "answer": "其实" },
-    { "type": "choose", "prompt": "Which character means 'bird'?", "options": ["鸟", "马", "牛"], "answer": "鸟" }
+    { "type": "listen", "audio": "其实", "pinyin": "qíshí", "prompt": "Listen and choose what you hear.", "options": ["其他", "其实", "奇怪"], "answer": "其实" },
+    { "type": "choose", "prompt": "Which character means 'bird'?", "options": ["马", "牛", "鸟"], "answer": "鸟" }
   ]
 }

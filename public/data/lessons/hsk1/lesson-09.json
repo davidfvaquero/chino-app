@@ -21,7 +21,7 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 学习 mean?", "options": ["to teach", "to study", "to play"], "answer": "to study" },
-    { "type": "choose", "prompt": "Which word means 'doctor'?", "options": ["老师", "医生", "学生"], "answer": "医生" },
+    { "type": "choose", "prompt": "Which word means 'doctor'?", "options": ["老师", "学生", "医生"], "answer": "医生" },
     { "type": "listen", "audio": "写字", "pinyin": "xiě zì", "prompt": "Listen and choose what you hear.", "options": ["写字", "睡觉", "谢谢"], "answer": "写字" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [
       { "hanzi": "学生", "english": "student" },
@@ -30,8 +30,8 @@
       { "hanzi": "医生", "english": "doctor" }
     ]},
     { "type": "order", "prompt": "Make the phrase 'study Chinese'.", "tokens": ["中文", "学习"], "answer": "学习中文" },
-    { "type": "listen", "audio": "医院", "pinyin": "yīyuàn", "prompt": "Listen and choose what you hear.", "options": ["医院", "医生", "椅子"], "answer": "医院" },
-    { "type": "choose", "prompt": "What does 一点儿 mean?", "options": ["a lot", "a bit / a few", "many"], "answer": "a bit / a few" },
+    { "type": "listen", "audio": "医院", "pinyin": "yīyuàn", "prompt": "Listen and choose what you hear.", "options": ["医生", "医院", "椅子"], "answer": "医院" },
+    { "type": "choose", "prompt": "What does 一点儿 mean?", "options": ["a lot", "many", "a bit / a few"], "answer": "a bit / a few" },
     { "type": "order", "prompt": "Put the characters in order to say 'buy clothes'.", "tokens": ["衣服", "买"], "answer": "买衣服" }
   ]
 }

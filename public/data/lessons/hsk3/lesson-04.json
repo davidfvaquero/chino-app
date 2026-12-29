@@ -35,9 +35,9 @@
     { "hanzi": "街道", "pinyin": "jiēdào", "english": "street", "example": { "hanzi": "这条街道很宽", "pinyin": "zhè tiáo jiēdào hěn kuān", "english": "this street is very wide" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 护照 mean?", "options": ["passport", "meeting", "street"], "answer": "passport" },
+    { "type": "choose", "prompt": "What does 护照 mean?", "options": ["meeting", "street", "passport"], "answer": "passport" },
     { "type": "choose", "prompt": "Which word means 'to welcome'?", "options": ["欢迎", "环境", "换"], "answer": "欢迎" },
-    { "type": "listen", "audio": "街道", "pinyin": "jiēdào", "prompt": "Listen and choose what you hear.", "options": ["街道", "接", "教"], "answer": "街道" },
+    { "type": "listen", "audio": "街道", "pinyin": "jiēdào", "prompt": "Listen and choose what you hear.", "options": ["接", "街道", "教"], "answer": "街道" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'wish you health'.", "tokens": ["健康", "你", "祝"], "answer": "祝你健康" },
     { "type": "order", "prompt": "Put the characters in order to say 'I'll go pick you up'.", "tokens": ["去", "我", "你", "接"], "answer": "我去接你" },
-    { "type": "listen", "audio": "几乎", "pinyin": "jīhū", "prompt": "Listen and choose what you hear.", "options": ["几乎", "机会", "极"], "answer": "几乎" },
+    { "type": "listen", "audio": "几乎", "pinyin": "jīhū", "prompt": "Listen and choose what you hear.", "options": ["机会", "极", "几乎"], "answer": "几乎" },
     { "type": "choose", "prompt": "Which character means 'foot'?", "options": ["脚", "角", "接"], "answer": "脚" }
   ]
 }

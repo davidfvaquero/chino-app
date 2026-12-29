@@ -159,9 +159,9 @@
       "type": "choose",
       "prompt": "What does 雪 mean?",
       "options": [
-        "snow",
         "color",
-        "eye"
+        "eye",
+        "snow"
       ],
       "answer": "snow"
     },
@@ -181,8 +181,8 @@
       "pinyin": "yě",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "也",
         "一起",
+        "也",
         "一下"
       ],
       "answer": "也"
@@ -233,9 +233,9 @@
       "pinyin": "yīn",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "阴",
         "游泳",
-        "雪"
+        "雪",
+        "阴"
       ],
       "answer": "阴"
     },

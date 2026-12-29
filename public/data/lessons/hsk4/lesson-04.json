@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "What does 堵车 mean?",
       "options": [
-        "traffic jam",
         "stomach",
-        "text message"
+        "text message",
+        "traffic jam"
       ],
       "answer": "traffic jam"
     },
@@ -331,8 +331,8 @@
       "pinyin": "fàngqì",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "放弃",
         "放松",
+        "放弃",
         "放暑假"
       ],
       "answer": "放弃"
@@ -384,9 +384,9 @@
       "pinyin": "fānyì",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "翻译",
         "发展",
-        "发生"
+        "发生",
+        "翻译"
       ],
       "answer": "翻译"
     },

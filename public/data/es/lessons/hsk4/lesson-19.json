@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "¿Qué significa 允许?",
       "options": [
-        "permitir",
         "revista",
+        "permitir",
         "temporal"
       ],
       "answer": "permitir"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «valer la pena»?",
       "options": [
-        "值得",
         "正确",
-        "职业"
+        "职业",
+        "值得"
       ],
       "answer": "值得"
     },
@@ -343,8 +343,8 @@
       "pinyin": "zhíyè",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "职业",
         "植物",
+        "职业",
         "只要"
       ],
       "answer": "职业"

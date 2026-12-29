@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "¿Qué significa 首都?",
       "options": [
-        "capital (ciudad)",
         "ingresos",
+        "capital (ciudad)",
         "actitud"
       ],
       "answer": "capital (ciudad)"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "¿Qué palabra significa «máster»?",
       "options": [
-        "硕士",
         "售货员",
-        "数量"
+        "数量",
+        "硕士"
       ],
       "answer": "硕士"
     },
@@ -386,8 +386,8 @@
       "pinyin": "tán gāngqín",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "弹钢琴",
         "谈",
+        "弹钢琴",
         "台"
       ],
       "answer": "弹钢琴"
@@ -396,9 +396,9 @@
       "type": "choose",
       "prompt": "¿Qué carácter significa «todo»?",
       "options": [
-        "所有",
         "随便",
-        "随着"
+        "随着",
+        "所有"
       ],
       "answer": "所有"
     }

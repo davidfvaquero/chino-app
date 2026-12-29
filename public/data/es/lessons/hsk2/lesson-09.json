@@ -20,13 +20,13 @@
     { "hanzi": "游泳", "pinyin": "yóuyǒng", "english": "nadar", "example": { "hanzi": "去游泳", "pinyin": "qù yóuyǒng", "english": "ir a nadar" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 雪?", "options": ["nieve", "color", "ojo"], "answer": "nieve" },
+    { "type": "choose", "prompt": "¿Qué significa 雪?", "options": ["color", "ojo", "nieve"], "answer": "nieve" },
     { "type": "choose", "prompt": "¿Qué palabra significa 'cordero'?", "options": ["羊肉", "药", "要"], "answer": "羊肉" },
-    { "type": "listen", "audio": "也", "pinyin": "yě", "prompt": "Escucha y elige lo que oyes.", "options": ["也", "一起", "一下"], "answer": "也" },
+    { "type": "listen", "audio": "也", "pinyin": "yě", "prompt": "Escucha y elige lo que oyes.", "options": ["一起", "也", "一下"], "answer": "也" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "已经", "english": "ya" }, { "hanzi": "意思", "english": "significado" }, { "hanzi": "因为", "english": "porque" }, { "hanzi": "所以", "english": "así que" } ] },
     { "type": "order", "prompt": "Forma la frase 'nevando'.", "tokens": ["下", "雪"], "answer": "下雪" },
     { "type": "order", "prompt": "Pon los caracteres en orden para decir 'color'.", "tokens": ["颜", "色"], "answer": "颜色" },
-    { "type": "listen", "audio": "阴", "pinyin": "yīn", "prompt": "Escucha y elige lo que oyes.", "options": ["阴", "游泳", "雪"], "answer": "阴" },
+    { "type": "listen", "audio": "阴", "pinyin": "yīn", "prompt": "Escucha y elige lo que oyes.", "options": ["游泳", "雪", "阴"], "answer": "阴" },
     { "type": "choose", "prompt": "¿Qué carácter significa 'nadar'?", "options": ["游泳", "雪", "颜色"], "answer": "游泳" }
   ]
 }

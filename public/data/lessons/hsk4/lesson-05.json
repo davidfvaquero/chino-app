@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "What does 付款 mean?",
       "options": [
-        "to pay",
         "responsible for",
+        "to pay",
         "photocopy"
       ],
       "answer": "to pay"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "Which word means 'highway'?",
       "options": [
-        "高速公路",
         "公里",
-        "功夫"
+        "功夫",
+        "高速公路"
       ],
       "answer": "高速公路"
     },
@@ -383,8 +383,8 @@
       "pinyin": "gǔlì",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "鼓励",
         "估计",
+        "鼓励",
         "故意"
       ],
       "answer": "鼓励"
@@ -393,9 +393,9 @@
       "type": "choose",
       "prompt": "Which character means 'crucial/key'?",
       "options": [
-        "关键",
         "挂",
-        "顾客"
+        "顾客",
+        "关键"
       ],
       "answer": "关键"
     }

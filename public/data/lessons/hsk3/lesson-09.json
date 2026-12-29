@@ -36,8 +36,8 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 需要 mean?", "options": ["to need", "to choose", "to meet"], "answer": "to need" },
-    { "type": "choose", "prompt": "Which word means 'credit card'?", "options": ["信用卡", "行李箱", "熊猫"], "answer": "信用卡" },
-    { "type": "listen", "audio": "新闻", "pinyin": "xīnwén", "prompt": "Listen and choose what you hear.", "options": ["新闻", "新鲜", "信用卡"], "answer": "新闻" },
+    { "type": "choose", "prompt": "Which word means 'credit card'?", "options": ["行李箱", "信用卡", "熊猫"], "answer": "信用卡" },
+    { "type": "listen", "audio": "新闻", "pinyin": "xīnwén", "prompt": "Listen and choose what you hear.", "options": ["新鲜", "信用卡", "新闻"], "answer": "新闻" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -51,6 +51,6 @@
     { "type": "order", "prompt": "Make the phrase 'I need help'.", "tokens": ["帮助", "我", "需要"], "answer": "我需要帮助" },
     { "type": "order", "prompt": "Put the characters in order to say 'wait a moment'.", "tokens": ["等", "儿", "会", "一"], "answer": "等一会儿" },
     { "type": "listen", "audio": "应该", "pinyin": "yīnggāi", "prompt": "Listen and choose what you hear.", "options": ["应该", "影响", "用"], "answer": "应该" },
-    { "type": "choose", "prompt": "Which word means 'famous'?", "options": ["有名", "音乐", "一般"], "answer": "有名" }
+    { "type": "choose", "prompt": "Which word means 'famous'?", "options": ["音乐", "有名", "一般"], "answer": "有名" }
   ]
 }

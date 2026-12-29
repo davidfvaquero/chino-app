@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "¿Qué significa 浪费?",
       "options": [
-        "desperdiciar",
         "romántico",
-        "tigre"
+        "tigre",
+        "desperdiciar"
       ],
       "answer": "desperdiciar"
     },
@@ -331,8 +331,8 @@
       "pinyin": "lǐjiě",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "理解",
         "力气",
+        "理解",
         "厉害"
       ],
       "answer": "理解"
@@ -385,9 +385,9 @@
       "pinyin": "liúlì",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "流利",
         "流行",
-        "旅行"
+        "旅行",
+        "流利"
       ],
       "answer": "流利"
     },

@@ -309,8 +309,8 @@
       "type": "choose",
       "prompt": "What does 允许 mean?",
       "options": [
-        "to permit",
         "magazine",
+        "to permit",
         "temporary"
       ],
       "answer": "to permit"
@@ -319,9 +319,9 @@
       "type": "choose",
       "prompt": "Which word means \"to be worth\"?",
       "options": [
-        "值得",
         "正确",
-        "职业"
+        "职业",
+        "值得"
       ],
       "answer": "值得"
     },
@@ -343,8 +343,8 @@
       "pinyin": "zhíyè",
       "prompt": "Listen and choose what you hear.",
       "options": [
-        "职业",
         "植物",
+        "职业",
         "只要"
       ],
       "answer": "职业"

@@ -189,9 +189,20 @@ async function playLessonsToResult(container, navigate) {
   clickNext(container); // intro -> vocabulary
   clickNext(container); // vocabulary -> exercises
 
+  // The first choice question is answered wrong (so there is something to
+  // review) and the rest right; the options are shuffled, so pick by value.
+  let answeredOnce = false;
   for (const exercise of LESSON.exercises) {
     if (exercise.type === 'choose' || exercise.type === 'listen') {
-      withClass(container, 'btn', 'option')[0].click();
+      const options = withClass(container, 'btn', 'option');
+      const right = options.find((button) => button.dataset.value === exercise.answer);
+      const wrong = options.find((button) => button.dataset.value !== exercise.answer);
+      assert.ok(right, `${exercise.prompt}: the answer is on screen`);
+      if (answeredOnce) right.click();
+      else {
+        answeredOnce = true;
+        wrong.click();
+      }
     } else if (exercise.type === 'match') {
       for (const pair of exercise.pairs) {
         const left = descendants(container).find((n) => n.dataset.hanzi === pair.hanzi);
@@ -318,7 +329,12 @@ test('lessons: the result screen shows the score, a live region and "review what
     assert.ok(status, 'the result exposes a status element');
     assert.equal(status.getAttribute('role'), 'status');
     assert.equal(status.getAttribute('aria-live'), 'polite');
-    assert.equal(status.textContent, `Lesson completeYou got 4 of ${LESSON.exercises.length} right.`);
+    // One choice answered wrong, the order exercise left unchecked, everything
+    // else right — the same flow, independent of the (shuffled) option order.
+    const choiceCount = LESSON.exercises.filter((exercise) => exercise.type === 'choose' || exercise.type === 'listen').length;
+    const matchCount = LESSON.exercises.filter((exercise) => exercise.type === 'match').length;
+    const expectedScore = choiceCount - 1 + matchCount;
+    assert.equal(status.textContent, `Lesson completeYou got ${expectedScore} of ${LESSON.exercises.length} right.`);
 
     const reviewMissed = byText(container, 'Review what I missed');
     assert.ok(reviewMissed, 'the "review what I missed" button is offered when there are misses');

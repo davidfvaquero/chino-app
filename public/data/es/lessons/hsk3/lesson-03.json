@@ -35,8 +35,8 @@
     { "hanzi": "过去", "pinyin": "guòqù", "english": "en el pasado; antes", "example": { "hanzi": "过去我很忙", "pinyin": "guòqù wǒ hěn máng", "english": "antes estaba muy ocupado" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 复习?", "options": ["repasar", "descubrir", "poner"], "answer": "repasar" },
-    { "type": "choose", "prompt": "¿Qué palabra significa «cómodo»?", "options": ["方便", "放心", "附近"], "answer": "方便" },
+    { "type": "choose", "prompt": "¿Qué significa 复习?", "options": ["descubrir", "repasar", "poner"], "answer": "repasar" },
+    { "type": "choose", "prompt": "¿Qué palabra significa «cómodo»?", "options": ["放心", "附近", "方便"], "answer": "方便" },
     { "type": "listen", "audio": "公园", "pinyin": "gōngyuán", "prompt": "Escucha y elige lo que oyes.", "options": ["公园", "故事", "公斤"], "answer": "公园" },
     {
       "type": "match",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Forma la frase «me he resfriado».", "tokens": ["我", "了", "感冒"], "answer": "我感冒了" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «cuenta un cuento».", "tokens": ["个", "讲", "故", "事"], "answer": "讲个故事" },
-    { "type": "listen", "audio": "关心", "pinyin": "guānxīn", "prompt": "Escucha y elige lo que oyes.", "options": ["关心", "关系", "关于"], "answer": "关心" },
-    { "type": "choose", "prompt": "¿Qué carácter significa «oreja»?", "options": ["耳朵", "发", "放"], "answer": "耳朵" }
+    { "type": "listen", "audio": "关心", "pinyin": "guānxīn", "prompt": "Escucha y elige lo que oyes.", "options": ["关系", "关心", "关于"], "answer": "关心" },
+    { "type": "choose", "prompt": "¿Qué carácter significa «oreja»?", "options": ["发", "放", "耳朵"], "answer": "耳朵" }
   ]
 }

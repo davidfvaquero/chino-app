@@ -20,13 +20,13 @@
     { "hanzi": "牛奶", "pinyin": "niúnǎi", "english": "milk", "example": { "hanzi": "喝牛奶", "pinyin": "hē niúnǎi", "english": "drink milk" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 妹妹 mean?", "options": ["older sister", "younger sister", "mother"], "answer": "younger sister" },
-    { "type": "choose", "prompt": "Which word means 'milk'?", "options": ["面条", "牛奶", "咖啡"], "answer": "牛奶" },
-    { "type": "listen", "audio": "旅游", "pinyin": "lǚyóu", "prompt": "Listen and choose what you hear.", "options": ["旅游", "路", "离"], "answer": "旅游" },
+    { "type": "choose", "prompt": "What does 妹妹 mean?", "options": ["older sister", "mother", "younger sister"], "answer": "younger sister" },
+    { "type": "choose", "prompt": "Which word means 'milk'?", "options": ["牛奶", "面条", "咖啡"], "answer": "牛奶" },
+    { "type": "listen", "audio": "旅游", "pinyin": "lǚyóu", "prompt": "Listen and choose what you hear.", "options": ["路", "旅游", "离"], "answer": "旅游" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [ { "hanzi": "慢", "english": "slow" }, { "hanzi": "忙", "english": "busy" }, { "hanzi": "门", "english": "door" }, { "hanzi": "您", "english": "you (polite)" } ] },
     { "type": "order", "prompt": "Make the phrase 'every day'.", "tokens": ["天", "每"], "answer": "每天" },
     { "type": "order", "prompt": "Put the characters in order to say 'eat noodles'.", "tokens": ["条", "面", "吃"], "answer": "吃面条" },
-    { "type": "listen", "audio": "两", "pinyin": "liǎng", "prompt": "Listen and choose what you hear.", "options": ["两", "零", "离"], "answer": "两" },
-    { "type": "choose", "prompt": "Which character means 'slow'?", "options": ["忙", "慢", "每"], "answer": "慢" }
+    { "type": "listen", "audio": "两", "pinyin": "liǎng", "prompt": "Listen and choose what you hear.", "options": ["零", "离", "两"], "answer": "两" },
+    { "type": "choose", "prompt": "Which character means 'slow'?", "options": ["慢", "忙", "每"], "answer": "慢" }
   ]
 }

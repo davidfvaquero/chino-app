@@ -309,9 +309,9 @@
       "type": "choose",
       "prompt": "¿Qué significa 拒绝?",
       "options": [
-        "rechazar",
         "distancia",
-        "reunión"
+        "reunión",
+        "rechazar"
       ],
       "answer": "rechazar"
     },
@@ -331,8 +331,8 @@
       "pinyin": "kāixīn",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "开心",
         "科学",
+        "开心",
         "咳嗽"
       ],
       "answer": "开心"
@@ -387,9 +387,9 @@
       "pinyin": "kuàngquánshuǐ",
       "prompt": "Escucha y elige lo que oyes.",
       "options": [
-        "矿泉水",
         "困难",
-        "垃圾桶"
+        "垃圾桶",
+        "矿泉水"
       ],
       "answer": "矿泉水"
     },

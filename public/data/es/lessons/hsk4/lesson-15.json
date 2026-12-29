@@ -35,13 +35,13 @@
     { "hanzi": "味道", "pinyin": "wèidao", "english": "sabor; gusto", "example": { "hanzi": "这菜味道很好", "pinyin": "zhè cài wèidao hěn hǎo", "english": "este plato sabe muy bien" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "¿Qué significa 提供?", "options": ["proporcionar", "discutir", "posponer"], "answer": "proporcionar" },
+    { "type": "choose", "prompt": "¿Qué significa 提供?", "options": ["discutir", "posponer", "proporcionar"], "answer": "proporcionar" },
     { "type": "choose", "prompt": "¿Qué palabra significa «tenis»?", "options": ["网球", "网站", "味道"], "answer": "网球" },
-    { "type": "listen", "audio": "卫生间", "pinyin": "wèishēngjiān", "prompt": "Escucha y elige lo que oyes.", "options": ["卫生间", "味道", "完全"], "answer": "卫生间" },
+    { "type": "listen", "audio": "卫生间", "pinyin": "wèishēngjiān", "prompt": "Escucha y elige lo que oyes.", "options": ["味道", "卫生间", "完全"], "answer": "卫生间" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [ { "hanzi": "推迟", "english": "posponer" }, { "hanzi": "危险", "english": "peligroso" }, { "hanzi": "袜子", "english": "calcetines" }, { "hanzi": "提醒", "english": "recordar" } ] },
     { "type": "order", "prompt": "Forma la frase «ponerse los calcetines».", "tokens": ["上", "袜子", "穿"], "answer": "穿上袜子" },
     { "type": "order", "prompt": "Ordena los caracteres para decir «gracias por recordármelo».", "tokens": ["提醒", "谢", "谢"], "answer": "谢谢提醒" },
-    { "type": "listen", "audio": "讨论", "pinyin": "tǎolùn", "prompt": "Escucha y elige lo que oyes.", "options": ["讨论", "讨厌", "特点"], "answer": "讨论" },
+    { "type": "listen", "audio": "讨论", "pinyin": "tǎolùn", "prompt": "Escucha y elige lo que oyes.", "options": ["讨厌", "特点", "讨论"], "answer": "讨论" },
     { "type": "choose", "prompt": "¿Qué carácter significa «sopa»?", "options": ["汤", "糖", "躺"], "answer": "汤" }
   ]
 }

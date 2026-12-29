@@ -21,7 +21,7 @@
   ],
   "exercises": [
     { "type": "choose", "prompt": "What does 书 mean?", "options": ["water", "book", "fruit"], "answer": "book" },
-    { "type": "choose", "prompt": "Which word means 'who'?", "options": ["什么", "谁", "怎么"], "answer": "谁" },
+    { "type": "choose", "prompt": "Which word means 'who'?", "options": ["什么", "怎么", "谁"], "answer": "谁" },
     { "type": "listen", "audio": "睡觉", "pinyin": "shuì jiào", "prompt": "Listen and choose what you hear.", "options": ["睡觉", "说书", "水果"], "answer": "睡觉" },
     { "type": "match", "prompt": "Match each word to its meaning.", "pairs": [
       { "hanzi": "是", "english": "be; is" },
@@ -30,8 +30,8 @@
       { "hanzi": "岁", "english": "years old" }
     ]},
     { "type": "order", "prompt": "Make the phrase 'read a book'.", "tokens": ["书", "看"], "answer": "看书" },
-    { "type": "listen", "audio": "他是老师", "pinyin": "tā shì lǎoshī", "prompt": "Listen and choose what you hear.", "options": ["他是老师", "她是学生", "他是学生"], "answer": "他是老师" },
-    { "type": "choose", "prompt": "What does 什么 mean?", "options": ["who", "what", "where"], "answer": "what" },
+    { "type": "listen", "audio": "他是老师", "pinyin": "tā shì lǎoshī", "prompt": "Listen and choose what you hear.", "options": ["她是学生", "他是老师", "他是学生"], "answer": "他是老师" },
+    { "type": "choose", "prompt": "What does 什么 mean?", "options": ["who", "where", "what"], "answer": "what" },
     { "type": "order", "prompt": "Put the characters in order to say 'drink water'.", "tokens": ["水", "喝"], "answer": "喝水" }
   ]
 }

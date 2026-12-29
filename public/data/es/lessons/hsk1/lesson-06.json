@@ -22,7 +22,7 @@
   "exercises": [
     { "type": "choose", "prompt": "¿Qué significa 朋友?", "options": ["amigo", "enemigo", "desconocido"], "answer": "amigo" },
     { "type": "choose", "prompt": "¿Qué palabra significa «manzana»?", "options": ["香蕉", "苹果", "西瓜"], "answer": "苹果" },
-    { "type": "listen", "audio": "请坐", "pinyin": "qǐng zuò", "prompt": "Escucha y elige lo que oyes.", "options": ["请坐", "去坐", "请走"], "answer": "请坐" },
+    { "type": "listen", "audio": "请坐", "pinyin": "qǐng zuò", "prompt": "Escucha y elige lo que oyes.", "options": ["去坐", "请走", "请坐"], "answer": "请坐" },
     { "type": "match", "prompt": "Une cada palabra con su significado.", "pairs": [
       { "hanzi": "去", "english": "ir" },
       { "hanzi": "钱", "english": "dinero" },

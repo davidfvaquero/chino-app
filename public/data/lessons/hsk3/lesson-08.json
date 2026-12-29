@@ -35,9 +35,9 @@
     { "hanzi": "像", "pinyin": "xiàng", "english": "be like; resemble; appearance; appear", "example": { "hanzi": "他像他爸爸", "pinyin": "tā xiàng tā bàba", "english": "he looks like his father" } }
   ],
   "exercises": [
-    { "type": "choose", "prompt": "What does 特别 mean?", "options": ["special", "library", "summer"], "answer": "special" },
+    { "type": "choose", "prompt": "What does 特别 mean?", "options": ["library", "summer", "special"], "answer": "special" },
     { "type": "choose", "prompt": "Which word means 'to complete'?", "options": ["完成", "忘记", "提高"], "answer": "完成" },
-    { "type": "listen", "audio": "图书馆", "pinyin": "túshūguǎn", "prompt": "Listen and choose what you hear.", "options": ["图书馆", "洗手间", "同事"], "answer": "图书馆" },
+    { "type": "listen", "audio": "图书馆", "pinyin": "túshūguǎn", "prompt": "Listen and choose what you hear.", "options": ["洗手间", "图书馆", "同事"], "answer": "图书馆" },
     {
       "type": "match",
       "prompt": "Match each word to its meaning.",
@@ -50,7 +50,7 @@
     },
     { "type": "order", "prompt": "Make the phrase 'I agree with you'.", "tokens": ["我", "同", "你", "意"], "answer": "我同意你" },
     { "type": "order", "prompt": "Put the characters in order to say 'turn left'.", "tokens": ["转", "向", "左"], "answer": "向左转" },
-    { "type": "listen", "audio": "突然", "pinyin": "tūrán", "prompt": "Listen and choose what you hear.", "options": ["突然", "特别", "头发"], "answer": "突然" },
+    { "type": "listen", "audio": "突然", "pinyin": "tūrán", "prompt": "Listen and choose what you hear.", "options": ["特别", "头发", "突然"], "answer": "突然" },
     { "type": "choose", "prompt": "Which character means 'leg'?", "options": ["腿", "条", "位"], "answer": "腿" }
   ]
 }
