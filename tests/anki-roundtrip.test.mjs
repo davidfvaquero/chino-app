@@ -348,6 +348,42 @@ test('two reviews in the same millisecond keep their exact timestamps after a ro
   }
 });
 
+test('two collections with the same mid export separate note types, not one', async () => {
+  const at = localTime(2026, 11, 29, 19, 0, 0);
+  const model = (qfmt, afmt, field) => ({
+    500: { id: 500, name: `Tipo ${qfmt}`, kind: 'normal', fields: [{ name: field, ord: 0 }], templates: [{ name: 'Card 1', ord: 0, qfmt, afmt }], css: '' },
+  });
+  const collection = (id, guid, field, qfmt, afmt) => ({
+    id, name: id, models: model(qfmt, afmt, field),
+    notes: [{ id: 1, guid, mid: 500, mod: 1, tags: [], fields: ['texto'] }],
+    revlog: [], decks: [],
+  });
+  const recordA = collection('cA', 'guid-a', 'Front', '<b>{{Front}}</b>', 'A:{{Front}}');
+  const recordB = collection('cB', 'guid-b', 'Back', '<i>{{Back}}</i>', 'B:{{Back}}');
+  const cards = [
+    { ...makeCard({ id: 'a', hanzi: '甲' }, at), anki: { collectionId: 'cA', noteGuid: 'guid-a', ord: 0, cardId: 7001, modelId: 500 }, deckName: 'cA' },
+    { ...makeCard({ id: 'b', hanzi: '乙' }, at), anki: { collectionId: 'cB', noteGuid: 'guid-b', ord: 0, cardId: 7002, modelId: 500 }, deckName: 'cB' },
+  ];
+  const media = { listCollections: async () => [recordA, recordB], getBlob: async () => null };
+  const exported = await exportPackage({ cards, media, now: at + 1000 });
+  const reread = await readAnkiPackage(exported.bytes);
+  assert.equal(reread.ok, true);
+  assert.equal(reread.notes.length, 2);
+  const [noteA, noteB] = ['guid-a', 'guid-b'].map((guid) => reread.notes.find((note) => note.guid === guid));
+  assert.notEqual(noteA.mid, noteB.mid, 'each collection keeps its own note type');
+  const face = (note) => {
+    const model2 = reread.models.find((entry) => entry.id === note.mid);
+    const model3 = { type: 0, flds: model2.fields, tmpls: model2.templates };
+    const note3 = { flds: note.fields, tags: note.tags, deckName: '' };
+    return `${renderNote({ model: model3, note: note3, side: 'front' }).html} ${renderNote({ model: model3, note: note3, side: 'back' }).html}`;
+  };
+  // Both faces, not just the card count: A is bold, B is italic.
+  assert.match(face(noteA), /<b>texto<\/b>/);
+  assert.match(face(noteA), /A:texto/);
+  assert.match(face(noteB), /<i>texto<\/i>/);
+  assert.match(face(noteB), /B:texto/);
+});
+
 test('a phrase whose only meaning is Spanish keeps it after export and reimport', async () => {
   const at = localTime(2026, 11, 29, 18, 0, 0);
   const base = makeCard(

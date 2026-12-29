@@ -174,6 +174,26 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
   // collections can share the numeric Anki ids they came with.
   const usedCardIds = new Set();
   const usedNoteIds = new Set();
+  // Two collections may use the SAME numeric `mid` for different note types.
+  // The output model ids are chosen per (collection, mid) pair; only models
+  // with identical fields and templates share one output id.
+  const modelOut = new Map(); // `${collectionId}:${mid}` -> output mid
+  const modelSig = new Map(); // output mid -> signature
+  const signatureOf = (model) => JSON.stringify({ kind: model?.kind ?? 'normal', fields: model?.fields ?? [], templates: model?.templates ?? [], css: model?.css ?? '' });
+  const outputModelId = (collectionId, mid, model) => {
+    const key = `${collectionId}:${mid}`;
+    if (modelOut.has(key)) return modelOut.get(key);
+    const signature = signatureOf(model);
+    let out = mid;
+    if (modelSig.has(out) && modelSig.get(out) !== signature) {
+      out = hashId(`model:${collectionId}:${mid}`, 13);
+      while (modelSig.has(out) && modelSig.get(out) !== signature) out = nextFreeId(out);
+    }
+    modelSig.set(out, signature);
+    modelOut.set(key, out);
+    if (!models.has(out)) models.set(out, modelJson({ ...model, id: out }));
+    return out;
+  };
   const nextFreeId = (id) => (id >= 2_000_000_000 ? 2 : id + 1);
   const uniqueCardId = (candidate, card) => {
     let id = Number.isFinite(candidate) && candidate > 0 ? candidate : hashId(`card:${card.id}`, 11);
@@ -205,9 +225,9 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
     if (collection && card.anki?.noteGuid) {
       guid = card.anki.noteGuid;
       const note = (collection.notes ?? []).find((entry) => entry.guid === guid);
-      mid = Number(note?.mid ?? card.anki.modelId ?? SYNTH_MODEL_ID);
-      const model = collection.models?.[mid] ?? Object.values(collection.models ?? {}).find((m) => Number(m.id) === mid);
-      if (model && !models.has(mid)) models.set(mid, modelJson({ ...model, id: mid }));
+      const sourceMid = Number(note?.mid ?? card.anki.modelId ?? SYNTH_MODEL_ID);
+      const model = collection.models?.[sourceMid] ?? Object.values(collection.models ?? {}).find((m) => Number(m.id) === sourceMid);
+      mid = model ? outputModelId(collectionId, sourceMid, model) : sourceMid;
       if (note) {
         noteFields = note.fields;
       } else {
