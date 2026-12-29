@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeRecord, mergeAll, recordKey, SYNC_STORES, mergeProgressList } from '../src/sync/merge.js';
+import { mergeRecord, mergeAll, recordKey, SYNC_STORES, mergeProgressList, canonical } from '../src/sync/merge.js';
 
 const blob = (over = {}) => ({ store: 'settings', key: 'theme', value: 'light', updated_at: 100, deleted: false, ...over });
 const card = (reviews, updated_at, key = 'd1') => ({
@@ -138,4 +138,24 @@ test('mergeProgressList de-duplicates equal entries and is order-independent', (
   assert.deepEqual(mergeProgressList([a1, b1], [a1]), mergeProgressList([a1], [a1, b1]));
   assert.deepEqual(mergeProgressList([a1], [b1]), [a1, b1]);
   assert.deepEqual(mergeProgressList([b1], [a1]), [a1, b1], 'same result either direction');
+});
+
+// --------------------------------------------------------------------------
+// M9 (REVIEW-thermo-cuentas-ronda-3): one way to compare values. `canonical`
+// lives in the merge, ignores jsonb key order, and is what de-duplicates lists.
+// --------------------------------------------------------------------------
+
+test('canonical compara valores sin depender del orden de claves', () => {
+  assert.equal(canonical({ a: 1, b: [2, { c: 3, d: 4 }] }), canonical({ b: [2, { d: 4, c: 3 }], a: 1 }));
+  assert.notEqual(canonical({ a: 1 }), canonical({ a: 2 }));
+  assert.equal(canonical(null), 'null');
+  assert.equal(canonical(7), '7');
+});
+
+test('mergeProgressList trata como duplicada la misma entrada con las claves en otro orden', () => {
+  const a1 = { date: '2026-12-01T10:00:00.000Z', level: 2 };
+  const sameButReordered = { level: 2, date: '2026-12-01T10:00:00.000Z' };
+  const merged = mergeProgressList([a1], [sameButReordered]);
+  assert.equal(merged.length, 1, 'jsonb puede devolver las claves en otro orden');
+  assert.equal(merged[0].level, 2);
 });

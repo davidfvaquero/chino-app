@@ -31,7 +31,7 @@
  */
 import storage, { onWrite } from '../storage.js';
 import { SYNC_CONFIG, isConfigured } from './config.js';
-import { SYNC_STORES, mergeAll } from './merge.js';
+import { SYNC_STORES, mergeAll, canonical } from './merge.js';
 import { isSecret } from '../secrets.js';
 import { apiBase } from './http.js';
 import { createSession, SESSION_KEY, GUEST_KEY } from '../auth/session.js';
@@ -47,19 +47,6 @@ export const SEP = '\u0000';
 const idOf = (store, key) => `${store}${SEP}${key}`;
 const emptyState = () => ({ updatedAt: {}, deleted: {}, lastSync: null, queue: [] });
 const NOT_CONFIGURED = { ok: false, reason: 'not-configured' };
-
-/**
- * JSON with object keys sorted. The server stores `value` as Postgres `jsonb`,
- * which does NOT keep key order, so a plain `JSON.stringify` would call every
- * pulled row different and re-upload it on every sync.
- */
-const canonical = (value) => {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-};
 
 /**
  * The queue is the set of keys with an unsynced local change (REVIEW-

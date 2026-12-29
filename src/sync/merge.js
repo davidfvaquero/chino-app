@@ -37,6 +37,23 @@ export const recordKey = (record) => `${record.store}${SEP}${record.key}`;
 const ts = (record) => record?.updated_at ?? 0;
 const isDeleted = (record) => Boolean(record?.deleted);
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * JSON with object keys sorted: the one way to compare two values in sync. The
+ * server stores `value` as Postgres `jsonb`, which does NOT keep key order, so a
+ * plain `JSON.stringify` made two equal values look different — a pulled row was
+ * re-uploaded on every sync and two devices could tie-break the same pair
+ * differently (REVIEW-thermo-cuentas N1, ronda-3 M9). Lives here because the
+ * merge is the owner of comparing values; client.js imports it.
+ */
+export const canonical = (value) => {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+};
+
 const reviewsOf = (record) => {
   const value = record?.value;
   return value && typeof value === 'object' ? Number(value.reviews ?? 0) || 0 : 0;
@@ -44,7 +61,7 @@ const reviewsOf = (record) => {
 /** Stable, argument-order-independent tie-break for equal timestamps. */
 const stableValue = (record) => {
   try {
-    return JSON.stringify(record?.value ?? null);
+    return canonical(record?.value ?? null);
   } catch {
     return String(record?.value);
   }
@@ -155,7 +172,7 @@ export function mergeGamification(local, remote) {
 export function mergeProgressList(local, remote) {
   if (!Array.isArray(local) || !Array.isArray(remote)) return null;
   const seen = new Map();
-  for (const item of [...local, ...remote]) seen.set(JSON.stringify(item), item);
+  for (const item of [...local, ...remote]) seen.set(canonical(item), item);
   const when = (item) => String(item?.date ?? item?.day ?? '');
   return [...seen.values()].sort((x, y) => when(x).localeCompare(when(y)));
 }
