@@ -15,10 +15,11 @@
  *    deleted)` with Row Level Security (deploy/supabase-schema.sql). `user_id`
  *    defaults to auth.uid() server-side, so a client can only ever touch its
  *    own rows.
- *  - Push = only the keys with a pending local change (state.queue), plus the
- *    keys this device never uploaded. A key this device did not touch is never
- *    sent, so a stale device cannot overwrite newer work and mobile data is not
- *    spent re-uploading everything (REVIEW-thermo-cuentas 8).
+ *  - Push = only the keys with a pending local change (state.queue), the keys
+ *    this device never uploaded, and the stamped keys the server lost. A key
+ *    this device did not touch is never sent, so a stale device cannot
+ *    overwrite newer work and mobile data is not spent re-uploading everything
+ *    (REVIEW-thermo-cuentas 8, N3).
  *  - Pull = every remote row, paged (Supabase returns at most 1000 per request),
  *    merged per key (src/sync/merge.js) and applied locally.
  *  - A key with an unsynced local change wins the merge: the user's last action
@@ -364,6 +365,26 @@ export function createSync({
         const same = JSON.stringify(record.value) === JSON.stringify(remoteRow.value);
         if (same) drop();
         else if (!state.queue.includes(id)) state.queue.push(id);
+      }
+
+      // The server can lose rows (another device's "delete server copy", a
+      // Supabase restore, a manual delete). A key this device already stamped
+      // but the server no longer has would never be sent again, so a new device
+      // came in empty (REVIEW-thermo-cuentas N3). Queue those keys now.
+      const local = await collectLocal(state);
+      const queued = new Set(state.queue);
+      for (const record of local) {
+        const id = idOf(record.store, record.key);
+        if (remoteById.has(id) || !state.updatedAt[id] || queued.has(id)) continue;
+        state.queue.push(id);
+        queued.add(id);
+      }
+      // A non-secret tombstone whose server row is gone has nothing to delete:
+      // drop it instead of uploading a pointless row. Secret tombstones stay
+      // queued (their rows never appear in `remoteById`).
+      for (const id of Object.keys(state.deleted)) {
+        const [name, key] = id.split(SEP);
+        if (!isSecret(name, key) && !remoteById.has(id)) delete state.deleted[id];
       }
       state.lastSync = now();
       return { ok: true, applied, total: plan.merged.length };

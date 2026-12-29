@@ -711,3 +711,29 @@ test('N1: no se pisa lo que el otro aparato sube durante el pull; lo fusionado v
   assert.equal(server.rows.get(idOf('srs', 'd1')).value.reviews, 6, 'y la tarjeta con 6');
   assert.equal(await A.sync.pending(), 0, 'A no deja nada pendiente');
 });
+
+test('N3: tras borrar la copia del servidor, B vuelve a subir sus tarjetas y C las recibe', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 2000);
+
+  for (let i = 1; i <= 3; i += 1) {
+    await A.store.set('srs', `c${i}`, { id: `c${i}`, reviews: 1 });
+  }
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal((await B.sync.syncNow()).ok, true);
+  assert.equal(server.rows.size, 3, 'las 3 tarjetas estan en el servidor');
+
+  // A borra la copia del servidor y cierra su sesion. B sigue con la suya y no
+  // ha tocado nada: antes no volvia a subir lo ya sincronizado.
+  assert.equal((await A.sync.deleteRemoteData()).ok, true);
+  assert.equal(server.rows.size, 0, 'el servidor se queda vacio');
+  assert.equal(await A.sync.getSession(), null, 'A cerro la sesion');
+
+  assert.equal((await B.sync.syncNow()).ok, true);
+  assert.equal(server.rows.size, 3, 'B repara solo el servidor');
+
+  const C = await ready(server, 'C', 3000);
+  assert.equal((await C.sync.syncNow()).ok, true);
+  assert.equal((await C.store.list('srs')).length, 3, 'un aparato nuevo entra con las 3');
+});

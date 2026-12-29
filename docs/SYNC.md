@@ -247,8 +247,9 @@ new Supabase project):
   asserts it.
 - **Delete my data from the server** removes every row you own (RLS scopes the
   delete to you) and then **signs out**: without that, the next sync put it all
-  back seconds later. The copy on the device stays, and the confirmation says
-  that another device still signed in would upload it again.
+  back seconds later. The copy on the device stays, and another device still
+  signed in does upload it again: after every pull, a stamped key the server no
+  longer has is queued, so a fresh device receives the data too.
 - **Restoring a backup while signed in** is only mixed: the server keeps the
   card with more reviews, so a "replace" restore comes back half done. The
   restore screen warns and asks to sign out first (a full account-wide restore
