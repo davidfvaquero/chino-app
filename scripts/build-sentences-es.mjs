@@ -30,6 +30,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, '.cache');                        // raw downloads (git-ignored)
 const ORIG = path.join(ROOT, 'public', 'data', 'sentences');  // English pairs (input)
 const OUT = path.join(ROOT, 'public', 'data', 'es', 'sentences'); // committed output
+// Manual Spanish translations (id -> Spanish text). They take precedence over
+// the Tatoeba lookup: used for sentences without any Spanish link, for fixing
+// bad Tatoeba translations and for idioms whose linked translation is wrong.
+const OVERRIDES = path.join(ROOT, 'scripts', 'sentences-es-overrides.json');
 const FORCE = process.env.FORCE === '1';
 
 const SOURCES = {
@@ -153,9 +157,14 @@ async function main() {
   };
 
   // 4) rewrite each shard: replace `en` with Spanish when available
-  let nDirect = 0, nPivot = 0, nEnglish = 0;
+  const overrides = fs.existsSync(OVERRIDES)
+    ? JSON.parse(fs.readFileSync(OVERRIDES, 'utf8'))
+    : {};
+  let nDirect = 0, nPivot = 0, nEnglish = 0, nOverride = 0;
   for (const sh of shards) {
     const out = sh.entries.map((e) => {
+      const o = overrides[String(e.id)];
+      if (o) { nOverride++; return { id: e.id, zh: e.zh, pinyin: e.pinyin, en: o }; }
       const d = direct(String(e.id));
       if (d) { nDirect++; return { id: e.id, zh: e.zh, pinyin: e.pinyin, en: d }; }
       const p = pivot(String(e.id));
@@ -173,17 +182,18 @@ async function main() {
     note: 'Short Mandarin sentences (<= 12 chars) with a Tatoeba translation: `en` holds the ' +
       'free Spanish (spa) Tatoeba translation when one is linked to the Chinese sentence ' +
       '(direct cmn-spa link, else a spa sentence linked to the pair\'s English translation); ' +
-      'otherwise the original English is kept. Pinyin generated from CC-CEDICT.',
+      'otherwise the original English is kept. Pinyin generated from CC-CEDICT. ' +
+      'Manual translations in scripts/sentences-es-overrides.json take precedence.',
     count: index.count,
     shards: index.shards,
   };
   writeJson(path.join(OUT, 'index.json'), esIndex);
 
-  const covered = nDirect + nPivot;
+  const covered = nDirect + nPivot + nOverride;
   const pct = (100 * covered / ids.size).toFixed(1);
   log(`es sentences: ${ids.size} entries, ${covered} with Spanish (${pct}%) ` +
-    `[direct ${nDirect}, via-English ${nPivot}], ${nEnglish} kept English`);
-  log(JSON.stringify({ count: ids.size, spanish: covered, direct: nDirect, pivot: nPivot, english: nEnglish, pct }));
+    `[manual ${nOverride}, direct ${nDirect}, via-English ${nPivot}], ${nEnglish} kept English`);
+  log(JSON.stringify({ count: ids.size, spanish: covered, manual: nOverride, direct: nDirect, pivot: nPivot, english: nEnglish, pct }));
 }
 
 main().catch((err) => { console.error(err); process.exit(1); });
