@@ -22,6 +22,11 @@ class FakeAudio {
   }
   play() {
     FakeAudio.started.push(this.src.split('/').pop());
+    if (FakeAudio.fails) {
+      // A browser fires `error` before play() settles (offline, broken file).
+      this.emit('error');
+      return Promise.resolve();
+    }
     if (FakeAudio.fireEnded && Number.isFinite(this.duration)) {
       const audio = this;
       setTimeout(() => audio.emit('ended'), this.duration * 1000);
@@ -36,12 +41,14 @@ FakeAudio.instances = [];
 FakeAudio.started = [];
 FakeAudio.duration = 3.94;
 FakeAudio.fireEnded = true;
+FakeAudio.fails = false;
 
-function resetFakeAudio({ duration = 3.94, fireEnded = true } = {}) {
+function resetFakeAudio({ duration = 3.94, fireEnded = true, fails = false } = {}) {
   FakeAudio.instances = [];
   FakeAudio.started = [];
   FakeAudio.duration = duration;
   FakeAudio.fireEnded = fireEnded;
+  FakeAudio.fails = fails;
 }
 
 /** Install fetch(index) + Audio + document.baseURI, as audio.test.mjs does. */
@@ -235,4 +242,37 @@ test('speak() sigue siendo dispara y olvida', async () => {
   installFiles({ hola: 'hola.mp3' });
   const result = await speak('hola');
   assert.deepEqual(result, { ok: true });
+});
+
+test('un mp3 que falla cae a la voz del navegador, también en la cadena (hallazgo 4)', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  resetFakeAudio({ fails: true });
+  installFiles({ a: 'a.mp3', b: 'b.mp3' });
+  const spoken = [];
+  let utterance;
+  globalThis.SpeechSynthesisUtterance = class {};
+  globalThis.speechSynthesis = { cancel() {}, speak(u) { spoken.push(u.text); utterance = u; } };
+  try {
+    // speakAll (Diálogos / Leer): the chain must not "play" the broken file in
+    // 0 ms; it speaks the text and waits for that voice to end.
+    let finished = null;
+    const chain = speakAll(['a', 'b']).then((ok) => { finished = ok; });
+    await flush();
+    assert.deepEqual(FakeAudio.started, ['a.mp3'], 'intenta el mp3 primero');
+    assert.equal(spoken.length, 1, 'la voz del navegador sustituye al mp3 roto');
+    assert.equal(finished, null, 'la cadena sigue sonando, no termina en 0 ms');
+
+    utterance.onend();
+    await flush();
+    mock.timers.tick(LINE_PAUSE_MS);
+    await flush();
+    assert.equal(spoken.length, 2, 'la segunda línea también se habla');
+    utterance.onend();
+    await flush();
+    await chain;
+    assert.equal(finished, true);
+  } finally {
+    delete globalThis.speechSynthesis;
+    delete globalThis.SpeechSynthesisUtterance;
+  }
 });

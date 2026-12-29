@@ -131,8 +131,9 @@ export function stopSpeaking() {
 }
 
 /**
- * Resolve when `audio` stops: `ended`, `error`, `abort`, stopSpeaking(), or the
- * safety cap (duration + 1.5 s, or 8 s while the duration is unknown).
+ * Resolve when `audio` stops, with the reason: 'ended' | 'error' | 'abort' |
+ * 'stopped' (stopSpeaking) | 'timeout' (the safety cap). The caller decides
+ * whether a reason means "this file did play".
  */
 function waitForAudioEnd(audio, cleanup) {
   return new Promise((resolve) => {
@@ -145,22 +146,25 @@ function waitForAudioEnd(audio, cleanup) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         if (currentAudio === audio) stopAudio();
-        done();
+        done('timeout');
       }, cap());
     };
-    function done() {
+    function done(reason = 'stopped') {
       if (timer) clearTimeout(timer);
       timer = null;
       waiters.delete(done);
-      audio.removeEventListener?.('ended', done);
-      audio.removeEventListener?.('error', done);
-      audio.removeEventListener?.('abort', done);
+      audio.removeEventListener?.('ended', onEnded);
+      audio.removeEventListener?.('error', onError);
+      audio.removeEventListener?.('abort', onAbort);
       audio.removeEventListener?.('loadedmetadata', arm);
-      resolve();
+      resolve(reason);
     }
-    audio.addEventListener?.('ended', done);
-    audio.addEventListener?.('error', done);
-    audio.addEventListener?.('abort', done);
+    function onEnded() { done('ended'); }
+    function onError() { done('error'); }
+    function onAbort() { done('abort'); }
+    audio.addEventListener?.('ended', onEnded);
+    audio.addEventListener?.('error', onError);
+    audio.addEventListener?.('abort', onAbort);
     audio.addEventListener?.('loadedmetadata', arm); // the duration may arrive late
     waiters.add(done);
     cleanup(done);
@@ -195,18 +199,26 @@ async function speakFile(text, rate, voice, wait, id) {
     return null;
   }
   let release;
+  let reason = 'started';
   try {
     stopAudio();
     currentAudio = audio;
     const end = wait ? waitForAudioEnd(audio, (done) => { release = done; }) : null;
     const started = Promise.resolve(audio.play());
-    await (end ? Promise.race([end, started.then(() => end)]) : started);
-    return audio;
+    if (end) reason = await Promise.race([end, started.then(() => end)]);
+    else await started;
   } catch {
     release?.();
     if (currentAudio === audio) stopAudio();
     return null;
   }
+  if (reason === 'error') {
+    // The file never sounded (offline, broken mp3): fall back to the browser
+    // voice, exactly like a text that has no file at all (hallazgo 4).
+    if (currentAudio === audio) stopAudio();
+    return null;
+  }
+  return audio;
 }
 
 /** The original speechSynthesis path. `wait` resolves on end instead of on queue. */
