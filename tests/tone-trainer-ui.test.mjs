@@ -462,6 +462,10 @@ test('el teclado no le roba Enter a los botones y el foco sigue la ronda (hallaz
     // The shortcut still works when nothing is focused.
     container.dispatch('keydown', { key: 'Enter', target: container });
     assert.equal(all(container, '.tt-feedback').length, 0, 'Enter fuera de un botón pasa de ronda');
+    // And the repaint keeps the keyboard inside the round (N1: before, the
+    // focus was lost to the detached node / body after every repaint).
+    assert.ok(document.activeElement?.classList?.contains('tt-tone'), 'el foco vuelve a la primera columna');
+    assert.ok(container.contains(document.activeElement), 'el foco sigue dentro de la pantalla');
     await tick();
     await tick();
   } finally {

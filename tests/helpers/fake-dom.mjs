@@ -68,7 +68,15 @@ export function installFakeDom(events = []) {
         this.children.push(node);
       }
     }
-    replaceChildren(...nodes) { this.children = []; this._text = ''; this.append(...nodes); }
+    replaceChildren(...nodes) {
+      // A node that leaves the tree is no longer inside its old parent: without
+      // this, contains() walked a stale `parent` and answered true in Node but
+      // false in a browser (hallazgo N1 de la ronda 2 de pantallas).
+      for (const child of this.children) if (child && typeof child === 'object') child.parent = null;
+      this.children = [];
+      this._text = '';
+      this.append(...nodes);
+    }
     insertBefore(node, ref) {
       const at = this.children.indexOf(ref);
       if (node && typeof node === 'object') node.parent = this;

@@ -669,9 +669,10 @@ export async function render(container, ctx) {
     serveRound();
   }
 
-  /** After a repaint, keep the keyboard where it was (columns, then «Siguiente»). */
-  function restoreFocus(previous) {
-    if (!previous || !container.contains?.(previous)) return;
+  /** After a repaint, keep the keyboard where it was (columns, then «Siguiente»).
+   *  Caller decides whether the focus was inside the screen before the repaint:
+   *  the old node is already out of the page, so `contains` on it is always false. */
+  function restoreFocus() {
     if (result) {
       container.querySelector('.tt-next')?.focus?.({ preventScroll: true });
       return;
@@ -683,7 +684,9 @@ export async function render(container, ctx) {
 
   /* --- shell --- */
   function draw() {
-    const focused = typeof document !== 'undefined' ? document.activeElement : null;
+    // Read the focus BEFORE emptying the host: after the reset the focused node
+    // is no longer in the page and `container.contains` would say no (N1).
+    const hadFocus = typeof document !== 'undefined' && Boolean(container.contains?.(document.activeElement));
     reset(container);
     if (error) {
       container.append(h('section', { class: 'card' }, h('p', { text: t('toneTrainer.error', { message: error }) })));
@@ -697,7 +700,7 @@ export async function render(container, ctx) {
     else if (view === 'done') container.append(doneView());
     else if (view === 'stats') container.append(statsView());
     else container.append(setupView());
-    if (view === 'play') restoreFocus(focused);
+    if (view === 'play' && hadFocus) restoreFocus();
   }
 
   draw();
