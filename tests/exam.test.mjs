@@ -19,6 +19,9 @@ import {
   shortGloss,
   isWord,
   isSentence,
+  examSentence,
+  MIN_TOKENS,
+  MAX_TOKENS,
   segmentSentence,
   uniqueOptions,
   sectionPlan,
@@ -218,4 +221,38 @@ test('the Spanish exam shard mirrors the English one', () => {
 
 test('LEVELS offers HSK 1 to 3', () => {
   assert.deepEqual(LEVELS, [1, 2, 3]);
+});
+
+/* ------------------------------------- hallazgo 2: frases sin signos --- */
+
+test('examSentence: solo hanzi, sin signos, de 3 a 8 palabras conocidas', () => {
+  const lexicon = new Set(['我', '喜欢', '你', '吗', '学习', '汉语', '什么', '名字']);
+  assert.deepEqual(
+    examSentence({ hanzi: '我喜欢你。', english: 'I like you.', pinyin: 'wo xi huan ni' }, lexicon),
+    { hanzi: '我喜欢你', pinyin: 'wo xi huan ni', english: 'I like you.', tokens: ['我', '喜欢', '你'] },
+  );
+  assert.equal(examSentence({ hanzi: '你好，我叫什么名字？', english: 'Hi, what is my name?' }, lexicon), null, 'internal punctuation');
+  assert.equal(examSentence({ hanzi: '我有。', english: 'I have.' }, lexicon), null, 'only two tokens');
+  assert.equal(examSentence({ hanzi: '我喜欢你们。', english: 'x' }, lexicon), null, '你们 is not a known word');
+  const long = { hanzi: '我'.repeat(9), english: 'nine' };
+  assert.equal(examSentence(long, new Set(['我'])), null, 'nine tokens is too many');
+  assert.equal(examSentence({ hanzi: '你好', english: '' }, lexicon), null, 'no meaning');
+});
+
+test('no exam question carries a sign and no ordering goes past 8 pieces (200 semillas)', () => {
+  const hanziOnly = /^\p{Script=Han}+$/u;
+  for (let n = 0; n < 200; n += 1) {
+    const exam = build(`p3-${n}`);
+    assert.equal(exam.size, EXAM_SIZE, `seed ${n} still builds a full exam`);
+    for (const question of exam.questions) {
+      if (question.type === 'order') {
+        assert.ok(question.tokens.length >= MIN_TOKENS && question.tokens.length <= MAX_TOKENS, `seed ${n}: ${question.tokens.length} fichas`);
+        for (const token of question.tokens) assert.match(token, hanziOnly, `seed ${n}: «${token}» es una ficha`);
+      }
+      if (question.type === 'reading' && question.kind === 'missing') {
+        assert.match(question.answer, hanziOnly, `seed ${n}: la respuesta «${question.answer}» es hanzi`);
+        for (const option of question.options) assert.match(option, hanziOnly, `seed ${n}: la opción «${option}» es hanzi`);
+      }
+    }
+  }
 });

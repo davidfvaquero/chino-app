@@ -29,8 +29,8 @@
  *   index, return targetLevel as level and lessonId: null (vocabulary only).
  */
 import {
-  buildExam, CHOICE_COUNT, gradeAnswer, isWord, makeRng, normalizeWord,
-  segmentSentence, shuffle, uniqueOptions,
+  buildExam, CHOICE_COUNT, examSentence, gradeAnswer, isWord, makeRng, normalizeWord,
+  shuffle, uniqueOptions,
 } from './exam-gen.js';
 import { syllableToMarks, tonelessKey } from '../pinyin.js';
 
@@ -48,14 +48,12 @@ function splitSentences(sentences, wordLevels) {
   const pools = Object.fromEntries(LEVELS.map((level) => [level, []]));
   const lexicon = new Set(wordLevels.keys());
   for (const row of sentences) {
-    const hanzi = (row.hanzi ?? row.zh ?? '').trim().replace(/[^\p{Script=Han}]+$/u, '');
-    const english = (row.english ?? row.en ?? '').trim();
-    if (!english || !/^\p{Script=Han}+$/u.test(hanzi)) continue;
-    const tokens = segmentSentence(hanzi, lexicon);
-    if (tokens.length < 3 || tokens.some((token) => !wordLevels.has(token))) continue;
+    // The same rule as the practice exam: no punctuation, 3…8 known words.
+    const sentence = examSentence(row, lexicon);
+    if (!sentence) continue;
     // Use the hardest known word, not the same easy sentences at every level.
-    const level = Math.max(...tokens.map((token) => wordLevels.get(token)));
-    pools[level].push({ hanzi, english, pinyin: row.pinyin ?? '' });
+    const level = Math.max(...sentence.tokens.map((token) => wordLevels.get(token)));
+    pools[level].push(sentence);
   }
   return pools;
 }
@@ -117,7 +115,7 @@ export function createPlacement({ seed = 1, hskByLevel, sentences = [] }) {
     const levelSentences = distinctBy(distinctBy(sentencesByLevel[level], (s) => s.hanzi), (s) => s.english);
     // Meaning + listening alone fill 30 slots (50% combined). The rest of the
     // bank is optional, so missing sentence data can't stop a real HSK exam.
-    const practice = buildExam({ level, words, sentences: levelSentences, size: SIZE * 2, rng });
+    const practice = buildExam({ level, words, sentences: levelSentences, size: SIZE * 2, rng, sentenceLexicon: new Set(wordLevels.keys()) });
     const questions = distinctBy([...practice.questions, ...pinyinQuestions(words, rng)],
       (q) => `${q.type}:${q.prompt}`);
     if (questions.length < SIZE) throw new RangeError(`Placement: insufficient data for HSK ${level}`);

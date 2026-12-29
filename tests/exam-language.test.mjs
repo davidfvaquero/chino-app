@@ -169,11 +169,14 @@ test('el examen de nivel no mezcla idiomas en español ni en inglés', () => {
 test('el examen de práctica no mezcla idiomas en español ni en inglés', () => {
   let questions = 0;
   for (const locale of ['es', 'en']) {
+    // The screen loads every level; a sentence may use any word it loaded.
+    const sentenceLexicon = new Set([1, 2, 3].flatMap((level) => hskByLevel(locale)[level].items
+      .map(normalizeWord).filter(isWord).map((word) => word.hanzi)));
     for (const level of [1, 2, 3]) {
       const words = hskByLevel(locale)[level].items.map(normalizeWord).filter(isWord);
       assert.ok(words.length > 100, `HSK ${level} (${locale}) necesita palabras con glosa`);
       for (const seed of ['1', 'abc', '20261229']) {
-        const exam = buildExam({ level, seed, words, sentences: examSentences(locale), size: 20, rng: makeRng(seed) });
+        const exam = buildExam({ level, seed, words, sentences: examSentences(locale), size: 20, rng: makeRng(seed), sentenceLexicon });
         assert.equal(exam.size, 20, `HSK ${level} (${locale}) con semilla ${seed} necesita 20 preguntas`);
         for (const question of exam.questions) {
           questions += 1;

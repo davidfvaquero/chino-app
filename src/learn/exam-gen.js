@@ -26,8 +26,9 @@
  *   mulberry32(seed) / makeRng(seed) / hashSeed(value) / shuffle(list, rng)
  *   normalizeWord(entry) / isWord(word)
  *   segmentSentence(hanzi, vocab) -> [string]
+ *   examSentence(row, lexicon) -> { hanzi, pinyin, english, tokens } | null
  *   uniqueOptions(answer, decoys, { size }) -> [string]
- *   buildExam({ level, seed, words, sentences, size, rng }) -> exam
+ *   buildExam({ level, seed, words, sentences, size, rng, sentenceLexicon }) -> exam
  *   gradeAnswer(question, response) -> boolean
  *   gradeExam(exam, answers) -> { correct, total, score, percent, wrong }
  */
@@ -143,9 +144,31 @@ export function isWord(word) {
 
 /* -------------------------------------------------------------- sentences -- */
 
+/** Fewest / most tokens a sentence may have in a reading or order question. */
+export const MIN_TOKENS = 3;
+export const MAX_TOKENS = 8;
+
 /** True for a reading/lesson sentence usable in the reading + order sections. */
 export function isSentence(sentence) {
   return Boolean(sentence?.hanzi && sentence.english);
+}
+
+/**
+ * Turns a shipped sentence into one an exam can use: no trailing punctuation,
+ * only hanzi, 3…MAX_TOKENS tokens, every token a known word of `lexicon`.
+ * Returns `{ hanzi, pinyin, english, tokens }` or null.
+ *
+ * One rule for every screen that asks about a sentence (exam, placement), so a
+ * question never carries a «。» as an option nor a 15-piece ordering.
+ */
+export function examSentence(row, lexicon) {
+  const hanzi = text(row?.hanzi ?? row?.zh).trim().replace(/[^\p{Script=Han}]+$/gu, '').trim();
+  const english = text(row?.english ?? row?.en).trim();
+  if (!english || !/^\p{Script=Han}+$/u.test(hanzi)) return null;
+  const tokens = segmentSentence(hanzi, lexicon ?? new Set());
+  if (tokens.length < MIN_TOKENS || tokens.length > MAX_TOKENS) return null;
+  if (lexicon && lexicon.size && tokens.some((token) => !lexicon.has(token))) return null;
+  return { hanzi, pinyin: text(row?.pinyin).trim(), english, tokens };
 }
 
 /**
@@ -248,7 +271,7 @@ function listenQuestion(index, word, wordPool, rng) {
   };
 }
 
-function readingQuestion(index, sentence, sentencePool, lexicon, rng) {
+function readingQuestion(index, sentence, sentencePool, wordPool, rng) {
   const kind = index % 2 === 0 ? 'meaning' : 'missing';
   if (kind === 'meaning') {
     const decoys = decoyValues(sentencePool, (entry) => entry.english, rng);
@@ -264,12 +287,13 @@ function readingQuestion(index, sentence, sentencePool, lexicon, rng) {
       answer: sentence.english,
     };
   }
-  // missing word: blank out one token of the segmented sentence
-  const tokens = segmentSentence(sentence.hanzi, lexicon);
+  // missing word: blank out one token; decoys are whole words, never pieces of
+  // another sentence (a «。» was once an option here).
+  const tokens = sentence.tokens;
   const at = Math.min(tokens.length - 1, Math.floor(rng() * tokens.length));
   const missing = tokens[at];
   const shown = tokens.map((token, i) => (i === at ? BLANK : token));
-  const decoys = [].concat(...sentencePool.map((entry) => segmentSentence(entry.hanzi, lexicon)));
+  const decoys = decoyValues(wordPool, (entry) => entry.hanzi, rng);
   return {
     id: `reading-${index}`,
     type: 'reading',
@@ -284,14 +308,14 @@ function readingQuestion(index, sentence, sentencePool, lexicon, rng) {
   };
 }
 
-function orderQuestion(index, sentence, lexicon, rng) {
-  const tokens = segmentSentence(sentence.hanzi, lexicon);
+function orderQuestion(index, sentence, rng) {
+  const tokens = [...sentence.tokens];
   return {
     id: `order-${index}`,
     type: 'order',
     section: SECTION_LABEL.order,
     sentence,
-    tokens: [...tokens],
+    tokens,
     options: shuffle(tokens, rng),
     prompt: sentence.english,
     answer: tokens.join(''),
@@ -310,11 +334,14 @@ function take(pool, count, rng) {
  * shaped. Questions with not enough material are simply dropped, so a tiny
  * pool yields a shorter exam.
  */
-export function buildExam({ level = 1, seed = 1, words = [], sentences = [], size = EXAM_SIZE, rng } = {}) {
+export function buildExam({ level = 1, seed = 1, words = [], sentences = [], size = EXAM_SIZE, rng, sentenceLexicon } = {}) {
   const random = rng || makeRng(seed);
   const wordPool = words.map((word) => (word?.english !== undefined ? word : normalizeWord(word))).filter(isWord);
-  const sentencePool = sentences.filter(isSentence);
   const lexicon = new Set(wordPool.map((word) => word.hanzi));
+  const sentencePool = sentences
+    .filter(isSentence)
+    .map((row) => examSentence(row, sentenceLexicon ?? lexicon))
+    .filter(Boolean);
   const plan = sectionPlan(size);
   const questions = [];
 
@@ -325,10 +352,10 @@ export function buildExam({ level = 1, seed = 1, words = [], sentences = [], siz
     questions.push(listenQuestion(questions.length, word, wordPool, random));
   }
   for (const sentence of take(sentencePool, plan.reading, random)) {
-    questions.push(readingQuestion(questions.length, sentence, sentencePool, lexicon, random));
+    questions.push(readingQuestion(questions.length, sentence, sentencePool, wordPool, random));
   }
   for (const sentence of take(sentencePool, plan.order, random)) {
-    questions.push(orderQuestion(questions.length, sentence, lexicon, random));
+    questions.push(orderQuestion(questions.length, sentence, random));
   }
 
   return { level, seed, size: questions.length, questions };

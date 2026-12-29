@@ -246,7 +246,10 @@ export async function render(container, ctx = {}) {
     state.error = null;
     const seed = state.seed.trim() === '' ? String(Date.now()) : state.seed.trim();
     state.seed = seed;
-    state.exam = buildExam({ level: state.level, seed, words: pool.words, sentences: pool.sentences, size: EXAM_SIZE, rng: makeRng(seed) });
+    // Sentences may use words from any level the screen loaded: the exam knows
+    // them all, so «known word» means the whole loaded vocabulary.
+    const sentenceLexicon = new Set(state.levels.flatMap((entry) => entry.words.map((word) => word.hanzi)));
+    state.exam = buildExam({ level: state.level, seed, words: pool.words, sentences: pool.sentences, size: EXAM_SIZE, rng: makeRng(seed), sentenceLexicon });
     state.index = 0;
     state.answers = [];
     state.chosen = [];
