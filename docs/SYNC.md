@@ -66,9 +66,22 @@ blobs is out of scope for now.
   a forgotten password cannot be reset from the app: sign up again with another
   email, or ask the project owner to reset it from the Supabase dashboard. Keep
   a backup (*Extras → Copia*) so progress is never lost.
-- **Email is not verified.** "Confirm email" is **off**, which is what makes
-  signup work without sending mail; a typo in the email still creates the
-  account, and anyone who knows an address could use it first.
+- **Email is not verified (decision: turn it on before the app is public).**
+  "Confirm email" is **off** today, which is what makes signup work without
+  sending mail. The cost is real: with the address unconfirmed, anyone who knows
+  `tu@gmail.com` can register it first with their own password. When the app is
+  public, the account must be protected like this:
+  1. **Confirm email on, with SMTP** (Supabase → Authentication → Emails):
+     signup then needs a real mailbox, so nobody can claim an address they do
+     not own. This is the chosen option; the app already handles the
+     "Confirm email" answer (`account.errorConfirmEmail`, signup does not pretend
+     to be signed in).
+  2. **Until that SMTP exists**, turn OFF *"Link accounts with the same email"*
+     (Authentication → Sign In / Providers) so a Google sign-in for
+     `tu@gmail.com` never lands in a password account somebody else created with
+     that address. Google stays enabled; the two identities simply stay apart.
+  Both settings live in the Supabase dashboard, not in this repo: applying them
+  is an ops step (see `docs/PENDIENTES-thermo.md`).
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
   wait a moment.
@@ -182,14 +195,26 @@ new Supabase project):
 
 ## How the sync behaves
 
+- **One owner per job.** `src/auth/session.js` is the only place that reads or
+  writes the saved session (sign in, refresh, sign out, "is it still alive?");
+  `src/sync/transport.js` does the authenticated request with one shared
+  renewal; `src/sync/client.js` is the engine (queue + pull/push); the entry
+  screen only asks `session.live()`.
 - **Attach on boot, pull-merge-push on open.** `main.js` calls `sync.attach()`
   only when the config is filled (sync off = zero requests), so every local
   write to a synced store is queued. On open the client **pulls first, merges,
-  then pushes the merged state** (`syncNow`). Pull-first narrows the window, and
-  the **server-side trigger** on `sync_blobs` closes it: an upsert that conflicts
-  with a newer row keeps the newer `updated_at`, so a device holding an old copy
-  cannot overwrite a newer server row even if another device wrote between this
-  client's pull and its push.
+  then pushes** (`syncNow`); only one sync runs at a time (boot + debounce +
+  background + button collapse into one run plus, at most, one repeat).
+- **Only what changed is uploaded.** The queue holds the ids of the keys with an
+  unsynced local change (no values); the push sends those keys plus the ones
+  this device never uploaded. A device holding an old copy never re-uploads
+  rows it did not touch, which both protects the newer work and saves mobile
+  data. The pull asks for pages of 1000 with `order`/`limit`/`offset`, because
+  Supabase returns at most `max_rows` per request.
+- **A fresh local edit wins its key.** The key is in the queue, so the merge
+  keeps the local value whatever the two clocks say (a device whose clock runs
+  behind no longer loses today's edit). If the server refuses a row because it
+  stores a later stamp, the client re-stamps just above it and sends it again.
 - **Offline is safe.** A failed request never throws: the change stays in the
   local queue and is sent on the next **Sync now**. A `401` is retried once
   with `POST /auth/v1/token?grant_type=refresh_token` before giving up.
@@ -215,53 +240,28 @@ new Supabase project):
   The backup export already lists those keys as private; the convergence test
   asserts it.
 - **Delete my data from the server** removes every row you own (RLS scopes the
-  delete to you) and leaves the local copy alone.
+  delete to you) and then **signs out**: without that, the next sync put it all
+  back seconds later. The copy on the device stays, and the confirmation says
+  that another device still signed in would upload it again.
+- **Restoring a backup while signed in** is only mixed: the server keeps the
+  card with more reviews, so a "replace" restore comes back half done. The
+  restore screen warns and asks to sign out first (a full account-wide restore
+  is still pending, see `docs/PENDIENTES-thermo.md`).
 
 ## Protocol: final schema for your Supabase project
 
-The client only needs one table. Run this in the SQL Editor (it is the same
-file as `deploy/supabase-schema.sql`; keep them in sync):
+The client needs one table plus a trigger that keeps the newer row and caps a
+clock that runs ahead. **Copy `deploy/supabase-schema.sql` as-is** into the SQL
+Editor: it is the only copy to keep in sync (it used to be duplicated here and
+the copy drifted). Summary of what it creates:
 
-```sql
-create table if not exists public.sync_blobs (
-  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  store      text        not null,               -- 'srs' | 'progress' | 'gamification' | 'settings'
-  key        text        not null,               -- storage key inside that store
-  value      jsonb,                              -- stored value (null for a tombstone)
-  updated_at timestamptz not null default now(), -- merge clock (ms precision from the client)
-  deleted    boolean     not null default false, -- tombstone: removed on some device
-  primary key (user_id, store, key)
-);
+- `sync_blobs(user_id, store, key, value jsonb, updated_at, deleted)` with
+  `primary key (user_id, store, key)` and `user_id default auth.uid()`.
+- Row Level Security: one `for all` policy on `auth.uid() = user_id`.
+- `sync_blobs_keep_newer` trigger on insert **and** update: caps
+  `updated_at` at `now() + 5 minutes` and, on an update, keeps the row with the
+  newer stamp.
 
-alter table public.sync_blobs enable row level security;
-
-drop policy if exists "sync_blobs own rows" on public.sync_blobs;
-create policy "sync_blobs own rows" on public.sync_blobs
-  for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-
--- Keep the row with the NEWER updated_at on every UPDATE. An upsert that hits
--- the primary key becomes an UPDATE, so this trigger fires on it: a device that
--- pushes an older copy of a row (its pull raced another device's write) cannot
--- overwrite the newer row — the trigger returns the existing one instead.
-create or replace function public.sync_blobs_keep_newer()
-returns trigger
-language plpgsql
-as $$
-begin
-  if new.updated_at < old.updated_at then
-    return old;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists sync_blobs_keep_newer on public.sync_blobs;
-create trigger sync_blobs_keep_newer
-  before update on public.sync_blobs
-  for each row execute function public.sync_blobs_keep_newer();
-```
 
 Rows are upserted (`Prefer: resolution=merge-duplicates`) and `user_id` is
 never sent: the column default fills it from the JWT, so RLS keeps every user

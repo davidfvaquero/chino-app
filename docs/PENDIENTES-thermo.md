@@ -1,4 +1,64 @@
-# Pendientes tras la ronda 3 de «Anki»
+# Pendientes tras las revisiones thermo-nucleares
+
+## Cuentas y sincronización (ronda 2, `docs/REVIEW-thermo-cuentas.md`)
+
+Arreglados y con prueba de comportamiento en Node: los hallazgos 1, 2, 3, 4, 5,
+7, 8, 9, 10 (aviso) y 11 (sesión con un solo dueño). Lo que **no** se cierra
+aquí y por qué:
+
+### Necesita la consola de Supabase (no es código)
+
+- **Hallazgo 6 — correo sin confirmar + Google.** La decisión está escrita en
+  `docs/SYNC.md` («Limitaciones»): activar **Confirm email** con SMTP antes de
+  que la app sea pública y, mientras no haya SMTP, desactivar el enlace
+  automático de identidades por correo (*Link accounts with the same email*).
+  Son dos ajustes del panel de Supabase; no hay nada que el repo pueda cambiar
+  ni probar desde Node. Hasta que se apliquen, el riesgo descrito sigue ahí.
+
+### Límites conocidos que quedan (con motivo)
+
+- **Hallazgo 2 — el reloj sigue siendo del cliente.** Se arregló el síntoma que
+  se notaba (una edición nueva ya no pierde contra una copia remota más nueva:
+  la clave pendiente gana en la fusión, y si el servidor la rechaza por llevar
+  un sello menor, se vuelve a sellar por encima y se reenvía). No se cambió al
+  modelo de `rev` del servidor que propone la revisión: eso obliga a migrar la
+  tabla (`rev bigint` + cursor) y a tocar todos los clientes a la vez, y este
+  repo solo tiene un cliente. Queda como mejora si algún día hay más de uno.
+- **Hallazgo 10 — restaurar con sesión abierta.** Implementado el aviso de la
+  opción mínima (la pantalla de copia lo dice y pide cerrar sesión). El `epoch`
+  por cuenta que permitiría «volver atrás» de verdad no está: es un cambio de
+  modelo de datos (tabla + fusión) y no cabía en esta ronda sin ampliar alcance.
+- **Hallazgo 7 — los borrados (tombstones) no se limpian nunca.** El pull ya
+  pagina y lo trae todo, así que el problema de las 1000 filas está cerrado,
+  pero las filas `deleted` se acumulan. Limpiarlas necesita una tarea en el
+  servidor (pg_cron) o una fecha de caducidad en el cliente; no se hizo.
+- **Hallazgo 11 — reparto de ficheros.** Hecho: `src/auth/session.js` (único
+  dueño de `SESSION_KEY`), `src/sync/transport.js` (petición autenticada con
+  una sola renovación) y `src/sync/client.js` (cola y fusión). Falta mover el
+  botón de proveedor de `src/sync/providers.js` a `src/auth/provider-button.js`:
+  es cosmético y cambia imports de dos pantallas.
+
+### Menores (no pedidos en esta ronda, siguen abiertos)
+
+- **12.** `signOut` ya borra `syncState` (el siguiente usuario del aparato no
+  hereda sellos ni borrados). Falta la pregunta «¿añadir el progreso de este
+  aparato a esta cuenta?» al entrar.
+- **13.** Hecho: una renovación en vuelo compartida y un fallo de red al
+  renovar ya no se confunde con sesión muerta. Falta avisar «tu sesión
+  terminó» cuando el servidor la revoca a mitad de uso y validar la forma de
+  cada fila remota antes de aplicarla.
+- **14.** `navigator.storage.persist()` se sigue pidiendo en cada arranque
+  (Firefox vuelve a mostrar el aviso si se cerró sin elegir).
+- **15.** El esquema SQL no limita `store` ni el tamaño de `value` y la función
+  del disparador no fija `search_path`.
+- **16.** La CSP sigue con `connect-src 'self' https:` (demasiado abierta).
+- **17.** El botón de enviar del formulario de contraseña no se desactiva
+  mientras envía y el aviso lleva `role="alert"` + `aria-live`.
+- **18.** El texto de privacidad y el `user` guardado en la sesión: la sesión
+  ya guarda solo `{ id, email }`; el texto de «sin terceros» sigue igual.
+- **19.** `ensureStyles` sigue copiado en cada módulo.
+
+## Anki (ronda 2, `docs/REVIEW-thermo-anki.md`)
 
 Los cuatro hallazgos nuevos de `docs/REVIEW-thermo-anki-ronda-2.md` (N1–N4) y la
 parte que quedaba del hallazgo 8 están arreglados, cada uno con su prueba de
