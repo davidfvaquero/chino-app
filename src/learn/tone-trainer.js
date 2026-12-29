@@ -145,11 +145,6 @@ export function confusionRows(stats) {
     || gen.PAIR_KEYS.indexOf(a.pair) - gen.PAIR_KEYS.indexOf(b.pair));
 }
 
-/** Whole-deck pair counters: { answers, correct, accuracy|null }. */
-export function totalsOf(stats) {
-  return gen.pairTotals(stats);
-}
-
 /**
  * First example of each tone change that the data already flags (the same
  * criterion as tone-pairs-data.js: '3-3', 'bu', 'yi'). Nothing is invented.
@@ -559,7 +554,7 @@ export async function render(container, ctx) {
 
   /* --- stats ("Mis tonos") --- */
   function statsView() {
-    const total = totalsOf(stats);
+    const total = gen.pairTotals(stats);
     const normal = gen.normalizeStats(stats);
     const confusions = confusionRows(normal);
     const toneConfusions = gen.topToneConfusions(normal, { count: 3 });

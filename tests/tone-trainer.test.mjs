@@ -8,12 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { makeRng } from '../src/learn/exam-gen.js';
+import { shuffle } from '../src/random.js';
 import {
   PAIR_KEYS, TONE_KEYS, MODES, SESSION_ROUNDS, REPEAT_DELAY, MAX_SYLLABLES, VERSION,
-  parseSyllables, wordSyllables, toneMark, columnTones, columnsOf, answerSyllables,
-  tonelessPinyin, tonedPinyin, sandhiNotes, pairKeyOf, pairKeyOfTones,
-  buildPool, poolPairs, wordsWithSyllables,
-  createRng, shuffle, createSession, sessionProgress, isSessionDone,
+  parseSyllables, wordSyllables, toneMark, columnTones, columnsOf,
+  tonelessPinyin, tonedPinyin, sandhiNotes, pairKeyOfTones,
+  buildPool,
+  createSession, isSessionDone,
   nextRound, answerRound, scheduleRepeat, roundOfWord,
   emptyStats, normalizeStats, recordAnswer, recordRound, accuracyOf, topConfusion,
   toneRows, positionRows, topToneConfusions, pairTotals, parseConfusionKey,
@@ -60,7 +62,7 @@ test('las sílabas se parten aunque el HSK no ponga espacios, y el neutro sin n�
   assert.deepEqual(parseSyllables('ni hao'), [], 'sin ningún tono no es una lectura');
   assert.deepEqual(parseSyllables(''), []);
   assert.deepEqual(parseSyllables(null), []);
-  assert.deepEqual(pairKeyOf('ni3 hao3'), '3-3');
+  assert.deepEqual(pairKeyOfTones(parseSyllables('ni3 hao3').map((syllable) => syllable.tone)), '3-3');
   assert.deepEqual(pairKeyOfTones([2, 0]), '2-0');
   assert.equal(pairKeyOfTones([3]), null);
 });
@@ -133,9 +135,10 @@ test('muestra de 30 palabras: los tonos coinciden con el diccionario', () => {
 /* ------------------------------------------------------------------ pool -- */
 
 test('el pool tiene de 1 a 4 sílabas con audio, y el HSK 4-6 solo entra con fichero', () => {
+  const withSyllables = (count) => pool.words.filter((word) => word.tones.length === count);
   assert.ok(pool.words.length > 500);
-  for (const count of [1, 2, 3, 4]) assert.ok(wordsWithSyllables(pool, count).length > 0, `${count} sílabas`);
-  assert.equal(wordsWithSyllables(pool, 4).length, 2, 'HSK 1-3 solo tiene dos palabras de cuatro sílabas');
+  for (const count of [1, 2, 3, 4]) assert.ok(withSyllables(count).length > 0, `${count} sílabas`);
+  assert.equal(withSyllables(4).length, 2, 'HSK 1-3 solo tiene dos palabras de cuatro sílabas');
   for (const word of pool.words) {
     assert.equal(word.tones.length, [...word.hanzi].length, `${word.hanzi}: una columna por sílaba`);
     assert.ok(word.tones.every((tone) => tone >= 0 && tone <= 4));
@@ -145,7 +148,7 @@ test('el pool tiene de 1 a 4 sílabas con audio, y el HSK 4-6 solo entra con fic
     assert.equal(word.pair, word.tones.length >= 2 ? `${word.tones[0]}-${word.tones[1]}` : null);
   }
   assert.equal(new Set(pool.words.map((word) => word.hanzi)).size, pool.words.length, 'sin duplicados');
-  assert.equal(poolPairs(pool).length, 20, 'los 20 pares tienen palabras');
+  assert.equal(new Set(pool.words.map((word) => word.pair).filter(Boolean)).size, 20, 'los 20 pares tienen palabras');
 
   const ttsOnly = buildPool([...items13, ...items46], { ttsAvailable: true });
   assert.equal(ttsOnly.words.length, pool.words.length, 'HSK 4-6 nunca entra solo con TTS');
@@ -168,7 +171,7 @@ test('las columnas son una por sílaba: 4 arriba y 4 + neutro desde la segunda',
   assert.deepEqual(columns[1].map((option) => option.display), ['gōng', 'góng', 'gǒng', 'gòng', 'gong']);
   assert.equal(columns[3][0].display, 'chē');
   assert.deepEqual(tonelessPinyin(word.syllables), 'gong gong qi che');
-  assert.deepEqual(answerSyllables(word.syllables).map((entry) => entry.display), ['gōng', 'gòng', 'qì', 'chē']);
+  assert.deepEqual(word.syllables.map((syllable) => toneMark(syllable.text, syllable.tone)), ['gōng', 'gòng', 'qì', 'chē']);
   // Una palabra de una sílaba: una sola columna, sin neutro.
   const one = pool.words.find((entry) => entry.tones.length === 1);
   assert.equal(columnsOf(one.syllables).length, 1);
@@ -178,12 +181,12 @@ test('las columnas son una por sílaba: 4 arriba y 4 + neutro desde la segunda',
 /* --------------------------------------------------------------- sesión -- */
 
 test('el generador con semilla es determinista y cambia con la semilla', () => {
-  const a = createRng(7);
-  const b = createRng(7);
+  const a = makeRng(7);
+  const b = makeRng(7);
   const first = Array.from({ length: 20 }, () => a());
   assert.deepEqual(first, Array.from({ length: 20 }, () => b()));
-  assert.notDeepEqual(first, Array.from({ length: 20 }, () => createRng(8)()));
-  assert.deepEqual(shuffle([1, 2, 3, 4, 5], createRng(3)), shuffle([1, 2, 3, 4, 5], createRng(3)));
+  assert.notDeepEqual(first, Array.from({ length: 20 }, () => makeRng(8)()));
+  assert.deepEqual(shuffle([1, 2, 3, 4, 5], makeRng(3)), shuffle([1, 2, 3, 4, 5], makeRng(3)));
   assert.deepEqual(MODES, ['hanzi', 'ear']);
 
   const run = (seed) => sessionRounds(createSession({ seed, mode: 'hanzi', rounds: 30 }), { pool }, 30);
@@ -202,13 +205,11 @@ test('una sesión termina a las 10 o 20 rondas y sigue abierta sin límite', () 
       session = nextRound(session, { pool }).session;
     }
     assert.equal(isSessionDone(session), true);
-    assert.deepEqual(sessionProgress(session), { round: size, total: size, remaining: 0, done: true });
     assert.equal(nextRound(session, { pool }).round, null);
   }
   let endless = createSession({ seed: 5, mode: 'ear', rounds: 0 });
   for (let i = 0; i < 200; i += 1) endless = nextRound(endless, { pool }).session;
   assert.equal(isSessionDone(endless), false);
-  assert.equal(sessionProgress(endless).remaining, null);
   assert.throws(() => createSession({ seed: 1, mode: 'easy' }), TypeError);
   assert.throws(() => createSession({ seed: 1, rounds: -1 }), TypeError);
   assert.throws(() => nextRound(createSession({ seed: 1 }), { pool: { words: [] } }), Error);

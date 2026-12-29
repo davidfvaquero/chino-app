@@ -47,7 +47,9 @@
  *     columns: [[{tone, display}…]…],  // one array per syllable, 1-4 columns
  *     notes: ['33'|'yi'|'bu'…], review, english?, es?, level? }
  */
-import { hashSeed, mulberry32 } from './exam-gen.js';
+import { hashSeed, makeRng, mulberry32 } from './exam-gen.js';
+import { shuffle } from '../random.js';
+import { syllableToMarks } from '../pinyin.js';
 
 export { hashSeed, mulberry32 };
 
@@ -83,7 +85,7 @@ export const STATS_KEY = 'tone-trainer';
 
 /** HSK levels that may be used without their own audio file (TTS covers them). */
 const CORE_LEVELS = Object.freeze([1, 2, 3]);
-/** Failures waiting in the repeat queue at most (oldest dropped). */
+/** Failures waiting in the repeat queue at most (the newest misses fall off). */
 const MAX_QUEUE = 12;
 
 /**
@@ -96,21 +98,6 @@ export const AMBIGUOUS_NEUTRAL = Object.freeze([
 ]);
 
 /* ---------------------------------------------------------------- rng -- */
-
-/** Seeded generator: `const rng = createRng(seed); rng() -> 0…1`. */
-export function createRng(seed = 1) {
-  return mulberry32(hashSeed(seed));
-}
-
-/** Fisher–Yates on a copy using the given rng (0…1 generator). */
-export function shuffle(list, rng = Math.random) {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 /* ------------------------------------------------------------ syllables -- */
 
@@ -180,47 +167,18 @@ export function pairKeyOfTones(tones) {
   return Array.isArray(tones) && tones.length >= 2 ? `${tones[0]}-${tones[1]}` : null;
 }
 
-/** Tone-pair key of a pinyinNumeric string ('ni3 hao3' -> '3-3'), or null. */
-export function pairKeyOf(pinyinNumeric) {
-  return pairKeyOfTones(parseSyllables(pinyinNumeric).map((syllable) => syllable.tone));
-}
-
-/** Tone-pair key of a word object, or null. */
-export function pairKeyOfWord(word) {
-  return pairKeyOf(word?.pinyinNumeric);
-}
-
 /* ------------------------------------------------------------- pinyin -- */
 
-const MARKS = Object.freeze({
-  a: 'āáǎà', o: 'ōóǒò', e: 'ēéěè', i: 'īíǐì', u: 'ūúǔù', 'ü': 'ǖǘǚǜ',
-});
-
-/** Index of the vowel that carries the tone mark (a, e, ou's o, else the last). */
-function markIndex(word) {
-  const a = word.indexOf('a');
-  if (a >= 0) return a;
-  const e = word.indexOf('e');
-  if (e >= 0) return e;
-  const ou = word.indexOf('ou');
-  if (ou >= 0) return ou;
-  for (let i = word.length - 1; i >= 0; i -= 1) {
-    if ('aeiouü'.includes(word[i])) return i;
-  }
-  return -1;
-}
-
 /**
- * One syllable with its tone mark: toneMark('jue', 2) -> 'jué'.
+ * One syllable with its tone mark: toneMark('jue', 2) -> 'jué'. Same rule as
+ * the app's pinyin (src/pinyin.js `syllableToMarks`), not a second one.
  * Tone 0 (neutral) and syllables without a vowel come back unchanged.
  */
 export function toneMark(text, tone) {
   const word = normalizeUmlaut(text).toLowerCase();
   const n = Number(tone);
   if (!Number.isInteger(n) || n < 1 || n > 4) return word;
-  const index = markIndex(word);
-  if (index < 0) return word;
-  return word.slice(0, index) + MARKS[word[index]][n - 1] + word.slice(index + 1);
+  return syllableToMarks(`${word}${n}`);
 }
 
 /** Tone buttons of one column: 1-4, plus the neutral 5th from the 2nd syllable. */
@@ -237,7 +195,7 @@ export function columnsOf(syllables) {
 }
 
 /** The coloured pinyin of the answer: [{text, tone, display}] per syllable. */
-export function answerSyllables(syllables) {
+function answerSyllables(syllables) {
   return (syllables ?? []).map((syllable) => ({
     text: syllable.text,
     tone: syllable.tone,
@@ -321,17 +279,6 @@ export function buildPool(items, { audioIndex, hasAudio, ttsAvailable = false } 
     seen.add(hanzi);
   }
   return { words };
-}
-
-/** Pair keys that have at least one word in the pool, in PAIR_KEYS order. */
-export function poolPairs(pool) {
-  const present = new Set((pool?.words ?? []).map((word) => word.pair).filter(Boolean));
-  return PAIR_KEYS.filter((key) => present.has(key));
-}
-
-/** Words with exactly `count` syllables (the screen offers 1 to 4). */
-export function wordsWithSyllables(pool, count) {
-  return (pool?.words ?? []).filter((word) => word.tones.length === count);
 }
 
 /* --------------------------------------------------------------- stats -- */
@@ -533,7 +480,7 @@ export function createSession({ seed = 1, mode = 'hanzi', rounds = 10 } = {}) {
 }
 
 /** Rounds already served / the limit (0 = no limit). */
-export function sessionProgress(session) {
+function sessionProgress(session) {
   const total = Number(session?.rounds) || 0;
   const done = Number(session?.round) || 0;
   return { round: done, total, remaining: total ? Math.max(0, total - done) : null, done: total > 0 && done >= total };
@@ -590,7 +537,7 @@ export function nextRound(session, { pool } = {}) {
   if (isSessionDone(session)) return { session, round: null };
   const words = pool?.words ?? [];
   if (!words.length) throw new Error('the pool has no playable words');
-  const rng = createRng(`${session.seed}:trainer:${session.round}`);
+  const rng = makeRng(`${session.seed}:trainer:${session.round}`);
   const queued = dueFromQueue(session, pool);
   const word = queued
     ? words.find((entry) => entry.hanzi === queued.hanzi)
@@ -605,7 +552,7 @@ export function nextRound(session, { pool } = {}) {
 
 /** Queue a failed word 3–6 rounds ahead (replacing an older copy of it). */
 export function scheduleRepeat(session, round, { minDelay = REPEAT_DELAY[0], maxDelay = REPEAT_DELAY[1] } = {}) {
-  const rng = createRng(`${session.seed}:repeat:${round.index}:${round.hanzi}`);
+  const rng = makeRng(`${session.seed}:repeat:${round.index}:${round.hanzi}`);
   const span = Math.max(0, maxDelay - minDelay);
   const delay = minDelay + Math.floor(rng() * (span + 1));
   const queue = (session.queue ?? []).filter((item) => item.hanzi !== round.hanzi);

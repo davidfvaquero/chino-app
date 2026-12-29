@@ -27,10 +27,10 @@ import { resetAudioCache } from '../src/audio.js';
 import storage from '../src/storage.js';
 import { installFakeDom } from './helpers/fake-dom.mjs';
 import {
-  render, heatLevel, confusionRows, sandhiExamples, totalsOf, toneCurveSvg,
+  render, heatLevel, confusionRows, sandhiExamples, toneCurveSvg,
 } from '../src/learn/tone-trainer.js';
 import {
-  PAIR_KEYS, STATS_KEY, STATS_STORE, emptyStats, recordRound, normalizeStats,
+  PAIR_KEYS, STATS_KEY, STATS_STORE, emptyStats, recordRound, normalizeStats, pairTotals,
   wordSyllables, buildPool, roundOfWord,
 } from '../src/learn/tone-trainer-gen.js';
 
@@ -527,5 +527,5 @@ test('los ayudantes puros clasifican el mapa y cuentan las respuestas', async ()
   stats = recordRound(stats, roundOfWord(buildPool([{ hanzi: '北京', pinyinNumeric: 'Bei3jing1', level: 1 }], { ttsAvailable: true }).words[0]), [3, 2]);
   stats = recordRound(stats, roundOfWord(buildPool([{ hanzi: '北京', pinyinNumeric: 'Bei3jing1', level: 1 }], { ttsAvailable: true }).words[0]), [3, 2]);
   assert.deepEqual(confusionRows(stats), [{ pair: '3-1', other: '3-2', count: 2 }]);
-  assert.deepEqual(totalsOf(stats), { answers: 2, correct: 0, accuracy: 0 });
+  assert.deepEqual(pairTotals(stats), { answers: 2, correct: 0, accuracy: 0 });
 });
