@@ -1,5 +1,42 @@
 # Pendientes tras las revisiones thermo-nucleares
 
+## Pantallas nuevas y audio (ronda 2, `docs/REVIEW-thermo-pantallas.md`)
+
+Cerrados con prueba de comportamiento en Node: los hallazgos 1-10.
+
+| Hallazgo | Commit | Prueba de comportamiento |
+|---|---|---|
+| 1 · puntos y racha gratis desde el entrenador de tonos | `97e960c` | `tests/tone-trainer-ui.test.mjs` «terminar sin contestar no dispara la lección»; `tests/gamification.test.mjs` «un entrenamiento repetido no compra puntos» |
+| 2 · signos como opción y ordenaciones de 15 fichas | `051ed78` | `tests/exam.test.mjs` «examSentence…» y «no exam question carries a sign… (200 semillas)» |
+| 3 · escuchar sin voz del navegador enseñaba la respuesta | `100baf2` | `tests/exam-listen.test.mjs` (3 pruebas) |
+| 4 · «Escuchar todo» mudo si el mp3 falla | `71bdd44` | `tests/audio-chain.test.mjs` «un mp3 que falla cae a la voz del navegador, también en la cadena» |
+| 5 · teclado sin llegar a «Añadir al repaso» | `1e3f744` | `tests/tone-trainer-ui.test.mjs` «el teclado no le roba Enter a los botones y el foco sigue la ronda» |
+| 6 · código muerto de «Hanzi del día» | `935698b` | `tests/handwriting.test.mjs`; `hanzi-dia-practice.js` ya no existe |
+| 7 · tres cargadores HSK y tres reglas de glosa | `8ea7dfa` | `tests/hsk-data.test.mjs` (书 dice «book» en examen y entrenador; el índice de audio se pide una vez) |
+| 8 · utilidades copiadas en `tone-trainer-gen.js` | `a409bd6` | `tests/tone-trainer.test.mjs` en verde con `shuffle`/`makeRng`/`syllableToMarks` compartidos |
+| 9 · añadir al repaso releía el mazo por palabra | `5e96fde` | `tests/exam-addall.test.mjs` (una lectura por lote; el botón reintenta) |
+| 10 · historial roto dejaba la pantalla en blanco | `4e5839e` | `tests/placement-ui.test.mjs` «una fila rota del historial no deja la pantalla en blanco» |
+
+### Lo que queda abierto de esta revisión, y por qué
+
+- **6 · nombres `hanzi-dia` en el CSS y en las traducciones.** Los módulos ya
+  son `handwriting-*` y el lienzo no toca almacenamiento ni red, pero las
+  clases CSS (`.hanzi-dia-*`) y las claves `hanziDia.*` de los locales siguen
+  con el nombre viejo: renombrarlas toca el lienzo, el CSS y dos ficheros de
+  idioma a la vez sin cambiar lo que ve el usuario. Cosmético.
+- **7 · `glossOf` de «Descomponer una palabra».** Sigue con su propia limpieza
+  porque sus entradas vienen del diccionario (`defs`/`defsEs`, con la notación
+  de CC-CEDICT), no de las listas HSK. Unificarla con `shortGloss` cambiaría el
+  significado que ya se muestra en miles de entradas del diccionario; el
+  examen y el entrenador sí comparten ya una sola regla.
+- **11 en adelante (menores ⚪):** sin tocar en esta ronda, por alcance. Siguen
+  abiertos: el repintado completo y el foco del examen (11), el tope de espera
+  del audio con la velocidad (12), los mp3 en la caché del service worker (13),
+  las rutas de `build-audio-azure.py` (14), las esperas de «Descomponer» que no
+  se cancelan (15), el lienzo que suma con Enter (16), `phrase.js` (17), las 50
+  lecturas de Inicio (18), el CSS repartido y las pruebas que leen el código
+  (19), los comentarios del examen (20) y el `AudioContext` por acierto (21).
+
 ## Cuentas y sincronización (rondas 2 y 3)
 
 ### Ronda 3 (`docs/REVIEW-thermo-cuentas-ronda-2.md`) — cerrado
