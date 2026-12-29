@@ -2,20 +2,21 @@
  * tone-trainer-ui.test.mjs — the tone trainer screen, driven end to end.
  *
  * The real render() runs on the tiny hand-rolled DOM in tests/helpers/fake-dom.mjs
- * (no browser, no dependency). The HSK lists and the audio index are served by a
- * stubbed fetch that reads the files this repo already ships, and the speech
- * synthesis stub is enough for src/audio.js to say "spoken": no external request
- * is made and nothing new is fetched from the network.
+ * (no browser, no dependency). The HSK list and the audio index are served by a
+ * stubbed fetch with a fixed set of words, so the test knows every answer; the
+ * speech synthesis stub is enough for src/audio.js to say "spoken". No external
+ * request is made.
  *
  * Contract pinned here:
- *   - the setup view offers 10 / 20 / no limit and 4 easy pairs / the 20 pairs;
- *   - the play view shows no hanzi and no pinyin until the learner answers, only
- *     the pair pad (one button per pair, 20 or 4);
- *   - answering shows the word, the coloured pinyin, the meaning and both
- *     curves, and writes the per-pair stats through src/storage.js;
+ *   - the setup view offers 10 / 20 / no limit and the two game modes;
+ *   - "with hanzi" shows the hanzi, the meaning and the toneless pinyin, one
+ *     tone column per syllable (4 buttons, + neutral from the 2nd syllable);
+ *   - picking one tone per column grades at once: green/red buttons, the
+ *     coloured pinyin, the hanzi and the meaning;
+ *   - "ear only" hides hanzi and pinyin until the answer;
  *   - a finished session fires the shared 'chino:lesson_done' event;
- *   - "Mis tonos" renders the 20-cell heat map, the 3 worst pairs, the
- *     confusions and the sandhi notes from the existing data.
+ *   - "Mis tonos" renders the 20-pair heat map, the 5 tones, the 4 positions
+ *     and the tone confusions.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,9 +24,12 @@ import { readFileSync } from 'node:fs';
 import { registerLocale } from '../src/i18n.js';
 import storage from '../src/storage.js';
 import { installFakeDom } from './helpers/fake-dom.mjs';
-import { render, heatLevel, confusionRows, sandhiExamples, totalsOf, pairCurveSvg, pairCurveCompact } from '../src/learn/tone-trainer.js';
 import {
-  PAIR_KEYS, STATS_KEY, STATS_STORE, emptyStats, recordAnswer, normalizeStats,
+  render, heatLevel, confusionRows, sandhiExamples, totalsOf, toneCurveSvg,
+} from '../src/learn/tone-trainer.js';
+import {
+  PAIR_KEYS, STATS_KEY, STATS_STORE, emptyStats, recordRound, normalizeStats,
+  wordSyllables, buildPool, roundOfWord,
 } from '../src/learn/tone-trainer-gen.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -35,18 +39,50 @@ registerLocale('en', {
   tones: readJson('../src/locales/en.d/tones.json').tones,
 });
 
+/* --------------------------------------------------------------- fixtures -- */
+
+/** A fixed HSK-1 list: every word has its own toneless pinyin. */
+const WORDS = [
+  { hanzi: '爱', pinyin: 'ài', pinyinNumeric: 'ai4', english: 'love' },
+  { hanzi: '八', pinyin: 'bā', pinyinNumeric: 'ba1', english: 'eight' },
+  { hanzi: '菜', pinyin: 'cài', pinyinNumeric: 'cai4', english: 'dish' },
+  { hanzi: '茶', pinyin: 'chá', pinyinNumeric: 'cha2', english: 'tea' },
+  { hanzi: '吃', pinyin: 'chī', pinyinNumeric: 'chi1', english: 'eat' },
+  { hanzi: '大', pinyin: 'dà', pinyinNumeric: 'da4', english: 'big' },
+  { hanzi: '二', pinyin: 'èr', pinyinNumeric: 'er4', english: 'two' },
+  { hanzi: '饭', pinyin: 'fàn', pinyinNumeric: 'fan4', english: 'rice' },
+  { hanzi: '好', pinyin: 'hǎo', pinyinNumeric: 'hao3', english: 'good' },
+  { hanzi: '九', pinyin: 'jiǔ', pinyinNumeric: 'jiu3', english: 'nine' },
+  { hanzi: '冷', pinyin: 'lěng', pinyinNumeric: 'leng3', english: 'cold' },
+  { hanzi: '六', pinyin: 'liù', pinyinNumeric: 'liu4', english: 'six' },
+  { hanzi: '妈妈', pinyin: 'māma', pinyinNumeric: 'ma1ma5', english: 'mum' },
+  { hanzi: '咖啡', pinyin: 'kāfēi', pinyinNumeric: 'ka1fei1', english: 'coffee' },
+  { hanzi: '北京', pinyin: 'Běijīng', pinyinNumeric: 'Bei3jing1', english: 'Beijing' },
+  { hanzi: '一起', pinyin: 'yìqǐ', pinyinNumeric: 'yi4qi3', english: 'together' },
+  { hanzi: '谢谢', pinyin: 'xièxie', pinyinNumeric: 'xie4xie5', english: 'thanks' },
+  { hanzi: '公共汽车', pinyin: 'gōnggòng qìchē', pinyinNumeric: 'gong1gong4 qi4che1', english: 'bus' },
+];
+
+const ONE_SYLLABLE = WORDS.filter((word) => [...word.hanzi].length === 1);
+
+/** toneless pinyin -> the tones the drill expects. */
+const answers = new Map(WORDS.map((word) => {
+  const syllables = wordSyllables(word);
+  return [syllables.map((syllable) => syllable.text).join(' '), syllables.map((syllable) => syllable.tone)];
+}));
+
 /* ---------------------------------------------------------------- harness -- */
 
-/** Serve the repo's own data files for the URLs the app asks for. */
-function stubFetch() {
+/** Serve the fixture list as the HSK-1 file and an empty audio index. */
+function stubFetch(items = WORDS) {
   const original = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const path = String(url);
     if (path.endsWith('/audio/index.json')) return { ok: true, json: async () => ({}) };
-    const match = /\/data\/(es\/)?hsk\/([123])\.json$/.exec(path);
+    const match = /\/data\/(es\/)?hsk\/([1-6])\.json$/.exec(path);
     if (match) {
-      const file = new URL(`../public/data/${match[1] ?? ''}hsk/${match[2]}.json`, import.meta.url);
-      return { ok: true, json: async () => JSON.parse(readFileSync(file, 'utf8')) };
+      if (match[1] || match[2] !== '1') return { ok: true, json: async () => ({ items: [] }) };
+      return { ok: true, json: async () => ({ items }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
@@ -81,37 +117,54 @@ const all = (root, selector) => root.querySelectorAll(selector);
 const byText = (root, text) => root.descendants()
   .find((node) => node.tagName === 'button' && node.textContent.trim() === text);
 
-async function startSession(container, { easy = false } = {}) {
-  if (easy) byText(container, 'Easy pairs (4)').click();
+async function startSession(container, { mode } = {}) {
+  if (mode) byText(container, mode).click();
   byText(container, 'Start').click();
   await tick();
   return container;
 }
 
-function answerNext(container, index = 0) {
-  const keys = all(container, '.tt-key');
-  keys[index % keys.length].click();
+/** The tones of the word on screen (from its toneless pinyin). */
+function currentTones(container) {
+  const pinyin = container.querySelector('.tt-toneless');
+  assert.ok(pinyin, 'the hanzi mode shows the toneless pinyin');
+  const tones = answers.get(pinyin.textContent.trim());
+  assert.ok(tones, `unknown word: ${pinyin.textContent}`);
+  return tones;
 }
 
-function advance(container) {
-  const next = byText(container, 'Next') ?? byText(container, 'See result');
-  assert.ok(next, 'a next button follows the feedback');
-  next.click();
+/** Clicks one tone per column; the last click grades the round. */
+function pick(container, tones) {
+  for (let i = 0; i < tones.length; i += 1) {
+    const column = container.querySelectorAll('.tt-col')[i];
+    assert.ok(column, `column ${i + 1}`);
+    const button = all(column, '.tt-tone').find((node) => node.dataset.tone === String(tones[i]));
+    assert.ok(button, `tone ${tones[i]} in column ${i + 1}`);
+    button.click();
+  }
+}
+
+function next(container) {
+  const button = byText(container, 'Next') ?? byText(container, 'See result');
+  assert.ok(button, 'a next button follows the feedback');
+  button.click();
 }
 
 /* ------------------------------------------------------------------ setup -- */
 
-test('los ajustes ofrecen 10 / 20 / sin límite y los 4 pares o los 20', async () => {
+test('los ajustes ofrecen 10 / 20 / sin límite y los dos modos de juego', async () => {
   const dom = installFakeDom();
   const restoreFetch = stubFetch();
   const speech = stubSpeech();
   try {
     const container = await mount();
     const choices = all(container, '.tt-choice').map((node) => node.textContent.trim());
-    assert.deepEqual(choices, ['10 rounds', '20 rounds', 'No limit', 'Easy pairs (4)', 'The 20 pairs']);
-    assert.equal(all(container, '.tt-key').length, 0, 'no pair pad before starting');
+    assert.deepEqual(choices, ['10 rounds', '20 rounds', 'No limit', 'With hanzi', 'Ear only']);
+    assert.equal(all(container, '.tt-tone').length, 0, 'no tone buttons before starting');
     assert.equal(byText(container, 'Start').disabled, false);
     assert.equal(all(container, '.tt-choice').find((n) => n.textContent.trim() === '10 rounds').getAttribute('aria-pressed'), 'true');
+    assert.equal(all(container, '.tt-choice').find((n) => n.textContent.trim() === 'With hanzi').getAttribute('aria-pressed'), 'true');
+    assert.ok(container.textContent.includes('dictionary tone'), 'the dictionary-tone note is on screen');
   } finally {
     speech.restore();
     restoreFetch();
@@ -121,22 +174,29 @@ test('los ajustes ofrecen 10 / 20 / sin límite y los 4 pares o los 20', async (
 
 /* ------------------------------------------------------------------- play -- */
 
-test('la ronda no enseña hanzi ni pinyin: solo la botonera de los 20 pares', async () => {
+test('con hanzi: una columna por sílaba, 4 tonos arriba y 5 desde la segunda', async () => {
   const dom = installFakeDom();
   const restoreFetch = stubFetch();
   const speech = stubSpeech();
   try {
     const container = await startSession(await mount());
-    assert.equal(all(container, '.tt-key').length, 20, 'pad with the 20 pairs');
-    assert.equal(all(container, '.tt-hanzi').length, 0, 'no hanzi before answering');
-    assert.equal(all(container, '.pinyin').length, 0, 'no pinyin before answering');
-    assert.deepEqual(speech.spoken.length > 0, true, 'the word was spoken');
-    // Every pad button draws its two tone curves with the app tone colours.
-    const first = all(container, '.tt-key')[0];
-    assert.equal(all(first, '.tt-svg').length, 1, 'the curve box is there');
-    const svg = pairCurveCompact(2, 3);
-    assert.equal((svg.match(/class="tt-line tt-line/g) ?? []).length, 2);
-    assert.ok(svg.includes('tt-line2') && svg.includes('tt-line3'), 'tone colours of both syllables');
+    assert.equal(all(container, '.tt-hanzi').length, 1, 'the hanzi is on screen');
+    assert.equal(all(container, '.tt-toneless').length, 1, 'the toneless pinyin is on screen');
+    assert.equal(all(container, '.pinyin').length, 0, 'no toned pinyin before answering');
+    assert.ok(speech.spoken.length > 0, 'the word was spoken');
+    const tones = currentTones(container);
+    const columns = all(container, '.tt-col');
+    assert.equal(columns.length, tones.length, 'one column per syllable');
+    assert.equal(all(columns[0], '.tt-tone').length, 4, 'first column: 1-4');
+    if (columns.length > 1) {
+      assert.equal(all(columns[1], '.tt-tone').length, 5, 'second column: 1-4 + neutral');
+      assert.equal(all(columns.at(-1), '.tt-tone').at(-1).dataset.tone, '0');
+    }
+    // Each button carries a small tone curve and the syllable with its tone.
+    const first = all(columns[0], '.tt-tone')[0];
+    assert.equal(all(first, '.tt-svg').length, 1);
+    assert.match(first.textContent, /[āáǎàēéěèīíǐìōóǒòūúǔù]/);
+    assert.equal((toneCurveSvg(2).match(/class="tt-line tt-line/g) ?? []).length, 1);
   } finally {
     speech.restore();
     restoreFetch();
@@ -144,13 +204,14 @@ test('la ronda no enseña hanzi ni pinyin: solo la botonera de los 20 pares', as
   }
 });
 
-test('el modo «pares fáciles» deja la botonera en 4 pares', async () => {
+test('una palabra de una sílaba deja una sola columna de 4 botones', async () => {
   const dom = installFakeDom();
-  const restoreFetch = stubFetch();
+  const restoreFetch = stubFetch(ONE_SYLLABLE);
   const speech = stubSpeech();
   try {
-    const container = await startSession(await mount(), { easy: true });
-    assert.equal(all(container, '.tt-key').length, 4);
+    const container = await startSession(await mount());
+    assert.equal(all(container, '.tt-col').length, 1);
+    assert.equal(all(container, '.tt-tone').length, 4);
   } finally {
     speech.restore();
     restoreFetch();
@@ -158,28 +219,86 @@ test('el modo «pares fáciles» deja la botonera en 4 pares', async () => {
   }
 });
 
-test('al contestar aparece el feedback con hanzi, pinyin, significado y dos curvas', async () => {
+test('al acertar todas las sílabas se pinta en verde y sale el pinyin, el hanzi y el significado', async () => {
   const dom = installFakeDom();
-  const restoreFetch = stubFetch();
+  // Only multi-syllable words: the pair map needs two syllables.
+  const restoreFetch = stubFetch(WORDS.filter((word) => [...word.hanzi].length >= 2));
   const speech = stubSpeech();
   try {
     const container = await startSession(await mount());
-    const padKey = all(container, '.tt-key')[0].getAttribute('data-pair');
-    answerNext(container, 0);
+    const tones = currentTones(container);
+    pick(container, tones);
     const feedback = all(container, '.tt-feedback')[0];
     assert.ok(feedback, 'feedback panel');
-    assert.equal(all(container, '.tt-hanzi').length, 1, 'the hanzi is revealed');
-    assert.equal(all(container, '.pinyin').length, 1, 'coloured pinyin');
-    assert.equal(all(feedback, 'figure').length >= 1, true, 'at least the correct curve');
-    assert.equal((pairCurveSvg(3, 3).match(/class="tt-line tt-line/g) ?? []).length, 2);
-    assert.ok(feedback.textContent.includes(padKey) || feedback.textContent.length > 0);
-    assert.equal(all(container, '.tt-key').filter((node) => node.getAttribute('disabled') !== undefined).length, 20, 'the pad locks after answering');
+    assert.ok(feedback.classList.contains('ok'), 'green panel');
+    assert.equal(all(feedback, '.tt-syl.ok').length, tones.length, 'every syllable green');
+    assert.equal(all(feedback, '.tt-toneless').length, 0);
+    assert.equal(all(feedback, '.pinyin').length, 1, 'coloured pinyin');
+    assert.equal(all(feedback, '.tt-hanzi').length, 1);
+    assert.equal(all(container, '.tt-tone.bad').length, 0);
+    assert.ok(container.textContent.includes('All right!'));
+    // The pad locks after answering.
+    assert.ok(all(container, '.tt-tone').every((node) => node.getAttribute('disabled') !== undefined));
 
-    // Stats are written through src/storage.js.
     await tick();
     const saved = normalizeStats(await storage.get(STATS_STORE, STATS_KEY));
-    const attempted = PAIR_KEYS.reduce((sum, key) => sum + saved.pairs[key].attempts, 0);
-    assert.equal(attempted, 1);
+    const attempts = PAIR_KEYS.reduce((sum, key) => sum + saved.pairs[key].attempts, 0);
+    assert.ok(attempts >= 1, 'the pair stats were saved');
+    assert.ok(Object.values(saved.positions).some((entry) => entry.attempts > 0), 'the position stats were saved');
+    assert.ok(Object.values(saved.tones).some((entry) => entry.attempts > 0), 'the tone stats were saved');
+  } finally {
+    speech.restore();
+    restoreFetch();
+    dom.restore();
+  }
+});
+
+test('al fallar una sílaba se marca en rojo, en verde la buena y se enseña la respuesta', async () => {
+  const dom = installFakeDom();
+  const restoreFetch = stubFetch();
+  const speech = stubSpeech();
+  try {
+    const container = await startSession(await mount());
+    const tones = currentTones(container);
+    const wrong = tones.map((tone) => (tone >= 4 ? 1 : tone + 1));
+    pick(container, wrong);
+    const feedback = all(container, '.tt-feedback')[0];
+    assert.ok(feedback.classList.contains('bad'));
+    assert.ok(container.textContent.includes('Almost. Look at the right answer.'));
+    assert.equal(all(feedback, '.tt-syl.ok').length + all(feedback, '.tt-syl.bad').length, tones.length);
+    assert.ok(all(feedback, '.tt-syl.bad').length >= 1, 'at least one red syllable');
+    assert.ok(all(container, '.tt-tone.ok').length >= 1, 'the right tone stays visible');
+    assert.equal(all(container, '.pinyin').length, 1, 'the answer pinyin is revealed');
+
+    await tick();
+    const saved = normalizeStats(await storage.get(STATS_STORE, STATS_KEY));
+    assert.ok(Object.keys(saved.confusions).length >= 1, 'the tone confusion is recorded');
+    assert.ok(Object.values(saved.tones).some((entry) => entry.attempts > entry.correct), 'a wrong tone was counted');
+  } finally {
+    speech.restore();
+    restoreFetch();
+    dom.restore();
+  }
+});
+
+test('el modo «solo oído» esconde hanzi y pinyin hasta contestar', async () => {
+  const dom = installFakeDom();
+  const restoreFetch = stubFetch();
+  const speech = stubSpeech();
+  try {
+    const container = await startSession(await mount(), { mode: 'Ear only' });
+    assert.equal(all(container, '.tt-hanzi').length, 0, 'no hanzi');
+    assert.equal(all(container, '.tt-toneless').length, 0, 'no pinyin');
+    assert.equal(all(container, '.tt-gloss').length, 0, 'no meaning');
+    const columns = all(container, '.tt-col');
+    assert.ok(columns.length >= 1);
+    assert.equal(all(columns[0], '.tt-tone').length, 4);
+    // The buttons name the tone, not the syllable.
+    assert.equal(all(columns[0], '.tt-tone')[0].textContent.trim().startsWith('1st'), true);
+    for (const column of columns) all(column, '.tt-tone')[0].click();
+    assert.equal(all(container, '.tt-feedback').length, 1, 'answered');
+    assert.equal(all(container, '.tt-hanzi').length, 1, 'the hanzi is revealed');
+    assert.equal(all(container, '.pinyin').length, 1);
   } finally {
     speech.restore();
     restoreFetch();
@@ -194,9 +313,9 @@ test('una sesión de 10 rondas termina y dispara chino:lesson_done', async () =>
   try {
     const container = await startSession(await mount());
     for (let i = 0; i < 10; i += 1) {
-      answerNext(container, i);
+      pick(container, currentTones(container));
       assert.equal(all(container, '.tt-feedback').length, 1, `feedback on round ${i + 1}`);
-      advance(container);
+      next(container);
       await tick();
     }
     assert.ok(container.textContent.includes('Session done'));
@@ -210,47 +329,32 @@ test('una sesión de 10 rondas termina y dispara chino:lesson_done', async () =>
   }
 });
 
-test('«No lo sé» falla la ronda y pide repaso', async () => {
-  const dom = installFakeDom();
-  const restoreFetch = stubFetch();
-  const speech = stubSpeech();
-  try {
-    const container = await startSession(await mount());
-    byText(container, "Don't know").click();
-    const feedback = all(container, '.tt-feedback')[0];
-    assert.ok(feedback.classList.contains('bad'));
-    assert.ok(feedback.textContent.includes('Add to review'));
-  } finally {
-    speech.restore();
-    restoreFetch();
-    dom.restore();
-  }
-});
-
 /* ------------------------------------------------------------- mis tonos -- */
 
-test('«Mis tonos» pinta el mapa de los 20 pares, los 3 peores y las confusiones', async () => {
+test('«Mis tonos» pinta los 20 pares, los 5 tonos, las 4 posiciones y las confusiones', async () => {
   const dom = installFakeDom();
   const restoreFetch = stubFetch();
   const speech = stubSpeech();
   try {
+    const pool = buildPool(WORDS.map((word) => ({ ...word, level: 1 })), { ttsAvailable: true });
+    const round = (hanzi) => roundOfWord(pool.words.find((word) => word.hanzi === hanzi));
     let stats = emptyStats();
-    for (let i = 0; i < 10; i += 1) {
-      stats = recordAnswer(stats, { pair: '1-1', answered: i < 2 ? '1-1' : '4-4' });
-      stats = recordAnswer(stats, { pair: '2-3', answered: '2-3' });
-    }
+    for (let i = 0; i < 4; i += 1) stats = recordRound(stats, round('北京'), [3, 1]);
+    stats = recordRound(stats, round('北京'), [3, 2]);
+    stats = recordRound(stats, round('一起'), [3, 3]);
     await storage.set(STATS_STORE, STATS_KEY, stats);
     const container = await mount(['tone-trainer', 'mis-tonos']);
 
     const cells = all(container, '.tt-heat-cell');
-    assert.equal(cells.length, 20);
-    assert.equal(cells.filter((node) => node.getAttribute('data-level') === 'bad').length, 1, '1-1 is weak');
-    assert.equal(cells.filter((node) => node.getAttribute('data-level') === 'good').length, 1, '2-3 is strong');
-    assert.equal(cells.filter((node) => node.getAttribute('data-level') === 'none').length, 18);
-
-    assert.equal(all(container, '.tt-list')[0].children.length, 3, 'three weak spots');
-    assert.ok(container.textContent.includes('You mix up 1-1 with 4-4 (8 times).'));
-    assert.ok(container.textContent.includes('Practise my weak spots'));
+    const pairs = cells.filter((node) => node.dataset.pair);
+    assert.equal(pairs.length, 20);
+    assert.equal(pairs.filter((node) => node.dataset.level === 'good').length, 1, '3-1 is strong');
+    assert.equal(cells.filter((node) => node.dataset.tone).length, 5);
+    assert.equal(cells.filter((node) => node.dataset.position).length, 4);
+    assert.ok(container.textContent.includes('You pick tone 2 where it was 1 (once).'));
+    assert.ok(container.textContent.includes('Accuracy per tone'));
+    assert.ok(container.textContent.includes('Accuracy per syllable'));
+    assert.ok(container.textContent.includes('Practise'));
   } finally {
     speech.restore();
     restoreFetch();
@@ -278,9 +382,8 @@ test('los ayudantes puros clasifican el mapa y cuentan las respuestas', async ()
   assert.equal(heatLevel({ attempts: 10, correct: 9 }), 'good');
 
   let stats = emptyStats();
-  stats = recordAnswer(stats, { pair: '2-3', answered: '3-3' });
-  stats = recordAnswer(stats, { pair: '2-3', answered: '3-3' });
-  stats = recordAnswer(stats, { pair: '2-3', answered: '2-3' });
-  assert.deepEqual(confusionRows(stats), [{ pair: '2-3', other: '3-3', count: 2 }]);
-  assert.deepEqual(totalsOf(stats), { answers: 3, correct: 1, accuracy: 1 / 3 });
+  stats = recordRound(stats, roundOfWord(buildPool([{ hanzi: '北京', pinyinNumeric: 'Bei3jing1', level: 1 }], { ttsAvailable: true }).words[0]), [3, 2]);
+  stats = recordRound(stats, roundOfWord(buildPool([{ hanzi: '北京', pinyinNumeric: 'Bei3jing1', level: 1 }], { ttsAvailable: true }).words[0]), [3, 2]);
+  assert.deepEqual(confusionRows(stats), [{ pair: '3-1', other: '3-2', count: 2 }]);
+  assert.deepEqual(totalsOf(stats), { answers: 2, correct: 0, accuracy: 0 });
 });
