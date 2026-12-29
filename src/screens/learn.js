@@ -24,6 +24,7 @@ const AREAS = [
   'session',
   'lessons',
   'tones',
+  'tone-trainer',
   'tone-pairs',
   'pinyin-chart',
   'strokes',
@@ -61,19 +62,26 @@ export const REDIRECTS = {
   },
 };
 
+/** Cards that leave the hub: Anki lives under Más, but David asked for it to be
+ *  one tap away from where he practises. */
+const LINKS = { anki: 'extras/anki' };
+
 /** Menu blocks, in reading order. Only the visible cards live here; retired
  *  routes (REDIRECTS) stay in AREAS so the hub still accepts and redirects them.
- *  P2-1: kept to <= 4 tiles per block (chunking), so "Practice" is split.
- *  `start` runs 5: tone-pairs sits right after tones, its natural contrast. */
+ *  P2-1: kept to <= 5 tiles per block (chunking), so "Practice" is split.
+ *  `start` runs 5: the tone trainer sits right after tones, its natural
+ *  contrast. The old `#/learn/tone-pairs` screen is reachable from the trainer
+ *  ("Ver los 20 pares de tonos") and still works as a route. */
 const GROUPS = [
-  { key: 'start', areas: ['lessons', 'tones', 'tone-pairs', 'pinyin-chart', 'strokes'] },
-  { key: 'practice', areas: ['palabra', 'sentences', 'themes', 'dictation'] },
+  { key: 'start', areas: ['lessons', 'tones', 'tone-trainer', 'pinyin-chart', 'strokes'] },
+  { key: 'practice', areas: ['palabra', 'sentences', 'themes', 'dictation', 'anki'] },
   { key: 'more', areas: ['games', 'hardwords', 'typing', 'hsk-lists'] },
   { key: 'deepen', areas: ['radicals', 'grammar', 'exam'] },
 ];
 
-/** The menu itself, for tests: routes the hub accepts and the blocks it paints. */
-export const MENU = { areas: AREAS, groups: GROUPS };
+/** The menu itself, for tests: routes the hub accepts, the links out and the
+ *  blocks it paints. */
+export const MENU = { areas: AREAS, groups: GROUPS, links: LINKS };
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here because that file is frozen). One line per area. */
@@ -104,7 +112,6 @@ export async function render(container, ctx) {
     return;
   }
   if (area === 'placement') return (await load(area)).render(container, ctx);
-  if (area === 'tone-trainer') return (await load(area)).render(container, ctx);
   if (AREAS.includes(area)) return (await load(area)).render(container, ctx);
 
   const modules = await Promise.all(AREAS.map((name) => load(name)));
@@ -118,20 +125,12 @@ export async function render(container, ctx) {
         'section',
         { class: 'menu-group', 'aria-labelledby': `learn-group-${group.key}` },
         h('h2', { class: 'menu-group-title', id: `learn-group-${group.key}`, text: t(`hubs.${HUB}.groups.${group.key}`) }),
-        group.key === 'start'
-          ? h('button', {
-            type: 'button',
-            class: 'btn primary block',
-            'data-area': 'tone-trainer',
-            text: t('toneTrainer.title'),
-            onclick: () => ctx.navigate('learn/tone-trainer'),
-          })
-          : null,
         h(
           'div',
           { class: 'menu' },
           ...group.areas.map((name) => {
             const module = byArea.get(name);
+            const link = LINKS[name];
             const description = descriptionKey(name);
             return h(
               'button',
@@ -139,9 +138,9 @@ export async function render(container, ctx) {
                 type: 'button',
                 class: 'card field',
                 'data-area': name,
-                onclick: () => ctx.navigate(`learn/${name}`),
+                onclick: () => ctx.navigate(link ?? `learn/${name}`),
               },
-              h('span', { text: t(labelKey(name, module)) }),
+              h('span', { text: t(link ? `hubs.${HUB}.${name}` : labelKey(name, module)) }),
               has(description) ? h('span', { class: 'muted', text: t(description) }) : null,
             );
           }),

@@ -1,6 +1,7 @@
 {
   "toneTrainer": {
     "title": "Tone trainer",
+    "seePairs": "See the 20 tone pairs",
     "open": "Tone trainer",
     "openHint": "You hear the word but cannot tell which two tones they are? Train it blind.",
     "intro": "Pick the tone of every syllable of the word: one column per syllable, like Dong Chinese. No toned pinyin and no answer until you answer.",

@@ -25,6 +25,7 @@ import { exportAll, saveBackup, markBackupTaken, getLastBackupAt, backupReminder
 import { notice } from '../notice.js';
 import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
 import { localDayKey, localDayNumber } from '../day.js';
+import storage from '../storage.js';
 
 export const titleKey = 'screens.home.title';
 
@@ -40,6 +41,9 @@ export function goalProgress(done, goal) {
   const g = Math.max(1, Number(goal) || DEFAULTS.dailyGoal);
   return { done: d, goal: g, pct: Math.min(100, Math.round((d / g) * 100)), reached: d >= g };
 }
+
+/** Settings key: the Anki reminder card on Home was hidden with its X. */
+export const ANKI_CARD_KEY = 'homeAnkiHidden';
 
 /** Daily-goal choices offered on Home (same set src/settings.js validates). */
 export const DAILY_GOAL_OPTIONS = [10, 20, 30, 50];
@@ -392,9 +396,11 @@ async function gather(now) {
   ]);
   // Only nag about backups once there is something to lose (points earned).
   const lastBackup = await safe(getLastBackupAt(), null);
+  const ankiHidden = Boolean(await safe(storage.get('settings', ANKI_CARD_KEY), false));
   return {
     groups,
     due,
+    ankiHidden,
     next: continueTarget({ due, node: nextLessonNode(groups) }),
     hard: hard.length,
     goal: goalProgress(day.reviews, settings.dailyGoal),
@@ -682,6 +688,45 @@ function backupCard(backup, container, ctx) {
   );
 }
 
+/**
+ * «Importa tus mazos de Anki»: importing decks used to live only under
+ * Más › Anki, where nobody found it. A small card on Home, with an X that
+ * remembers the choice (settings.homeAnkiHidden), puts it one tap away.
+ */
+function ankiCard(container, ctx, go) {
+  const hide = h('button', {
+    type: 'button',
+    class: 'btn ghost sm home-anki-hide',
+    style: 'margin-left:auto;flex:0 0 44px;min-width:44px;padding:0',
+    'data-role': 'anki-hide',
+    'aria-label': t('home.anki.hide'),
+    text: '×',
+    onclick: async () => {
+      hide.disabled = true;
+      try {
+        await storage.set('settings', ANKI_CARD_KEY, true);
+      } catch (err) {
+        console.error('home: could not remember the hidden Anki card', err);
+      }
+      await render(container, ctx);
+    },
+  });
+  return h(
+    'section',
+    { class: 'card home-anki', 'data-role': 'anki' },
+    h('div', { class: 'home-row' }, h('h2', { text: t('home.anki.title') }), hide),
+    h('p', { class: 'home-muted', text: t('home.anki.body') }),
+    h('div', { class: 'home-row' },
+      h('button', {
+        type: 'button',
+        class: 'btn',
+        'data-role': 'anki-go',
+        text: t('home.anki.action'),
+        onclick: () => go('extras/anki'),
+      })),
+  );
+}
+
 export async function render(container, ctx = {}) {
   const go = (path) => (typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
   reset(container).append(h('p', { class: 'home-muted', text: t('common.loading') }));
@@ -696,7 +741,7 @@ export async function render(container, ctx = {}) {
   }
 
   ensureStyles(document);
-  const { groups, due, next, hard, goal, stats, dailyGoal, backup } = state;
+  const { groups, due, next, hard, goal, stats, dailyGoal, backup, ankiHidden } = state;
   const streak = stats.streak ?? 0;
 
   const top = h(
@@ -771,6 +816,7 @@ export async function render(container, ctx = {}) {
       { class: 'home home-path' },
       top,
       reviewCard(due, go),
+      ankiHidden ? null : ankiCard(container, ctx, go),
       backup.due ? backupCard(backup, container, ctx) : null,
       palabraCard(go),
       path,

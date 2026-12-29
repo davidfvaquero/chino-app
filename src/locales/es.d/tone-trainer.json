@@ -1,6 +1,7 @@
 {
   "toneTrainer": {
     "title": "Entrenador de tonos",
+    "seePairs": "Ver los 20 pares de tonos",
     "open": "Entrenador de tonos",
     "openHint": "¿Oyes la palabra pero no sabes qué dos tonos son? Entrénalo a ciegas.",
     "intro": "Elige el tono de cada sílaba de la palabra: una columna por sílaba, como en Dong Chinese. Ni pinyin con tonos ni respuesta hasta que contestas.",

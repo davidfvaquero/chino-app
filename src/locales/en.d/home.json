@@ -38,6 +38,12 @@
       "success": "Backup saved.",
       "error": "Could not save the backup. Try More › Backup."
     },
+    "anki": {
+      "title": "Import your Anki decks",
+      "body": "Bring the decks you already study: pick an .apkg file and its cards land in your review.",
+      "action": "Import an Anki deck",
+      "hide": "Hide this card"
+    },
     "review": {
       "title": "Review",
       "due": "{n} cards due",

@@ -297,6 +297,15 @@ export async function render(container, ctx) {
           class: 'btn ghost',
           text: t('toneTrainer.myTones'),
           onclick: () => { view = 'stats'; draw(); },
+        }),
+        h('button', {
+          type: 'button',
+          class: 'btn ghost',
+          'data-role': 'see-pairs',
+          text: t('toneTrainer.seePairs'),
+          onclick: () => (typeof ctx?.navigate === 'function'
+            ? ctx.navigate('learn/tone-pairs')
+            : (location.hash = '#/learn/tone-pairs')),
         })),
     );
   }

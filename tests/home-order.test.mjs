@@ -73,7 +73,7 @@ test('Home renders review and the word field before the path, path last before M
 
     const blocks = container.querySelector('.home').children.map((node) => node.dataset.role ?? node.className.split(' ')[0]);
     // The 30-day plan card is gone: the lesson path is the only guided path.
-    const order = ['path-top', 'review', 'palabra', 'path', 'path-more'];
+    const order = ['path-top', 'review', 'anki', 'palabra', 'path', 'path-more'];
     assert.deepEqual(blocks, order, `Home order must be ${order.join(' > ')}`);
 
     // The review card and the word field are before the path, so the first

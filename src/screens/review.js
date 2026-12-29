@@ -57,6 +57,9 @@ export const REVIEW_MODES = ['classic', 'reverse', 'pinyin', 'mistakes', 'listen
 export const DEFAULT_REVIEW_MODE = 'classic';
 /** Playback speed for the slow toggle in listen mode (1x is normal). */
 export const SLOW_RATE = 0.7;
+/** A deck smaller than this is "empty or almost": Review offers the Anki
+ *  import shortcut, because a tiny deck is what importing a pack fixes. */
+export const ANKI_HINT_MAX_CARDS = 20;
 /** Settings key the chosen mode is remembered under. */
 export const MODE_KEY = 'reviewMode';
 /** A card counts as "a mistake" when its ease drops below this. */
@@ -287,7 +290,7 @@ export function render(container, ctx = {}) {
   ensureStyles();
   const state = {
     queue: [], index: 0, done: 0, flipped: false, busy: false, ready: false, alive: true,
-    filter: null, counts: {}, saved: null,
+    filter: null, counts: {}, saved: null, deckSize: 0,
     mode: DEFAULT_REVIEW_MODE, checked: false, input: '', answer: null,
     settings: {}, newToday: 0, newLimit: DEFAULT_NEW_PER_DAY, skippedNew: 0,
     cardSeq: 0, audioKey: '', rate: 1,
@@ -338,6 +341,7 @@ export function render(container, ctx = {}) {
     }
 
     if (!state.alive) return;
+    state.deckSize = all.length;
     // Cards buried today (Anki siblings of a note already shown) and suspended
     // cards stay out of the session but keep their schedule.
     cards = cards.filter((card) => !card.suspended && !(Number(card.buriedUntil ?? 0) > now));
@@ -927,6 +931,19 @@ export function render(container, ctx = {}) {
       // Add a shortcut to Learn when nothing is due at all
       actions.append(
         h('button', { type: 'button', class: 'btn', text: t('review.goLearn'), onclick: () => go('learn/lessons') }),
+      );
+    }
+    // An almost-empty deck is usually a deck nobody has found how to fill yet:
+    // Anki lives in Más, so the way in is offered right here.
+    if (state.deckSize < ANKI_HINT_MAX_CARDS) {
+      actions.append(
+        h('button', {
+          type: 'button',
+          class: 'btn',
+          'data-role': 'review-anki-import',
+          text: t('review.ankiImport'),
+          onclick: () => go('extras/anki'),
+        }),
       );
     }
     root.append(

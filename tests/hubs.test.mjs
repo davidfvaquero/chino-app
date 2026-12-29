@@ -29,8 +29,8 @@ const NEW_AREAS = {
   extras: ['worksheet', 'anki', 'account'],
 };
 const MAX_DESCRIPTION = 80;
-/** Tiles per block; `start` may hold one extra for the tone-trainer button. */
-const MAX_TILES = { learn: { start: 5, other: 4 }, extras: { start: 3, other: 5 } };
+/** Tiles per block; `start` and (on Learn) `practice` hold five. */
+const MAX_TILES = { learn: { start: 5, practice: 5, other: 4 }, extras: { start: 3, other: 5 } };
 
 const load = (hub, area) => import(`../src/${HUBS[hub].dir}/${area}.js`);
 const dig = (dict, dotted) => dotted.split('.').reduce((node, part) => node?.[part], dict);
@@ -58,11 +58,12 @@ test('every destination appears in exactly one block, inside the tile limit', ()
     const grouped = menu.groups.flatMap((group) => group.areas);
     assert.equal(new Set(grouped).size, grouped.length, `${hub}: an area is grouped twice`);
     for (const area of grouped) {
-      assert.ok(menu.areas.includes(area), `${hub}: "${area}" is in a block but not in MENU.areas`);
+      const linked = area in (menu.links ?? {});
+      assert.ok(linked || menu.areas.includes(area), `${hub}: "${area}" is in a block but not in MENU.areas or MENU.links`);
     }
     const limits = MAX_TILES[hub];
     for (const group of menu.groups) {
-      const limit = group.key === 'start' ? limits.start : limits.other;
+      const limit = limits[group.key] ?? limits.other;
       assert.ok(group.areas.length <= limit, `${hub}: block "${group.key}" has ${group.areas.length} tiles, max ${limit}`);
     }
   }
@@ -102,8 +103,9 @@ test('the rendered menu paints one labelled block per group, each with a titled 
 
       for (const card of cards) {
         const area = card.getAttribute('data-area');
-        const module = await load(hub, area);
-        const expected = dig(ES, `hubs.${hub}.${area}`) ?? dig(ES, module.titleKey);
+        const link = menu.links?.[area];
+        const module = link ? null : await load(hub, area);
+        const expected = dig(ES, `hubs.${hub}.${area}`) ?? dig(ES, module?.titleKey);
         const painted = card.querySelectorAll('span')[0].textContent;
         assert.equal(painted, expected, `${hub}/${area}: card title comes from the active locale`);
         assert.doesNotMatch(painted, /^[a-z][\w-]*(\.[\w-]+)+$/, `${hub}/${area}: the card shows a raw i18n key`);
