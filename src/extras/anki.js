@@ -29,6 +29,7 @@ import {
   undoImport,
 } from '../anki.js';
 import { persist as persistMedia } from '../anki/media-store.js';
+import { createOperationQueue } from '../anki/operation.js';
 
 export const titleKey = 'anki.title';
 
@@ -140,9 +141,8 @@ export function render(container) {
   });
 
   let parsed = null;
-  let packageResult = null;
-  let packageName = '';
-  let previewData = null;
+  /** File read + preview + target: one immutable operation per preview. */
+  const operations = createOperationQueue();
   let mappingControls = [];
   let updateTarget = null;
   let busy = false;
@@ -217,8 +217,7 @@ export function render(container) {
   }
 
   function clearPreview() {
-    packageResult = null;
-    previewData = null;
+    operations.clear();
     mappingControls = [];
     packagePreview.replaceChildren();
     packageInput.value = '';
@@ -328,6 +327,9 @@ export function render(container) {
   // ------------------------------------------------------------ reading file
   async function onPackage(file, target = null) {
     if (busy || !file) return;
+    // Every read gets its own token: a slower earlier preview cannot replace
+    // the operation (file, target, options) of a newer one.
+    const token = operations.begin();
     clearPreview();
     setPackageStatus(null, t('anki.package.reading'));
     showProgress(true, null, t('anki.package.reading'));
@@ -340,11 +342,12 @@ export function render(container) {
       console.error('anki: package read failed', err);
       setBusy(false);
       showProgress(false);
-      setPackageStatus('error', t('anki.package.error', { code: 'read' }));
+      if (operations.isCurrent(token)) setPackageStatus('error', t('anki.package.error', { code: 'read' }));
       return;
     }
     setBusy(false);
     showProgress(false);
+    if (!operations.isCurrent(token)) return;
     if (!result.ok) {
       if (result.error.code === 'cancelled') {
         setPackageStatus(null, t('anki.package.cancelled'));
@@ -353,22 +356,22 @@ export function render(container) {
       setPackageStatus('error', t('anki.package.error', { code: result.error.code }));
       return;
     }
-    packageResult = result;
-    packageName = target?.name ?? file.name.replace(/\.(apkg|colpkg)$/i, '');
+    const name = target?.name ?? file.name.replace(/\.(apkg|colpkg)$/i, '');
     setPackageStatus(null);
     try {
-      await renderPreview(result, { name: packageName, targetCollectionId: target?.id ?? null });
+      await renderPreview(result, { name, targetCollectionId: target?.id ?? null, token });
     } catch (err) {
       console.error('anki: preview failed', err);
-      setPackageStatus('error', t('anki.package.failed'));
+      if (operations.isCurrent(token)) setPackageStatus('error', t('anki.package.failed'));
     }
   }
 
   // --------------------------------------------------------------- preview UI
-  async function renderPreview(result, { name, targetCollectionId }) {
+  async function renderPreview(result, { name, targetCollectionId, token }) {
     const { previewPackage } = await import('../anki/importer.js');
     const preview = await previewPackage(result, { name, targetCollectionId });
-    previewData = preview;
+    // A newer read started while this preview was being computed.
+    if (!operations.isCurrent(token)) return;
     mappingControls = [];
 
     const summary = h(
@@ -511,11 +514,17 @@ export function render(container) {
       );
     }
 
+    // The button acts on THIS operation (its file, target, options and
+    // preview), never on mutable screen state that a newer preview may own.
+    let operation = null;
     const confirmBtn = h('button', {
       type: 'button',
       class: 'btn primary anki-package-confirm',
       text: t('anki.package.confirm', { count: preview.cardsList.length }),
-      onclick: () => applyPackage(preview),
+      onclick: () => {
+        if (!operation || operations.current() !== operation) return;
+        applyPackage(operation);
+      },
     });
     updateCount();
     summary.append(
@@ -532,6 +541,8 @@ export function render(container) {
         }),
       ),
     );
+    operation = operations.accept(token, { result, preview, name, targetCollectionId });
+    if (!operation) return; // stale preview: keep whichever one is current
     packagePreview.replaceChildren(summary);
   }
 
@@ -559,8 +570,10 @@ export function render(container) {
     return { deckIds, mapping: Object.keys(mapping).length ? mapping : undefined };
   }
 
-  async function applyPackage(preview) {
-    if (busy || !packageResult) return;
+  async function applyPackage(operation) {
+    // Refuse a preview the screen no longer shows (cancelled or replaced).
+    if (busy || operations.current() !== operation) return;
+    const { result, preview } = operation;
     const { deckIds, mapping } = collectOptions(preview);
     if (deckIds && deckIds.length === 0) return;
     setBusy(true);
@@ -568,7 +581,7 @@ export function render(container) {
     showProgress(true, 0, t('anki.package.importing'));
     try {
       const { importCollection } = await import('../anki/importer.js');
-      const summary = await importCollection(packageResult, {
+      const summary = await importCollection(result, {
         name: preview.name,
         targetCollectionId: preview.collectionId && preview.existingCollection ? preview.collectionId : undefined,
         deckIds,
