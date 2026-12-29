@@ -49,6 +49,9 @@ const ROUTES = [
   { name: 'home', hash: '#/', waitFor: '.home', cards: [
     { card: '.home [data-role="palabra"]', pinyin: '.pinyin', english: '.home-muted' },
   ] },
+  { name: 'learn/palabra', hash: '#/learn/palabra?q=%E5%9B%BE%E4%B9%A6%E9%A6%86', waitFor: '.palabra-char', cards: [
+    { card: '.palabra-char', pinyin: '.pinyin', english: '.palabra-char-meta' },
+  ] },
   { name: 'dictionary', hash: '#/dictionary', waitFor: '.dict-search', optional: true,
     steps: [{ fill: '.dict-search input', value: '你' }], waitFor2: '.dict-row',
     cards: [{ card: '.dict-row', pinyin: '.dict-pinyin', english: '.dict-defs' }] },
@@ -290,6 +293,9 @@ async function main() {
         try {
           await cdp.send('Page.navigate', { url });
           await waitFor(cdp, 'html[data-ready="true"]', 8000);
+          // A fresh profile lands on the entry screen ("Continuar sin cuenta"):
+          // continue as guest so the audited screens are reachable.
+          await evalJs(cdp, `(()=>{const b=document.querySelector('.login-guest'); if(b) b.click(); return true;})()`);
           if (route.waitFor && !(await waitFor(cdp, route.waitFor, 6000))) {
             if (route.optional) { results.push({ label, status: 'SKIP', note: `no ${route.waitFor}` }); continue; }
             throw new Error(`waitFor ${route.waitFor} timed out`);
