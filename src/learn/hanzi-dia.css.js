@@ -10,6 +10,7 @@ const CSS = `
 .hanzi-dia-board > svg, .hanzi-dia-board > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hanzi-dia-board > svg { pointer-events: none; }
 .hanzi-dia-board > canvas { touch-action: none; user-select: none; color: var(--ink); cursor: crosshair; }
+.hanzi-dia-board > canvas:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .hanzi-dia-accepted { fill: var(--ink); }
 .hanzi-dia-next { fill: var(--edge); }
 .hanzi-dia-arrow { fill: var(--ink); stroke: var(--ink); stroke-width: 7; }

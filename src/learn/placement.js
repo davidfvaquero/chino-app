@@ -9,6 +9,7 @@ import { createPlacement, nextQuestion, recordAnswer, estimateLevel, recommendSt
 
 export const titleKey = 'placement.title';
 export const appendHistory = (history, entry) => [...(Array.isArray(history) ? history : []), entry];
+export const levelRows = (byLevel) => Object.entries(byLevel ?? {}).filter(([, bucket]) => bucket.total > 0);
 const HISTORY_KEY = 'placement:history';
 const levelLabel = (level) => level ? t('placement.level', { level }) : t('placement.pre');
 
@@ -98,7 +99,7 @@ export async function render(container, ctx = {}) {
       h('h2', { tabindex: '-1', 'data-focus': '', text: t('placement.result') }),
       h('p', { class: 'exam-result-score', text: t('placement.estimated', { level: levelLabel(result.level) }) }),
       h('h3', { text: t('placement.byLevel') }));
-    for (const [level, bucket] of Object.entries(result.byLevel)) section.append(h('p', { text: t('placement.breakdown', { name: levelLabel(level), ...bucket }) }));
+    for (const [level, bucket] of levelRows(result.byLevel)) section.append(h('p', { text: t('placement.breakdown', { name: levelLabel(level), ...bucket }) }));
     section.append(h('h3', { text: t('placement.bySkill') }));
     for (const [skill, bucket] of Object.entries(result.bySkill)) section.append(h('p', { text: t('placement.breakdown', { name: t(`placement.skill.${skill}`), ...bucket }) }));
     const recommendationKey = !recommendation.lessonId ? 'placement.recommendNoLesson' : recommendation.level !== recommendation.targetLevel ? 'placement.recommendReview' : 'placement.recommend';

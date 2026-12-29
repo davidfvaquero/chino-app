@@ -79,7 +79,7 @@ export function render(container) {
   let completionRecorded = false;
   let mode = 'guided';
 
-  const canvas = h('canvas', { width: SIZE, height: SIZE, role: 'img', 'aria-describedby': 'hanzi-dia-help' });
+  const canvas = h('canvas', { width: SIZE, height: SIZE, tabindex: '0', role: 'application', 'aria-describedby': 'hanzi-dia-help' });
   const ink = canvas.getContext('2d');
   const guide = svgEl('g', { class: 'hanzi-dia-guide' });
   const accepted = svgEl('g');
@@ -202,7 +202,7 @@ export function render(container) {
     failures = 0;
     stopAnimation();
     accepted.replaceChildren();
-    help.textContent = label(`${mode}Help`);
+    help.textContent = `${label(`${mode}Help`)} ${label('keyboardHelp')}`;
     drawInk();
     sayProgress();
     startHintTimer();
@@ -276,10 +276,7 @@ export function render(container) {
     cancelPointer();
     drawInk();
   });
-  canvas.addEventListener('pointerup', (event) => {
-    if (event.pointerId !== pointer) return;
-    const attempt = [...live, point(event)];
-    cancelPointer();
+  function submitStroke(attempt) {
     const index = strokes.length;
     if (mode === 'solo') {
       strokes.push(attempt);
@@ -308,6 +305,21 @@ export function render(container) {
     drawInk();
     sayProgress();
     startHintTimer();
+  }
+
+  canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== pointer) return;
+    const attempt = [...live, point(event)];
+    cancelPointer();
+    submitStroke(attempt);
+  });
+  // Keyboard alternative: Enter/Space accepts the current guided stroke as drawn.
+  canvas.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (busy || soloScore != null || complete) return;
+    if (animation.state() === 'done') stopAnimation();
+    submitStroke(set.medians[strokes.length].map(([x, y]) => [x, y]));
   });
 
   async function load({ alternate = false, choose = level } = {}) {
@@ -354,7 +366,7 @@ export function render(container) {
       });
       animation.svg.classList.add('hanzi-dia-animation');
       board.append(animation.svg);
-      canvas.setAttribute('aria-label', label('board', { hanzi: data.hanzi }));
+      canvas.setAttribute('aria-label', label('boardKeyboard', { hanzi: data.hanzi }));
       info.replaceChildren(hanziCell(data.hanzi, 'sm'), h('div', {},
         h('strong', { class: 'pinyin', text: data.pinyin }), h('div', { text: data.meaning })));
       examples.replaceChildren(h('h3', { text: label('examples') }), data.examples.length
