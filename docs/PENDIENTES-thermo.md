@@ -17,6 +17,19 @@ Cerrados con prueba de comportamiento en Node: los hallazgos 1-10.
 | 9 · añadir al repaso releía el mazo por palabra | `5e96fde` | `tests/exam-addall.test.mjs` (una lectura por lote; el botón reintenta) |
 | 10 · historial roto dejaba la pantalla en blanco | `4e5839e` | `tests/placement-ui.test.mjs` «una fila rota del historial no deja la pantalla en blanco» |
 
+### Ronda 3 (`docs/REVIEW-thermo-pantallas-ronda-2.md`)
+
+| Hallazgo | Commit | Prueba de comportamiento |
+|---|---|---|
+| N1 · el foco del entrenador de tonos se perdía en cada tono y la prueba pasaba por el DOM falso | `9da03c8` | `tests/tone-trainer-ui.test.mjs` «el teclado no le roba Enter a los botones y el foco sigue la ronda» (falla con el código anterior: el foco se quedaba en el nodo suelto) |
+| N3 · el tope de práctica era una lista fija y los tres contadores no cuadraban | `9f6bcc1` | `tests/gamification.test.mjs` «N3: diez «Terminar» de práctica en un día dan 50 puntos, 1 lección y ningún logro de 10» y «N3: la práctica de dos pantallas el mismo día paga una sola vez» |
+| N2 · el borrado de «Hanzi del día» entró en el commit `1da7924` de otra tarjeta | — (solo historial) | No se puede arreglar sin reescribir la historia, y está prohibido: `HEAD` está bien y el árbol de `1da7924` no arranca. Para el futuro, cada commit se hace con `git commit --only -- <rutas>` (así se ha hecho en esta ronda) y se mira `git diff --cached --stat` antes. Ya estaba anotado en «Cuentas y sincronización» como M10 de la ronda 4 |
+
+N3 cambia una cosa que se notaba: **la práctica paga una vez al día en total**, no
+una vez por pantalla. Antes, hacer el entrenador de tonos y además el examen el
+mismo día daba 100 puntos; ahora da 50. Es la regla que pedía la revisión («una
+sola regla»), y es la única forma de que puntos, logros y semana digan lo mismo.
+
 ### Lo que queda abierto de esta revisión, y por qué
 
 - **6 · nombres `hanzi-dia` en el CSS y en las traducciones.** Los módulos ya
