@@ -26,6 +26,18 @@
       "learn": "Explore Learn"
     },
     "hard": "Practice hard words ({n})",
+    "backup": {
+      "title": "Keep your progress safe",
+      "never": "You have not saved a copy of your progress yet.",
+      "days": {
+        "one": "You have not saved your progress for 1 day.",
+        "other": "You have not saved your progress for {n} days."
+      },
+      "hint": "If this browser is wiped you lose your cards, streak and settings.",
+      "action": "Save a copy now",
+      "success": "Backup saved.",
+      "error": "Could not save the backup. Try More › Backup."
+    },
     "review": {
       "title": "Review",
       "due": "{n} cards due",

@@ -62,6 +62,18 @@
       "hint": "Select the language for menus and labels.",
       "current": "Current: {name}"
     },
+    "protect": {
+      "title": "Protect your progress",
+      "hint": "Your cards, streak and settings live only in this browser. Nothing is stored in the cloud.",
+      "storageOn": "This browser has agreed to keep your data even when it runs low on space.",
+      "storageOff": "This browser may delete your data if it runs low on space or if you do not open the app for several days.",
+      "ask": "Ask the browser to keep my data",
+      "lastBackup": {
+        "never": "You have not saved a backup yet.",
+        "value": "Last backup: {date}"
+      },
+      "openBackup": "Save or restore a backup"
+    },
     "credits": {
       "title": "Licences and credits",
       "dictEs": "The Spanish definitions are an automatic translation derived from CC-CEDICT and are distributed under CC BY-SA 4.0 © MDBG and the CC-CEDICT contributors.",

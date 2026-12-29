@@ -45,6 +45,10 @@
     "mode": {
       "replace": "Reemplazar",
       "merge": "Combinar (conservar lo más nuevo)"
+    },
+    "lastBackup": {
+      "never": "Todavía no has guardado ninguna copia.",
+      "value": "Última copia: {date}"
     }
   }
 }

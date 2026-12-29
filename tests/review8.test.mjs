@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { installFakeDom } from './helpers/fake-dom.mjs';
 import { registerLocale } from '../src/i18n.js';
+import { pluralKey as homePluralKey } from '../src/screens/home.js';
 
 const readJson = (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
 // HSK2 lesson-04 has an order exercise whose authored tokens ARE the answer
@@ -43,9 +44,22 @@ test('M4: #app-status is a polite live region', () => {
     'the toast region must be role="status" aria-live="polite"');
 });
 
-test('M4: home.js pluralises its three counted strings', () => {
-  assert.equal((readSource('src/screens/home.js').match(/t\(pluralKey\(/g) || []).length, 3,
-    'streak days, streak risk and level-to-next all need pluralKey');
+test('M4: every counted Home string has a singular and a plural in es and en', () => {
+  // Behaviour, not a source-text count (docs/REVIEW-app-chino.md I2): pluralKey
+  // must pick the right form and both forms must exist in both languages, or
+  // the screen falls back to a raw key.
+  assert.equal(homePluralKey('home.x', 1), 'home.x.one');
+  assert.equal(homePluralKey('home.x', 2), 'home.x.other');
+  const bases = ['home.path.streak', 'home.streak.risk', 'home.level.toNext', 'home.backup.days'];
+  const dig = (dict, dotted) => dotted.split('.').reduce((node, part) => node?.[part], dict);
+  for (const code of ['en', 'es']) {
+    const dict = readJson(new URL(`../src/locales/${code}.d/home.json`, import.meta.url));
+    for (const base of bases) {
+      for (const form of ['one', 'other']) {
+        assert.equal(typeof dig(dict, `${base}.${form}`), 'string', `${code}: ${base}.${form} must be a string`);
+      }
+    }
+  }
 });
 
 // ------------------------------------------------------- M2: I2 wiring (main)

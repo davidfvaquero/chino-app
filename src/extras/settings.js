@@ -10,6 +10,7 @@
 import { t, getLocale, setLocale, availableLocales, localeLabel, subscribe } from '../i18n.js';
 import { getSettings, setSetting, applySettings, DEFAULTS } from '../settings.js';
 import storage from '../storage.js';
+import { getPersistentState, requestPersistentStorage, getLastBackupAt } from '../backup.js';
 import { isToneColorsOn } from '../tone.js';
 import { h, reset } from '../dom.js';
 
@@ -33,6 +34,7 @@ const NEW_PER_DAY_OPTIONS = [5, 10, 15, 20, 30, 50];
 export async function render(container, ctx) {
   let unsubLocale = null;
   let unsubSettings = null;
+  const go = (path) => (typeof ctx?.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
 
   async function renderSettings() {
     const settings = await getSettings();
@@ -72,6 +74,9 @@ export async function render(container, ctx) {
 
     // Language selector
     main.append(renderLanguageSelector(currentLocale, locales));
+
+    // Protect the progress: persistent storage + last backup date
+    main.append(await renderProtectionSection());
 
     // Licences and credits (the "about" group lives here)
     main.append(renderCreditsSection());
@@ -272,6 +277,53 @@ export async function render(container, ctx) {
       link('data/es/dict/LICENSE.md', 'licenceFile'),
       ' · ',
       link('CREDITS.md', 'creditsFile')));
+    return section;
+  }
+
+  async function renderProtectionSection() {
+    const section = h('section', { class: 'card', 'data-role': 'protect' });
+    section.append(h('h2', { text: t('settings.protect.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.protect.hint') }));
+
+    // Is the browser keeping our data for good? (docs/REVIEW-app-chino.md C2)
+    const persisted = await getPersistentState().catch(() => false);
+    const status = h('p', {
+      class: 'settings-hint',
+      'data-role': 'persist-status',
+      'data-persisted': String(persisted),
+      text: t(persisted ? 'settings.protect.storageOn' : 'settings.protect.storageOff'),
+    });
+    section.append(status);
+
+    if (!persisted) {
+      section.append(h('button', {
+        type: 'button',
+        class: 'chip',
+        'data-action': 'ask-persist',
+        text: t('settings.protect.ask'),
+        onclick: async () => {
+          await requestPersistentStorage().catch(() => false);
+          renderSettings();
+        },
+      }));
+    }
+
+    // When the last copy was saved, plus a way to make one.
+    const lastAt = await getLastBackupAt().catch(() => null);
+    section.append(h('p', {
+      class: 'settings-hint',
+      'data-role': 'last-backup',
+      text: lastAt === null
+        ? t('settings.protect.lastBackup.never')
+        : t('settings.protect.lastBackup.value', { date: new Date(lastAt).toLocaleDateString(getLocale()) }),
+    }));
+    section.append(h('button', {
+      type: 'button',
+      class: 'btn',
+      'data-action': 'open-backup',
+      text: t('settings.protect.openBackup'),
+      onclick: () => go('extras/backup'),
+    }));
     return section;
   }
 

@@ -26,6 +26,18 @@
       "learn": "Explorar Aprender"
     },
     "hard": "Practicar palabras difíciles ({n})",
+    "backup": {
+      "title": "Protege tu progreso",
+      "never": "Todavía no has guardado ninguna copia de tu progreso.",
+      "days": {
+        "one": "Hace 1 día que no guardas tu progreso.",
+        "other": "Hace {n} días que no guardas tu progreso."
+      },
+      "hint": "Si se borra este navegador, pierdes las tarjetas, la racha y los ajustes.",
+      "action": "Guardar copia ahora",
+      "success": "Copia guardada.",
+      "error": "No se pudo guardar la copia. Prueba en Más › Copia de seguridad."
+    },
     "review": {
       "title": "Repaso",
       "due": "{n} tarjetas pendientes",

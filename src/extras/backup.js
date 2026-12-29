@@ -12,9 +12,9 @@
  *   .backup-confirm-btn       the button that actually applies the import
  *   .backup-preview-stats     the preview line (cards / streak / lessons)
  */
-import { t } from '../i18n.js';
+import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { exportAll, importAll, validate } from '../backup.js';
+import { exportAll, importAll, validate, saveBackup, markBackupTaken, getLastBackupAt } from '../backup.js';
 import { localDayKey } from '../day.js';
 
 export const titleKey = 'backupScreen.title';
@@ -76,12 +76,22 @@ export function render(container, ctx) {
     text: t('backupScreen.export.button'),
     onclick: handleExport,
   });
+  // When the last copy was made (docs/REVIEW-app-chino.md C2).
+  const lastLine = h('p', { class: 'backup-notice', 'data-role': 'backup-last' });
+  const refreshLast = async () => {
+    const lastAt = await getLastBackupAt().catch(() => null);
+    lastLine.textContent = lastAt === null
+      ? t('backupScreen.lastBackup.never')
+      : t('backupScreen.lastBackup.value', { date: new Date(lastAt).toLocaleDateString(getLocale()) });
+  };
+  refreshLast();
   const exportSection = h(
     'section',
     { class: 'backup-section card' },
     h('h2', { text: t('backupScreen.export.title') }),
     h('p', { class: 'backup-notice', text: t('backupScreen.dataNotice') }),
     h('div', { class: 'backup-actions' }, exportBtn),
+    lastLine,
   );
 
   // --- Import ---
@@ -166,18 +176,16 @@ export function render(container, ctx) {
     setStatus(null);
     try {
       const data = await exportAll();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const a = h('a', {
-        href: url,
-        download: t('backupScreen.export.filename', { date: dateStamp(data.exportedAt) }),
+      // Share sheet when the device has one, download otherwise (one tap).
+      await saveBackup(data, {
+        filename: t('backupScreen.export.filename', { date: dateStamp(data.exportedAt) }),
       });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await markBackupTaken(data.exportedAt);
       const { cards, streak } = describeExport(data);
       setStatus('success', t('backupScreen.export.success', { count: cards, streak }));
+      refreshLast();
     } catch (err) {
+      if (err?.name === 'AbortError') return; // share sheet closed on purpose
       console.error('backup: export failed', err);
       setStatus('error', t('backupScreen.export.error'));
     } finally {
@@ -287,6 +295,7 @@ export function render(container, ctx) {
       previewArea.replaceChildren();
       confirmArea.replaceChildren();
       setState('idle');
+      refreshLast(); // importAll records the file date as the last backup
       if (ctx?.onImported) ctx.onImported(result);
     } catch (err) {
       console.error('backup: import failed', err);

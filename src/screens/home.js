@@ -23,6 +23,8 @@ import { getDay } from '../stats.js';
 import { getStats } from '../gamification.js';
 import { getSettings, setSetting, DEFAULTS } from '../settings.js';
 import { getHardWords } from '../hardwords.js';
+import { exportAll, saveBackup, markBackupTaken, getLastBackupAt, backupReminder } from '../backup.js';
+import { notice } from '../notice.js';
 import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
 import { loadPlan, getProgress as getPlanProgress, currentDay } from '../learn/plan.js';
 import { fetchData } from '../data-url.js';
@@ -408,6 +410,8 @@ async function gather(now) {
     const planDay = currentDay(plan, planProgress, now);
     planInfo = { day: planDay, titleKey: plan.days[planDay - 1]?.titleKey ?? '' };
   }
+  // Only nag about backups once there is something to lose (points earned).
+  const lastBackup = await safe(getLastBackupAt(), null);
   return {
     groups,
     due,
@@ -416,6 +420,7 @@ async function gather(now) {
     goal: goalProgress(day.reviews, settings.dailyGoal),
     dailyGoal: settings.dailyGoal,
     stats,
+    backup: backupReminder(lastBackup, now.getTime(), { hasData: (stats.points ?? 0) > 0 }),
     word: pickWordOfDay(words, now),
     plan: planInfo,
   };
@@ -649,6 +654,55 @@ function reviewCard(due, go) {
   );
 }
 
+/**
+ * One-tap backup reminder (docs/REVIEW-app-chino.md C2): shown on Home when the
+ * last copy is older than BACKUP_REMINDER_DAYS or was never made. The button
+ * shares the file through the Web Share sheet when the device has one and
+ * downloads it otherwise, then the card goes away (the date moved forward).
+ */
+function backupCard(backup, container, ctx) {
+  const save = h('button', {
+    type: 'button',
+    class: 'btn primary block',
+    'data-role': 'backup-save',
+    text: t('home.backup.action'),
+    onclick: async () => {
+      save.disabled = true;
+      try {
+        const data = await exportAll();
+        await saveBackup(data, {
+          filename: t('backupScreen.export.filename', { date: localDayKey(data.exportedAt) }),
+        });
+        await markBackupTaken(data.exportedAt);
+        notice('home.backup.success');
+        await render(container, ctx);
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          save.disabled = false; // share sheet closed on purpose: keep the reminder
+          return;
+        }
+        console.error('home: backup failed', err);
+        notice('home.backup.error');
+        save.disabled = false;
+      }
+    },
+  });
+  return h(
+    'section',
+    { class: 'card home-backup', 'data-role': 'backup' },
+    h('h2', { text: t('home.backup.title') }),
+    h('p', {
+      class: 'home-muted',
+      'data-role': 'backup-status',
+      text: backup.days === null
+        ? t('home.backup.never')
+        : t(pluralKey('home.backup.days', backup.days), { n: backup.days }),
+    }),
+    h('p', { class: 'home-muted', text: t('home.backup.hint') }),
+    h('div', { class: 'home-row' }, save),
+  );
+}
+
 export async function render(container, ctx = {}) {
   const go = (path) => (typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`));
   reset(container).append(h('p', { class: 'home-muted', text: t('common.loading') }));
@@ -663,7 +717,7 @@ export async function render(container, ctx = {}) {
   }
 
   ensureStyles(document);
-  const { groups, due, next, hard, goal, stats, dailyGoal, word, plan } = state;
+  const { groups, due, next, hard, goal, stats, dailyGoal, word, plan, backup } = state;
   const streak = stats.streak ?? 0;
 
   const top = h(
@@ -729,6 +783,7 @@ export async function render(container, ctx = {}) {
       { class: 'home home-path' },
       top,
       reviewCard(due, go),
+      backup.due ? backupCard(backup, container, ctx) : null,
       word ? wordCard(word) : null,
       plan ? planCard(plan, go) : null,
       path,

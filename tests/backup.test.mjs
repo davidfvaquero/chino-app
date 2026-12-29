@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStorage, memoryDriver } from '../src/storage.js';
-import { exportAll, validate, importAll } from '../src/backup.js';
+import {
+  exportAll,
+  validate,
+  importAll,
+  markBackupTaken,
+  getLastBackupAt,
+  backupAgeDays,
+  backupReminder,
+  requestPersistentStorage,
+  getPersistentState,
+} from '../src/backup.js';
 import { dateStamp, describeExport } from '../src/extras/backup.js';
 import { createDeck } from '../src/srs.js';
 import { createGamification, dayIndex, EVENTS } from '../src/gamification.js';
@@ -486,4 +496,140 @@ test('describeExport: counts cards, streak, lessons and points from a file', () 
   };
   assert.deepEqual(describeExport(data), { cards: 3, streak: 4, lessons: 7, points: 250 });
   assert.deepEqual(describeExport(null), { cards: 0, streak: 0, lessons: 0, points: 0 });
+});
+
+/* ------------------------------------------ protecting the progress (C2) -- */
+
+const DAY = 86400000;
+const NOW = new Date(2026, 11, 29, 12, 0, 0).getTime();
+
+test('backupAgeDays: whole local days, null without a date', () => {
+  assert.equal(backupAgeDays(NOW, NOW), 0);
+  assert.equal(backupAgeDays(NOW - 3 * DAY - 1000, NOW), 3);
+  assert.equal(backupAgeDays(null, NOW), null);
+  assert.equal(backupAgeDays(0, NOW), null);
+  assert.equal(backupAgeDays('ayer', NOW), null);
+  assert.equal(backupAgeDays(NOW + 5 * DAY, NOW), 0, 'a future date is never negative');
+});
+
+test('backupReminder: warns after 7 quiet days or when there is no copy yet', () => {
+  assert.equal(backupReminder(NOW - 2 * DAY, NOW).due, false);
+  assert.equal(backupReminder(NOW - 7 * DAY, NOW).due, false, 'exactly 7 days is still fine');
+  const old = backupReminder(NOW - 8 * DAY, NOW);
+  assert.equal(old.due, true);
+  assert.equal(old.days, 8);
+  const never = backupReminder(null, NOW);
+  assert.equal(never.due, true);
+  assert.equal(never.days, null);
+  assert.equal(backupReminder(null, NOW, { hasData: false }).due, false, 'fresh install: nothing to lose');
+  assert.equal(backupReminder(NOW - 30 * DAY, NOW, { hasData: false }).due, false);
+});
+
+test('last backup: stored in meta, survives export and is read back', async () => {
+  const { storage } = setup();
+  assert.equal(await getLastBackupAt(storage), null);
+  await markBackupTaken(NOW, storage);
+  assert.equal(await getLastBackupAt(storage), NOW);
+  assert.equal(backupReminder(await getLastBackupAt(storage), NOW).due, false);
+  const exported = await exportAll(storage);
+  assert.equal(exported.stores.meta.lastBackup, NOW);
+  // A nonsense value never turns into a fake date.
+  await storage.set('meta', 'lastBackup', 'ayer');
+  assert.equal(await getLastBackupAt(storage), null);
+});
+
+test('importAll: restoring a file records its date as the last backup', async () => {
+  const { storage } = setup();
+  const exportedAt = NOW - 2 * DAY;
+  const file = {
+    app: 'chino-app',
+    version: 1,
+    exportedAt,
+    stores: { meta: {}, settings: {}, srs: {}, progress: {}, gamification: {} },
+  };
+  await importAll(file, { mode: 'replace' }, storage);
+  assert.equal(await getLastBackupAt(storage), exportedAt);
+  // An older file never moves the date backwards.
+  await markBackupTaken(NOW, storage);
+  await importAll({ ...file, exportedAt: NOW - 9 * DAY }, { mode: 'replace' }, storage);
+  assert.equal(await getLastBackupAt(storage), NOW);
+});
+
+test('requestPersistentStorage: stores the browser answer and never throws', async () => {
+  const { storage } = setup();
+  const asked = [];
+  const grantedNav = {
+    storage: {
+      async persisted() {
+        return false;
+      },
+      async persist() {
+        asked.push('persist');
+        return true;
+      },
+    },
+  };
+  assert.equal(await requestPersistentStorage(grantedNav, storage), true);
+  assert.deepEqual(asked, ['persist']);
+  assert.equal(await getPersistentState(storage), true);
+
+  const denied = { storage: { persisted: async () => false, persist: async () => false } };
+  assert.equal(await requestPersistentStorage(denied, storage), false);
+  assert.equal(await getPersistentState(storage), false);
+
+  const broken = {
+    storage: {
+      persisted() {
+        throw new Error('blocked');
+      },
+      persist: async () => true,
+    },
+  };
+  assert.equal(await requestPersistentStorage(broken, storage), false, 'a throwing API is a no');
+
+  const already = { storage: { persisted: async () => true, persist: async () => false } };
+  assert.equal(await requestPersistentStorage(already, storage), true, 'already granted: never asks again');
+  assert.equal(await requestPersistentStorage(undefined, setup().storage), false, 'no API: not granted');
+});
+
+test('restore in a clean browser brings back review, stats, streak and settings', async () => {
+  // Old device: cards, a finished lesson, points and tuned settings.
+  const { storage, deck, gamification } = setup();
+  await deck.addToReview({ id: 1, hanzi: '你好', pinyin: 'nǐ hǎo', english: ['hello'], source: 'lesson' });
+  await deck.addToReview({ id: 2, hanzi: '谢谢', pinyin: 'xiè xie', english: ['thanks'], source: 'lesson' });
+  await gamification.record('review_done');
+  await gamification.record('lesson_done');
+  await storage.set('progress', 'lesson-01', { completed: true, score: 90 });
+  await storage.set('settings', 'theme', 'dark');
+  await storage.set('settings', 'fontScale', 1.15);
+  await storage.set('settings', 'dailyGoal', 30);
+  await storage.set('settings', 'reviewAudio', false);
+  const before = await gamification.getStats();
+  await markBackupTaken(NOW, storage);
+  const file = await exportAll(storage);
+
+  // New browser: empty storage, then import the file.
+  const clean = createStorage(memoryDriver());
+  const cleanDeck = createDeck(clean);
+  const cleanGame = createGamification({ storage: clean, now: () => NOW });
+  assert.equal((await cleanDeck.listCards()).length, 0);
+  assert.equal((await cleanGame.getStats()).points, 0);
+
+  await importAll(file, { mode: 'replace' }, clean);
+
+  const cards = await cleanDeck.listCards();
+  assert.equal(cards.length, 2);
+  assert.deepEqual(cards.map((card) => card.hanzi).sort(), ['你好', '谢谢'].sort());
+
+  const after = await cleanGame.getStats();
+  assert.equal(after.points, before.points);
+  assert.equal(after.streak, 1);
+  assert.equal(after.bestStreak, before.bestStreak);
+
+  assert.equal(await clean.get('settings', 'theme'), 'dark');
+  assert.equal(await clean.get('settings', 'fontScale'), 1.15);
+  assert.equal(await clean.get('settings', 'dailyGoal'), 30);
+  assert.equal(await clean.get('settings', 'reviewAudio'), false);
+  assert.equal((await clean.get('progress', 'lesson-01')).completed, true);
+  assert.equal(await getLastBackupAt(clean), file.exportedAt, 'the restored copy counts as the last backup');
 });

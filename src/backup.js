@@ -7,6 +7,14 @@
  *   validate(obj)                      -> { ok, error? }        (strict)
  *   importAll(obj, { mode }, storage?) -> { imported, skipped }
  *
+ * Backup protection (docs/REVIEW-app-chino.md C2):
+ *   requestPersistentStorage(nav?, db?)  -> boolean (asks the browser to keep data)
+ *   getPersistentState(db?)              -> boolean (last answer, stored in meta)
+ *   markBackupTaken(at?, db?) / getLastBackupAt(db?)
+ *   backupAgeDays(lastAt, now?)          -> number | null
+ *   backupReminder(lastAt, now?, {hasData}) -> { due, days }
+ *   saveBackup(data, { filename, share }) -> 'shared' | 'downloaded' (DOM only)
+ *
  * `stores` holds one plain object { key: value } per store
  * (meta, settings, srs, progress, gamification).
  *
@@ -102,6 +110,8 @@ export async function importAll(obj, { mode = 'replace' } = {}, db = storage) {
   const writes = []; // { store, key, value? , remove? }
   let imported = 0;
   let skipped = 0;
+  // Read before the plan wipes it: a replace import deletes every meta key.
+  const previousBackupAt = await db.get('meta', LAST_BACKUP_KEY).catch(() => null);
 
   for (const store of STORES) {
     const incoming = obj.stores[store] ?? {};
@@ -150,5 +160,129 @@ export async function importAll(obj, { mode = 'replace' } = {}, db = storage) {
     throw err;
   }
 
+  // Restoring a file also counts as a backup: the progress it holds is safe on
+  // disk now. The date only moves forward (replace mode wipes meta, so write it
+  // back even when the file is older).
+  const known = typeof obj.exportedAt === 'number' ? obj.exportedAt : null;
+  if (known) {
+    const when = Math.max(known, typeof previousBackupAt === 'number' ? previousBackupAt : 0);
+    try {
+      await db.set('meta', LAST_BACKUP_KEY, when);
+    } catch {
+      /* the import itself succeeded; the date is only a reminder */
+    }
+  }
+
   return { imported, skipped };
+}
+
+/* ------------------------------------------------- protecting the progress -- */
+
+/** meta key holding when the last backup file was made (ms since epoch). */
+export const LAST_BACKUP_KEY = 'lastBackup';
+/** meta key holding whether the browser granted persistent storage. */
+export const PERSISTED_KEY = 'storagePersisted';
+/** Warn on Home when the last backup is older than this many days. */
+export const BACKUP_REMINDER_DAYS = 7;
+const DAY_MS = 86400000;
+
+/** Record that a backup file has just been written (or shared). */
+export async function markBackupTaken(at = Date.now(), db = storage) {
+  const when = Number(at) > 0 ? Number(at) : Date.now();
+  await db.set('meta', LAST_BACKUP_KEY, when);
+  return when;
+}
+
+/** When the last backup was made (ms), or null when there never was one. */
+export async function getLastBackupAt(db = storage) {
+  const value = await db.get('meta', LAST_BACKUP_KEY);
+  return typeof value === 'number' && value > 0 ? value : null;
+}
+
+/** Whole days since `lastAt`; null when there is no backup date. */
+export function backupAgeDays(lastAt, now = Date.now()) {
+  if (typeof lastAt !== 'number' || !(lastAt > 0)) return null;
+  return Math.max(0, Math.floor((Number(now) - lastAt) / DAY_MS));
+}
+
+/**
+ * Should Home remind the user to save a copy?
+ * `hasData` false on a fresh install: nothing to lose, so no nagging.
+ * @returns {{due: boolean, days: number|null}} days = null means "never".
+ */
+export function backupReminder(lastAt, now = Date.now(), { hasData = true } = {}) {
+  const days = backupAgeDays(lastAt, now);
+  return { due: !!hasData && (days === null || days > BACKUP_REMINDER_DAYS), days };
+}
+
+/**
+ * Ask the browser to keep our IndexedDB data (Safari evicts sites that are not
+ * installed after 7 days idle; Chrome when the disk is full). Answers are kept
+ * in meta so Settings can show them. Never throws.
+ * @returns {Promise<boolean>} granted
+ */
+export async function requestPersistentStorage(nav = globalThis.navigator, db = storage) {
+  const api = nav?.storage;
+  let granted = false;
+  try {
+    if (typeof api?.persisted === 'function') granted = (await api.persisted()) === true;
+    if (!granted && typeof api?.persist === 'function') granted = (await api.persist()) === true;
+  } catch {
+    granted = false;
+  }
+  try {
+    await db.set('meta', PERSISTED_KEY, granted);
+  } catch {
+    /* a storage that cannot record the answer must not break boot */
+  }
+  return granted;
+}
+
+/** Last known answer to requestPersistentStorage() (false when never asked). */
+export async function getPersistentState(db = storage) {
+  return (await db.get('meta', PERSISTED_KEY)) === true;
+}
+
+/** Trigger a browser download for a Blob (DOM only). */
+export function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // Revoking straight away cancels the download in some Safari versions.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Save an export with one tap: share sheet when the device has one (Web Share
+ * with files), a plain download otherwise.
+ * @returns {Promise<'shared'|'downloaded'>} AbortError when the user closes the
+ * share sheet without choosing (the caller then leaves the reminder in place).
+ */
+export async function saveBackup(data, { filename = 'chino-app-backup.json', share = true } = {}) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const nav = globalThis.navigator;
+  let canShare = false;
+  if (share && typeof nav?.share === 'function' && typeof nav?.canShare === 'function') {
+    try {
+      canShare = nav.canShare({ files: [new File([blob], filename, { type: 'application/json' })] });
+    } catch {
+      canShare = false;
+    }
+  }
+  if (canShare) {
+    const file = new File([blob], filename, { type: 'application/json' });
+    try {
+      await nav.share({ files: [file], title: filename });
+      return 'shared';
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      /* share failed for another reason: fall back to a download */
+    }
+  }
+  downloadFile(blob, filename);
+  return 'downloaded';
 }

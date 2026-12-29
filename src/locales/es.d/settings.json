@@ -62,6 +62,18 @@
       "hint": "Elige el idioma de los menús y las etiquetas.",
       "current": "Actual: {name}"
     },
+    "protect": {
+      "title": "Proteger tu progreso",
+      "hint": "Tus tarjetas, tu racha y tus ajustes solo están en este navegador. No se guardan en ninguna nube.",
+      "storageOn": "Este navegador ha aceptado guardar tus datos aunque se quede sin espacio.",
+      "storageOff": "Este navegador puede borrar tus datos si se queda sin espacio o si pasas varios días sin abrir la app.",
+      "ask": "Pedir al navegador que guarde mis datos",
+      "lastBackup": {
+        "never": "Todavía no has guardado ninguna copia.",
+        "value": "Última copia: {date}"
+      },
+      "openBackup": "Guardar o restaurar una copia"
+    },
     "credits": {
       "title": "Licencias y créditos",
       "dictEs": "Las definiciones en español son una traducción automática derivada de CC-CEDICT y se distribuyen bajo CC BY-SA 4.0 © MDBG y los colaboradores de CC-CEDICT.",

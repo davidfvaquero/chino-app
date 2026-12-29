@@ -26,6 +26,7 @@ import { notice } from './notice.js';
 import { registerServiceWorker, watchInstallPrompt } from './pwa.js';
 import { attach as attachStats } from './stats.js';
 import { applySettings } from './settings.js';
+import { requestPersistentStorage } from './backup.js';
 import { isConfigured } from './sync/config.js';
 import { sync } from './sync/client.js';
 import { parseOAuthReturn, cleanOAuthUrl } from './sync/providers.js';
@@ -148,6 +149,10 @@ async function boot() {
   watchInstallPrompt();
   applySettings();
   attachStats();
+  // Progress lives only in this browser (docs/REVIEW-app-chino.md C2): ask the
+  // browser to keep it instead of evicting it under disk pressure. Not awaited:
+  // the answer never blocks the first render, and Settings shows it.
+  requestPersistentStorage().catch(() => {});
   // The legacy OpenRouter key and conversation history may still live in
   // `settings`; move them to `meta` and tombstone their server rows before sync
   // can see (and re-write) them, so a pull cannot bring the history back.

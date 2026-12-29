@@ -45,6 +45,10 @@
     "mode": {
       "replace": "Replace",
       "merge": "Merge (keep newest)"
+    },
+    "lastBackup": {
+      "never": "You have not saved a backup yet.",
+      "value": "Last backup: {date}"
     }
   }
 }
