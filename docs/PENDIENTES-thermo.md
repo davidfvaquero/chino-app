@@ -114,3 +114,50 @@ comportamiento en Node. Esto es lo que **no** se cerró aquí y por qué.
 - `revlogId` (`src/anki/exporter.js`) conserva el `for` y el `while` que hacen
   lo mismo, y `showUndo` puede enseñar «quita las 0 tarjetas» con el botón
   activo. Cosmético, sin efecto en los datos.
+
+## Anki (ronda 3, `docs/REVIEW-thermo-anki-ronda-3.md`)
+
+Ronda 3 dejó un solo hallazgo importante abierto, **N5**, y cuatro menores.
+
+### Lo que arregló la ronda 4
+
+| Hallazgo | Commit | Prueba |
+|---|---|---|
+| N5 · la regla única separaba «bàba» de «bà ba» y duplicaba palabras | `46b7216` | `tests/srs.test.mjs` «one reading, two spellings: the HSK list and the dictionary are the same word» y `tests/anki.test.mjs` «the TSV door knows the HSK spelling of a word already in the deck» |
+
+N5 se cerró en su sitio, `readingKey` (`src/srs.js`): se quitan espacios,
+apóstrofos, guiones y el punto de sílaba, `v`/`u:` pasan a `ü`, y los tonos se
+quedan, así que `好 hǎo` y `好 hào` siguen siendo dos tarjetas. La pantalla del
+diccionario marca «Añadido» con esa misma regla (`createIdentity`), no solo por
+id, así que una palabra que ya está en el mazo desde una lección sale como
+añadida y el botón no engaña.
+
+### Menores que quedan abiertos (no bloquean, con motivo)
+
+- **M1 · caída entre la anotación del recibo y las estadísticas.** Cerrarlo pide
+  escribir recibo y `stats:*` en una sola transacción (o anotar día a día lo ya
+  escrito). El almacén no tiene transacciones y añadirlas es un cambio de
+  `src/storage.js` que toca toda la app, no solo Anki; en esta ronda no cabía
+  sin ampliar el alcance. El error máximo es el delta de una importación, solo
+  si la pestaña muere en esa ventana.
+- **M2 · `revertCounter` borra el registro entero si no existía antes.** Solo
+  pasa si el usuario no tenía ese registro, otra pestaña escribe durante la
+  importación y además la importación falla. El arreglo propuesto (borrar solo
+  si lo que queda es exactamente lo que escribimos) obliga a que el recibo
+  guarde el valor que se escribió campo a campo; es más superficie de la que
+  toca esta ronda y el caso es muy improbable.
+- **M3 · el aviso de «demasiado grande» no dice los 512 MB.** Es una línea de
+  texto en `src/extras/anki.js`, pero ese módulo no tiene arnés de pruebas en
+  Node (necesita DOM y un paquete de más de 512 MB para provocarlo). Queda
+  anotado para hacerlo junto con una prueba de navegador del formulario.
+- **M4 · `importCards` escribe dos veces cada tarjeta planificada.** Unir las
+  dos escrituras (la tarjeta y su planificación de Anki) pide que `addMany`
+  acepte campos extra para `makeCard` o una transacción; hoy `addMany` es el
+  único escritor del mazo y se prefiere no abrir esa puerta por un fallo que
+  solo se ve si la app muere entre las dos escrituras. La rama `created: false`
+  sigue sin prueba porque `planImport` ya filtra esa fila.
+
+### Comprobación que sigue pendiente de otro entorno
+
+- Abrir el `.apkg` exportado en Anki Desktop y AnkiDroid (hallazgos 4 y 5 de la
+  ronda 3) sigue sin hacerse: esta máquina no tiene Anki instalado.
