@@ -37,7 +37,7 @@ Cerrados con prueba de comportamiento en Node: los hallazgos 1-10.
   lecturas de Inicio (18), el CSS repartido y las pruebas que leen el código
   (19), los comentarios del examen (20) y el `AudioContext` por acierto (21).
 
-## Cuentas y sincronización (rondas 2 y 3)
+## Cuentas y sincronización (rondas 2 a 4)
 
 ### Ronda 3 (`docs/REVIEW-thermo-cuentas-ronda-2.md`) — cerrado
 
@@ -55,6 +55,26 @@ cuenta), así que nadie puede registrar con contraseña el correo de otra
 persona. `SYNC.md` ya no nombra ajustes que Supabase no tiene. Queda como paso
 de operador, cuando haya SMTP: activar **Confirm email** y volver a poner
 `password: enabled:true`.
+
+### Ronda 4 (`docs/REVIEW-thermo-cuentas-ronda-3.md`)
+
+| Hallazgo | Commit | Prueba de comportamiento |
+|---|---|---|
+| N5 · la fusión de listas recortaba y perdía resultados del examen de nivel | `95a8d9c` | `tests/sync-merge.test.mjs` «mergeProgressList keeps the union of two placement histories», «…does not drop the older entry when the lists overlap» y `tests/sync-convergence.test.mjs` «N5: un examen de nivel en cada aparato sobrevive a la sincronizacion» (A y B hacen uno: los dos y el servidor acaban con 2) |
+| M6 · borrar algo que el servidor no tiene dejaba la cola colgada | `e2792c4` | `tests/sync-convergence.test.mjs` «M6: crear y borrar antes de sincronizar no deja la cola colgada» |
+| M7 · un pull en curso volvía a sellar tras cerrar sesión | `6a9c7c3` | «M7: un pull en curso no sella nada despues de cerrar sesion» |
+| M8 · `refusedLastPush` era una bandera de módulo | `f20ebd3` | «M8: push() devuelve cuantos rechazo el servidor y la fila sigue en cola» |
+| M9 · dos formas de comparar valores | `7a72a64` | `tests/sync-merge.test.mjs` «canonical compara valores sin depender del orden de claves» y «mergeProgressList trata como duplicada la misma entrada con las claves en otro orden» |
+| N4 · `SYNC.md` pedía dejar el registro con contraseña abierto | `a7089dc` (solo docs) | Paso 4 y «Limitaciones» reescritos: Email **apagado** en el panel, con el `curl` de comprobación. El código no cambia |
+
+**Sigue abierto de N4: el interruptor de Supabase.** Apagar Email es un cambio
+en el panel del proyecto, no en el repo, y yo no tengo la clave de administrador
+(no se inventa ni se pide). Hoy, 29-dic-2026,
+`GET /auth/v1/settings` del proyecto real devuelve `"email":true`: mientras
+David no apague **Authentication → Sign In / Providers → Email**, el registro
+con contraseña por `POST /auth/v1/signup` desde fuera de la app sigue vivo. La
+comprobación es la del paso 4 de `SYNC.md` (`"email":false`).
+
 
 ### Límites conocidos que quedan (con motivo)
 
@@ -115,6 +135,13 @@ de operador, cuando haya SMTP: activar **Confirm email** y volver a poner
 - **M5.** Queda un hueco de una lectura en el pull (entre `store.get` y
   `store.set`/cola). Se cerraría con «comparar y escribir» en una sola
   transacción en el driver; el driver actual no lo ofrece.
+- **M10 (ronda 4) · el commit `1da7924` (N3) lleva borrados de otra tarjeta.**
+  Ese commit quita `hanzi-dia-*.js` mientras `hanzi-write-board.js` todavía los
+  importa, así que su árbol no arranca (no sirve para `git bisect`); HEAD sí
+  arranca. Arreglarlo pide reescribir la historia y está prohibido. Para la
+  próxima vez: varios trabajadores en el mismo índice y `git commit --only --
+  <rutas>`, mirando `git diff --cached --stat` antes de cada commit (ya se usó
+  en esta ronda).
 
 ## Anki (ronda 2, `docs/REVIEW-thermo-anki.md`)
 
