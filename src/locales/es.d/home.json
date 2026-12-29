@@ -79,6 +79,10 @@
         "other": "Faltan {needed} puntos para el siguiente nivel"
       }
     },
+    "session": {
+      "go": "Sesión de hoy",
+      "hint": "15-20 min: repaso, 5 palabras nuevas y escuchar"
+    },
     "path": {
       "continue": "Continuar",
       "review": "Repasar ({n})",

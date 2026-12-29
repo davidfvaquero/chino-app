@@ -710,9 +710,19 @@ export async function render(container, ctx = {}) {
   const top = h(
     'section',
     { class: 'path-top' },
+    // The task's step 10: one big button that runs today's session (review,
+    // five new words, one dialogue) in a single chained screen.
     h('button', {
       type: 'button',
-      class: 'btn primary lg block path-continue',
+      class: 'btn primary lg block session-continue',
+      'data-action': 'session',
+      text: t('home.session.go'),
+      onclick: () => go('learn/session'),
+    }),
+    h('p', { class: 'path-meta', 'data-role': 'session-hint', text: t('home.session.hint') }),
+    h('button', {
+      type: 'button',
+      class: 'btn block path-continue',
       'data-action': 'continue',
       text: continueLabel(next),
       onclick: () => go(next.path),

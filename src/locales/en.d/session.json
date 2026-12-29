@@ -1,0 +1,39 @@
+{
+  "session": {
+    "title": "Today's session",
+    "step": "Step {n} of {total}",
+    "skip": "Skip",
+    "skipAria": "Skip {block}",
+    "audio": "Play audio",
+    "block": {
+      "review": "Review",
+      "new": "New words",
+      "listen": "Listening"
+    },
+    "review": {
+      "show": "Show answer",
+      "remaining": "{n} cards left"
+    },
+    "new": {
+      "title": "{count} new words",
+      "done": "I learned these {count}"
+    },
+    "listen": {
+      "playAll": "Play all",
+      "done": "I have listened"
+    },
+    "summary": {
+      "title": "Session done",
+      "minutes": {
+        "one": "1 minute today",
+        "other": "{n} minutes today"
+      },
+      "streak": {
+        "one": "Streak: 1 day",
+        "other": "Streak: {n} days"
+      },
+      "skipped": "Skipped: {list}",
+      "home": "Back to Home"
+    }
+  }
+}

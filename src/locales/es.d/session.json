@@ -1,0 +1,39 @@
+{
+  "session": {
+    "title": "Sesión de hoy",
+    "step": "Paso {n} de {total}",
+    "skip": "Saltar",
+    "skipAria": "Saltar {block}",
+    "audio": "Reproducir audio",
+    "block": {
+      "review": "Repaso",
+      "new": "Palabras nuevas",
+      "listen": "Escuchar"
+    },
+    "review": {
+      "show": "Mostrar respuesta",
+      "remaining": "Quedan {n} tarjetas"
+    },
+    "new": {
+      "title": "{count} palabras nuevas",
+      "done": "Ya me las sé: {count}"
+    },
+    "listen": {
+      "playAll": "Escuchar todo",
+      "done": "Ya lo he escuchado"
+    },
+    "summary": {
+      "title": "Sesión terminada",
+      "minutes": {
+        "one": "1 minuto hoy",
+        "other": "{n} minutos hoy"
+      },
+      "streak": {
+        "one": "Racha: 1 día",
+        "other": "Racha: {n} días"
+      },
+      "skipped": "Saltado: {list}",
+      "home": "Volver al inicio"
+    }
+  }
+}

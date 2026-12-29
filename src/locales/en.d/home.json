@@ -79,6 +79,10 @@
         "other": "{needed} points to the next level"
       }
     },
+    "session": {
+      "go": "Today's session",
+      "hint": "15-20 min: review, 5 new words and listen"
+    },
     "path": {
       "continue": "Continue",
       "review": "Review ({n})",

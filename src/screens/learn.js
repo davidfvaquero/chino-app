@@ -21,6 +21,7 @@ export const titleKey = 'screens.learn.title';
 
 const HUB = 'learn';
 const AREAS = [
+  'session',
   'lessons',
   'tones',
   'tone-pairs',
