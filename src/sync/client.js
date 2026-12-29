@@ -1,6 +1,9 @@
 /**
- * src/sync/client.js — optional cross-device sync over Supabase's REST + Auth
- * API using plain `fetch` (no SDK, no npm dependency).
+ * src/sync/client.js — optional cross-device sync over Supabase's REST API with
+ * plain `fetch` (no SDK, no npm dependency). This file is only the ENGINE: the
+ * pending-key queue and the pull/push merge. Sign-in and the saved session live
+ * in src/auth/session.js, the authenticated request in src/sync/transport.js and
+ * the merge rules in src/sync/merge.js (REVIEW-thermo-cuentas 11).
  *
  * Everything is opt-in: with src/sync/config.js empty, every entry point
  * returns { ok:false, reason:'not-configured' } BEFORE calling `fetch`, so the
@@ -12,16 +15,15 @@
  *    deleted)` with Row Level Security (deploy/supabase-schema.sql). `user_id`
  *    defaults to auth.uid() server-side, so a client can only ever touch its
  *    own rows.
- *  - Push = upsert the whole local state of those stores (ponytail: full-state
- *    push — a few hundred small rows; switch to dirty-only if it ever hurts).
- *  - Pull = fetch every remote row, merge per key (src/sync/merge.js) and apply
- *    the winners locally. Called on open.
- *  - Offline: a failed request never throws; the change stays in the local
- *    queue (state.queue) and is re-sent on the next syncNow().
- *  - Login = email + password (Supabase auth). No email is sent: the project
- *    has "Confirm email" disabled, so signup returns the session directly
- *    (that is why no SMTP is needed). The password is sent once and discarded.
- *    The session token is kept in the local `meta` store, never synced.
+ *  - Push = only the keys with a pending local change (state.queue), plus the
+ *    keys this device never uploaded. A key this device did not touch is never
+ *    sent, so a stale device cannot overwrite newer work and mobile data is not
+ *    spent re-uploading everything (REVIEW-thermo-cuentas 8).
+ *  - Pull = every remote row, paged (Supabase returns at most 1000 per request),
+ *    merged per key (src/sync/merge.js) and applied locally.
+ *  - A key with an unsynced local change wins the merge: the user's last action
+ *    on this device beats the remote copy whatever the two clocks say
+ *    (REVIEW-thermo-cuentas 2).
  *
  * createSync({ fetch, storage, now, config }) binds every dependency so the
  * whole client is testable with a fake fetch and an in-memory storage.
@@ -30,13 +32,13 @@ import storage, { onWrite } from '../storage.js';
 import { SYNC_CONFIG, isConfigured } from './config.js';
 import { SYNC_STORES, mergeAll } from './merge.js';
 import { isSecret } from '../secrets.js';
+import { apiBase } from './http.js';
+import { createSession, SESSION_KEY, GUEST_KEY } from '../auth/session.js';
+import { createTransport } from './transport.js';
 
-export { SYNC_STORES };
+export { SYNC_STORES, SESSION_KEY, GUEST_KEY };
 
-export const SESSION_KEY = 'syncSession';
 export const STATE_KEY = 'syncState';
-/** Meta flag: the user chose "continue without an account" on the login gate. */
-export const GUEST_KEY = 'guest';
 export const TABLE = 'sync_blobs';
 /** Separator for the internal "store<SEP>key" index. Cannot appear in a key. */
 export const SEP = '\u0000';
@@ -44,6 +46,23 @@ export const SEP = '\u0000';
 const idOf = (store, key) => `${store}${SEP}${key}`;
 const emptyState = () => ({ updatedAt: {}, deleted: {}, lastSync: null, queue: [] });
 const NOT_CONFIGURED = { ok: false, reason: 'not-configured' };
+
+/**
+ * The queue is the set of keys with an unsynced local change (REVIEW-
+ * thermo-cuentas 8): ids only, no values — the value is read from the store
+ * when it is sent. Older builds queued whole values; those are folded into ids.
+ */
+const normalizeState = (state) => ({
+  ...emptyState(),
+  ...(state ?? {}),
+  updatedAt: state?.updatedAt ?? {},
+  deleted: state?.deleted ?? {},
+  queue: [...new Set(
+    (Array.isArray(state?.queue) ? state.queue : [])
+      .map((item) => (typeof item === 'string' ? item : idOf(item?.store, item?.key)))
+      .filter(Boolean),
+  )],
+});
 
 export function createSync({
   // Resolve fetch at call time so a patched global fetch (tests) or a late
@@ -53,8 +72,9 @@ export function createSync({
   now = () => Date.now(),
   config = SYNC_CONFIG,
 } = {}) {
-  /** Suppresses the write hook while we are applying pulled data. */
-  let applying = false;
+  const session = createSession({ fetch: fetchImpl, storage: store, config, now });
+  const { authed: authedFetch } = createTransport({ fetch: fetchImpl, config, session });
+
   /**
    * Every read-modify-write of `syncState` runs through this one promise chain,
    * so two concurrent enqueue/push/pull calls can never load the same state and
@@ -87,69 +107,11 @@ export function createSync({
   }
 
   const configured = () => isConfigured(config);
-  const base = () => String(config.url ?? '').replace(/\/+$/, '');
-  const authHeaders = (token) => ({
-    apikey: config.anonKey,
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  });
+  const base = () => apiBase(config);
 
-  const loadState = async () => (await store.get('meta', STATE_KEY)) ?? emptyState();
+  const loadState = async () => normalizeState(await store.get('meta', STATE_KEY));
   const saveState = (state) => store.set('meta', STATE_KEY, state);
-  const getSession = async () => (await store.get('meta', SESSION_KEY)) ?? null;
-  const setSession = (session) => store.set('meta', SESSION_KEY, session);
-
-  /**
-   * Refreshes an expired access token once.
-   * Returns { ok:true, session } | { ok:false, reason:'offline' } (server could
-   * not be reached: the saved session may still be alive) | { ok:false,
-   * reason:'rejected' } (the server said no: the session is dead).
-   */
-  async function refreshSession(session) {
-    if (!session?.refresh_token) return { ok: false, reason: 'rejected' };
-    let res;
-    try {
-      res = await fetchImpl(`${base()}/auth/v1/token?grant_type=refresh_token`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ refresh_token: session.refresh_token }),
-      });
-    } catch {
-      return { ok: false, reason: 'offline' };
-    }
-    if (!res.ok) return { ok: false, reason: 'rejected', status: res.status };
-    const data = await res.json().catch(() => null);
-    if (!data?.access_token) return { ok: false, reason: 'rejected', status: res.status };
-    const next = {
-      ...session,
-      access_token: data.access_token,
-      refresh_token: data.refresh_token ?? session.refresh_token,
-    };
-    await setSession(next);
-    return { ok: true, session: next };
-  }
-
-  /**
-   * fetch with the current token, retrying once after a 401 with the stored
-   * refresh_token (Supabase access tokens expire after an hour). Never throws
-   * on 401/expiry; network errors still propagate to the caller's try/catch.
-   */
-  async function authedFetch(url, options = {}) {
-    const session = await getSession();
-    if (!session?.access_token) return { ok: false, reason: 'not-signed-in' };
-    const send = (token) =>
-      fetchImpl(url, {
-        ...options,
-        headers: { ...authHeaders(token), ...(options.headers ?? {}) },
-      });
-    let res = await send(session.access_token);
-    if (res.status === 401) {
-      const refreshed = await refreshSession(session);
-      if (!refreshed.ok) return { ok: false, reason: 'unauthorized', response: res };
-      res = await send(refreshed.session.access_token);
-    }
-    return { ok: true, response: res };
-  }
+  const getSession = () => session.get();
 
   /** Local records of the synced stores (+ tombstones). `stamp` fills in
    * updated_at for keys never written since sync was enabled. */
@@ -177,228 +139,149 @@ export function createSync({
     return out;
   }
 
-  // ---- auth (email + password) -----------------------------------------
-  //
-  // Supabase only needs `email` + `password` here: with "Confirm email" OFF the
-  // signup response already carries a session, so no email is ever sent (no
-  // SMTP to run). The password lives only in this call: it is never stored,
-  // logged, synced nor backed up.
-
-  /** POST an auth payload. Returns { ok, data } | { ok:false, ...error }. */
-  async function authPost(path, payload) {
-    if (!configured()) return NOT_CONFIGURED;
-    let res;
-    let data;
-    try {
-      res = await fetchImpl(`${base()}${path}`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify(payload),
-      });
-      data = await res.json().catch(() => null);
-    } catch (error) {
-      return { ok: false, reason: 'offline', error };
-    }
-    if (!res.ok) {
-      return {
-        ok: false,
-        reason: 'http',
-        status: res.status,
-        // Supabase puts the reason in `code` (newer) or `error_code`/`error`.
-        code: data?.code ?? data?.error_code ?? data?.error ?? undefined,
-      };
-    }
-    return { ok: true, data: data ?? {} };
-  }
-
-  /**
-   * Creates the account. With "Confirm email" disabled Supabase returns the
-   * session right away; if the project still asks for confirmation there is no
-   * access_token, and we say so instead of pretending the user is signed in.
-   */
-  async function signUpWithPassword(email, password) {
-    const result = await authPost('/auth/v1/signup', { email, password });
-    if (!result.ok) return result;
-    const { data } = result;
-    if (!data.access_token) {
-      const duplicate = data.user && Array.isArray(data.user.identities) && !data.user.identities.length;
-      if (duplicate) return { ok: false, reason: 'http', status: 422, code: 'user_already_exists' };
-      return { ok: false, reason: 'confirm-email' };
-    }
-    await setSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token ?? null,
-      user: data.user ?? null,
-      email,
-    });
-    return { ok: true, user: data.user ?? null };
-  }
-
-  /** Signs in with email + password (`grant_type=password` token endpoint). */
-  async function signInWithPassword(email, password) {
-    const result = await authPost('/auth/v1/token?grant_type=password', { email, password });
-    if (!result.ok) return result;
-    const { data } = result;
-    if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
-    await setSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token ?? null,
-      user: data.user ?? null,
-      email,
-    });
-    return { ok: true, user: data.user ?? null };
-  }
-
-  /**
-   * Saves a session obtained elsewhere (OAuth return). The email is filled in
-   * best-effort from /auth/v1/user so the Account screen can show it.
-   */
-  async function adoptSession({ access_token: accessToken, refresh_token: refreshToken, user = null, email = null } = {}) {
-    if (!accessToken) return { ok: false, reason: 'http', status: 400 };
-    const session = { access_token: accessToken, refresh_token: refreshToken ?? null, user, email };
-    await setSession(session);
-    if (!session.email && configured()) {
-      try {
-        const res = await fetchImpl(`${base()}/auth/v1/user`, { headers: authHeaders(session.access_token) });
-        const found = await res.json().catch(() => null);
-        if (res.ok && found?.email) {
-          session.email = found.email;
-          session.user = found.user ?? found;
-          await setSession(session);
-        }
-      } catch {
-        /* the session is valid without the email; keep what we have */
-      }
-    }
-    return { ok: true, user: session.user };
-  }
-
-  /** PKCE return (`?code=...`): swaps the code for a session. */
-  async function exchangeOAuthCode(code) {
-    const verifier = await store.get('meta', 'oauthVerifier');
-    const result = await authPost('/auth/v1/token?grant_type=pkce', {
-      auth_code: code,
-      ...(verifier ? { code_verifier: verifier } : {}),
-    });
-    if (!result.ok) return result;
-    const data = result.data ?? {};
-    if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
-    return adoptSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-      user: data.user ?? null,
-      email: data.user?.email ?? null,
-    });
-  }
-
-  async function signOut() {
-    const session = await getSession();
-    if (session?.access_token && configured()) {
-      try {
-        await fetchImpl(`${base()}/auth/v1/logout`, {
-          method: 'POST',
-          headers: authHeaders(session.access_token),
-        });
-      } catch {
-        /* best effort: clearing the local session is what matters */
-      }
-    }
-    await store.remove('meta', SESSION_KEY);
-    // Signing out forgets the "continue without an account" choice too, so the
-    // entry gate is shown again on the next open.
-    await store.remove('meta', GUEST_KEY);
-    return { ok: true };
-  }
-
   // ---- sync -------------------------------------------------------------
 
-  /** Uploads the local state of the synced stores. Never throws. */
+  /**
+   * Uploads ONLY the keys with an unsynced local change (plus the keys this
+   * device never uploaded: first sign-in, or studied while signed out). Sending
+   * the whole state on every sync ate mobile data and the free Supabase plan
+   * (REVIEW-thermo-cuentas 8). Never throws.
+   */
   async function push() {
     if (!configured()) return NOT_CONFIGURED;
-    const session = await getSession();
-    if (!session?.access_token) return { ok: false, reason: 'not-signed-in' };
+    const current = await getSession();
+    if (!current?.access_token) return { ok: false, reason: 'not-signed-in' };
 
-    // 1. Prepare the batch inside the state chain (fast, no network). The stamp
-    //    sent per id is remembered so a write that lands while the request is in
-    //    flight is not dequeued (REVIEW-2 I17).
-    const prepared = await mutate(async (state) => {
-      const collected = await collectLocal(state, true);
-      const rows = collected.map((record) => ({
-        store: record.store,
-        key: record.key,
-        value: record.value,
-        deleted: record.deleted,
-        updated_at: new Date(record.updated_at).toISOString(),
-      }));
-      const sentStamps = new Map(collected.map((record) => [idOf(record.store, record.key), record.updated_at]));
-      return { rows, sentStamps };
-    });
-
-    if (!prepared.rows.length) {
-      await mutate(async (state) => { state.lastSync = now(); });
-      return { ok: true, pushed: 0 };
-    }
-
-    // 2. The request goes OUTSIDE the state chain: a local write (enqueue) must
-    //    never wait for the network (REVIEW-3 I12). `return=representation` makes
-    //    the server send back the stored rows, whose updated_at is already capped.
-    let saved = null;
-    try {
-      const sent = await authedFetch(`${base()}/rest/v1/${TABLE}`, {
-        method: 'POST',
-        headers: { Prefer: 'return=representation,resolution=merge-duplicates' },
-        body: JSON.stringify(prepared.rows),
+    let pushed = 0;
+    // Round 2 retries the rows the server refused because a row stored with a
+    // LATER stamp won (a device whose clock runs behind). Without it the edit
+    // stayed only on this device and the two diverged.
+    for (let round = 0; round < 2; round += 1) {
+      // 1. Prepare the batch inside the state chain (fast, no network). The stamp
+      //    sent per id is remembered so a write that lands while the request is in
+      //    flight is not dequeued (REVIEW-2 I17).
+      const prepared = await mutate(async (state) => {
+        const dirty = new Set(state.queue);
+        const rows = [];
+        const sent = new Map();
+        for (const name of SYNC_STORES) {
+          for (const { key, value } of await store.list(name)) {
+            if (isSecret(name, key)) continue;
+            const id = idOf(name, key);
+            const known = state.updatedAt[id] ?? 0;
+            // Already synced and untouched here: not ours to send.
+            if (known && !dirty.has(id)) continue;
+            const at = known || now();
+            state.updatedAt[id] = at;
+            delete state.deleted[id];
+            sent.set(id, { at, value, deleted: false });
+            rows.push({ store: name, key, value, deleted: false, updated_at: new Date(at).toISOString() });
+          }
+        }
+        for (const id of dirty) {
+          const at = state.deleted[id];
+          if (at == null || sent.has(id)) continue;
+          const [name, key] = id.split(SEP);
+          // A tombstone carries no value, so even a secret key is sent: the row
+          // an older build uploaded must be deleted from the server.
+          if (!SYNC_STORES.includes(name)) continue;
+          sent.set(id, { at, value: null, deleted: true });
+          rows.push({ store: name, key, value: null, deleted: true, updated_at: new Date(at).toISOString() });
+        }
+        return { rows, sent };
       });
-      if (!sent.ok) return sent;
-      if (!sent.response.ok) return { ok: false, reason: 'http', status: sent.response.status };
-      saved = await sent.response.json().catch(() => null);
-    } catch (error) {
-      return { ok: false, reason: 'offline', error };
-    }
 
-    // 3. Dequeue only the ids whose stamp is still the one we sent, and adopt the
-    //    server's stamp so a skewed local clock cannot keep pushing a future
-    //    timestamp (REVIEW-3 I11).
-    return mutate(async (state) => {
-      const returned = new Map();
-      if (Array.isArray(saved)) {
+      if (!prepared.rows.length) break;
+
+      // 2. The request goes OUTSIDE the state chain: a local write (enqueue) must
+      //    never wait for the network (REVIEW-3 I12). `return=representation` makes
+      //    the server send back the stored rows, whose updated_at is already capped.
+      let saved = null;
+      try {
+        const response = await authedFetch(`${base()}/rest/v1/${TABLE}`, {
+          method: 'POST',
+          headers: { Prefer: 'return=representation,resolution=merge-duplicates' },
+          body: JSON.stringify(prepared.rows),
+        });
+        if (!response.ok) return response;
+        if (!response.response.ok) return { ok: false, reason: 'http', status: response.response.status };
+        saved = await response.response.json().catch(() => null);
+      } catch (error) {
+        return { ok: false, reason: 'offline', error };
+      }
+
+      // 3. Dequeue the ids the server accepted with the stamp we sent. A row it
+      //    kept (older stamp) stays queued and is re-sent above the server stamp,
+      //    so a clock that runs behind cannot lose a fresh edit.
+      const left = await mutate(async (state) => {
+        if (!Array.isArray(saved)) {
+          // No representation (a proxy that drops it): assume everything landed.
+          state.queue = state.queue.filter((id) => !prepared.sent.has(id));
+          return 0;
+        }
+        const returned = new Map();
         for (const row of saved) {
           if (!row || row.store == null || row.key == null) continue;
-          const at = row.updated_at ? Date.parse(row.updated_at) : 0;
-          if (at) returned.set(idOf(row.store, row.key), at);
+          returned.set(idOf(row.store, row.key), {
+            at: row.updated_at ? Date.parse(row.updated_at) : 0,
+            value: row.value,
+            deleted: Boolean(row.deleted),
+          });
         }
-      }
-      state.queue = state.queue.filter((item) => {
-        const id = idOf(item.store, item.key);
-        if (!prepared.sentStamps.has(id)) return true;
-        return prepared.sentStamps.get(id) !== state.updatedAt[id];
+        let retry = 0;
+        for (const [id, sent] of prepared.sent) {
+          const back = returned.get(id);
+          // Rewritten while the request was in flight: keep it queued.
+          if (state.updatedAt[id] !== sent.at) continue;
+          const same = back &&
+            back.deleted === sent.deleted &&
+            JSON.stringify(back.value ?? null) === JSON.stringify(sent.value ?? null);
+          if (same) {
+            state.queue = state.queue.filter((item) => item !== id);
+            // Adopt the server stamp only when it pulled ours back (clock cap),
+            // so a skewed clock cannot keep pushing a future timestamp.
+            if (back.at && back.at < sent.at) state.updatedAt[id] = back.at;
+          } else if (back?.at) {
+            // Refused because the stored row is newer: re-stamp just above it.
+            state.updatedAt[id] = Math.max(now(), back.at + 1);
+            delete state.deleted[id];
+            retry += 1;
+          }
+        }
+        return retry;
       });
-      for (const [id, at] of returned) {
-        // Adopt the server stamp only when it PULLED OURS BACK (the clock cap):
-        // then a skewed local clock must not keep pushing a future timestamp
-        // (REVIEW-3 I11). A plain stale push returns a newer stamp, and adopting
-        // it without its value would fake a fresh local edit.
-        if (state.updatedAt[id] === prepared.sentStamps.get(id) && at < prepared.sentStamps.get(id)) {
-          state.updatedAt[id] = at;
-        }
-      }
-      state.lastSync = now();
-      return { ok: true, pushed: prepared.rows.length };
-    });
+      pushed += prepared.rows.length;
+      if (!left) break;
+    }
+
+    await mutate(async (state) => { state.lastSync = now(); });
+    return { ok: true, pushed };
   }
 
-  /** Fetches the remote rows, merges and applies the winners locally. */
+  /**
+   * Fetches the remote rows, merges and applies the winners locally.
+   * PostgREST/Supabase returns at most `max_rows` (1000 by default) per request,
+   * so the pull pages until a short page arrives: a device with more than 1000
+   * rows used to receive an arbitrary third of them, silently
+   * (REVIEW-thermo-cuentas 7).
+   */
   async function pull() {
     if (!configured()) return NOT_CONFIGURED;
 
-    let remote;
+    const PAGE = 1000;
+    let remote = [];
     try {
-      const sent = await authedFetch(
-        `${base()}/rest/v1/${TABLE}?select=store,key,value,updated_at,deleted`,
-      );
-      if (!sent.ok) return sent;
-      if (!sent.response.ok) return { ok: false, reason: 'http', status: sent.response.status };
-      remote = await sent.response.json();
+      for (let from = 0; ; from += PAGE) {
+        const sent = await authedFetch(
+          `${base()}/rest/v1/${TABLE}?select=store,key,value,updated_at,deleted&order=store.asc,key.asc&limit=${PAGE}&offset=${from}`,
+        );
+        if (!sent.ok) return sent;
+        if (!sent.response.ok) return { ok: false, reason: 'http', status: sent.response.status };
+        const raw = await sent.response.json();
+        const page = Array.isArray(raw) ? raw : [];
+        remote = remote.concat(page);
+        if (page.length < PAGE) break;
+      }
     } catch (error) {
       return { ok: false, reason: 'offline', error };
     }
@@ -406,7 +289,7 @@ export function createSync({
     const localById = new Map();
     const remoteById = new Map();
 
-    const rows = (Array.isArray(remote) ? remote : [])
+    const rows = remote
       .filter((row) => SYNC_STORES.includes(row?.store))
       .filter((row) => !isSecret(row.store, row.key))
       .map((row) => ({
@@ -418,60 +301,103 @@ export function createSync({
       }));
     for (const row of rows) remoteById.set(idOf(row.store, row.key), row);
 
-    return mutate(async (state) => {
+    // 1. Snapshot the local state and decide the winners (no storage writes yet).
+    const plan = await mutate(async (state) => {
+      const dirty = new Set(state.queue);
       const local = await collectLocal(state);
       for (const record of local) localById.set(idOf(record.store, record.key), record);
-      const merged = mergeAll(local, rows);
+      return { dirty, merged: mergeAll(local, rows, { dirty }) };
+    });
 
-      applying = true;
-      let applied = 0;
-      try {
-        for (const record of merged) {
-          const id = idOf(record.store, record.key);
-          const previous = localById.get(id);
-          const remoteRow = remoteById.get(id);
-          if (record.deleted) {
-            if (previous) {
-              await store.remove(record.store, record.key);
-              applied += 1;
-            }
-            delete state.updatedAt[id];
-            state.deleted[id] = record.updated_at;
-          } else {
-            if (!previous || JSON.stringify(previous.value) !== JSON.stringify(record.value)) {
-              await store.set(record.store, record.key, record.value);
-              applied += 1;
-            }
-            // A record only we have gets a fresh stamp so the next push carries it.
-            let stamp = record.updated_at === 0 ? now() : record.updated_at;
-            // If our copy won but the server row is NEWER (e.g. an srs card with
-            // more reviews and an older clock), restamp past it so the next push
-            // is not dropped by the keep-newer trigger (docs/REVIEW-2.md I17).
-            if (previous && remoteRow && record.updated_at < remoteRow.updated_at) {
-              stamp = Math.max(now(), remoteRow.updated_at + 1);
-            }
-            state.updatedAt[id] = stamp;
-            delete state.deleted[id];
-          }
+    // 2. Apply the winners OUTSIDE the state chain, so a write made by the user
+    //    while this loop runs can be queued instead of deadlocking (finding 3).
+    const results = [];
+    let applied = 0;
+    for (const record of plan.merged) {
+      const id = idOf(record.store, record.key);
+      const previous = localById.get(id);
+      const remoteRow = remoteById.get(id);
+      // Only-local record: nothing pulled. push() sends it (it has no server
+      // stamp yet); stamping it here would make it look already synced.
+      if (!remoteRow) continue;
+
+      // Someone studied while this pull was applying rows: that write is newer
+      // than the snapshot this merge came from. Keep it (and keep it queued)
+      // instead of writing stale remote data over it (REVIEW-thermo-cuentas 3).
+      const live = await store.get(record.store, record.key);
+      const seen = previous && !previous.deleted ? previous.value : undefined;
+      if (JSON.stringify(live) !== JSON.stringify(seen)) continue;
+
+      const changed = record.deleted
+        ? Boolean(previous)
+        : !previous || JSON.stringify(previous.value) !== JSON.stringify(record.value);
+      if (record.deleted) await store.remove(record.store, record.key, { origin: 'sync' });
+      else if (changed) await store.set(record.store, record.key, record.value, { origin: 'sync' });
+      if (changed) applied += 1;
+      results.push({ record, previous, remoteRow });
+    }
+
+    // 3. Record what was applied: stamps and the keys that must still be sent.
+    return mutate(async (state) => {
+      for (const { record, previous, remoteRow } of results) {
+        const id = idOf(record.store, record.key);
+        const drop = () => { state.queue = state.queue.filter((item) => item !== id); };
+        if (record.deleted) {
+          delete state.updatedAt[id];
+          state.deleted[id] = record.updated_at;
+          // Only drop the pending tombstone when the remote one is what won.
+          if (remoteRow?.deleted) drop();
+          continue;
         }
-      } finally {
-        applying = false;
+        // If our copy won but the server row is NEWER (e.g. an srs card with
+        // more reviews and an older clock), restamp past it so the next push is
+        // not dropped by the keep-newer trigger (docs/REVIEW-2.md I17).
+        let stamp = record.updated_at === 0 ? now() : record.updated_at;
+        if (previous && remoteRow && record.updated_at < remoteRow.updated_at) {
+          stamp = Math.max(now(), remoteRow.updated_at + 1);
+        }
+        state.updatedAt[id] = stamp;
+        delete state.deleted[id];
+        // The remote value won over the local edit: nothing left to send. A
+        // semantic union (points, lists) matches neither side, so it stays
+        // queued and reaches the server on the next push.
+        if (JSON.stringify(record.value) === JSON.stringify(remoteRow.value)) drop();
       }
-
       state.lastSync = now();
-      return { ok: true, applied, total: merged.length };
+      return { ok: true, applied, total: plan.merged.length };
     });
   }
 
-  /** Pull remote changes and merge them locally, THEN push the merged state.
+  /**
+   * Pull remote changes and merge them locally, THEN push the merged state.
    * Pull-first is what stops a device with an old local copy from overwriting a
-   * newer remote row on every sync. */
-  async function syncNow() {
-    const pulled = await pull();
-    if (!pulled.ok) return pulled;
-    const pushed = await push();
-    if (!pushed.ok) return pushed;
-    return { ok: true, pulled: pulled.applied, pushed: pushed.pushed };
+   * newer remote row on every sync.
+   *
+   * Only one run at a time: boot, the debounce timer, coming back to the
+   * foreground, the network returning and the button used to fire several full
+   * syncs at once. A request made while one is running is remembered and runs
+   * once when it ends (REVIEW-thermo-cuentas 8).
+   */
+  let inFlight = null;
+  let again = false;
+  function syncNow() {
+    if (inFlight) {
+      again = true;
+      return inFlight;
+    }
+    inFlight = (async () => {
+      let result;
+      do {
+        again = false;
+        const pulled = await pull();
+        if (!pulled.ok) { result = pulled; break; }
+        const pushed = await push();
+        if (!pushed.ok) { result = pushed; break; }
+        result = { ok: true, pulled: pulled.applied, pushed: pushed.pushed };
+      } while (again);
+      return result;
+    })().finally(() => { inFlight = null; });
+    return inFlight;
   }
 
   /**
@@ -486,7 +412,7 @@ export function createSync({
       : null;
     try {
       const res = await fetchImpl(`${base()}/auth/v1/health`, {
-        headers: authHeaders(),
+        headers: { apikey: config.anonKey },
         ...(controller ? { signal: controller.signal } : {}),
       });
       return res.ok ? { ok: true } : { ok: false, reason: 'http', status: res.status };
@@ -500,11 +426,11 @@ export function createSync({
   /**
    * Drops a leftover queue when there is no session (REVIEW-app-chino I1):
    * entries queued while signed out can never be sent, and push() collects the
-   * whole local state anyway, so nothing is lost.
+   * keys this device never uploaded anyway, so nothing is lost.
    */
   async function pruneQueue() {
-    const session = await getSession();
-    if (session?.access_token) return { ok: true, cleared: 0 };
+    const current = await getSession();
+    if (current?.access_token) return { ok: true, cleared: 0 };
     const state = await loadState();
     const cleared = state.queue?.length ?? 0;
     if (cleared) await mutate((s) => { s.queue = []; });
@@ -513,7 +439,7 @@ export function createSync({
 
   /** Records a local write in the offline queue (called by the write hook). */
   async function enqueue(change) {
-    if (!configured() || applying) return NOT_CONFIGURED;
+    if (!configured()) return NOT_CONFIGURED;
     if (!SYNC_STORES.includes(change?.store)) return { ok: false, reason: 'store-not-synced' };
     // Without a session the queue can never be sent (I1): only synced users queue.
     if (!(await getSession())?.access_token) return { ok: false, reason: 'not-signed-in' };
@@ -521,8 +447,7 @@ export function createSync({
       const id = idOf(change.store, change.key);
       state.updatedAt[id] = now();
       delete state.deleted[id];
-      state.queue = state.queue.filter((item) => idOf(item.store, item.key) !== id);
-      state.queue.push({ store: change.store, key: change.key, value: change.value });
+      if (!state.queue.includes(id)) state.queue.push(id);
       return state.queue.length;
     });
     schedulePush();
@@ -531,22 +456,27 @@ export function createSync({
 
   /** Records a local deletion (tombstone) so it propagates to other devices. */
   async function enqueueDelete(name, key) {
-    if (!configured() || applying) return NOT_CONFIGURED;
+    if (!configured()) return NOT_CONFIGURED;
     if (!SYNC_STORES.includes(name)) return { ok: false, reason: 'store-not-synced' };
     if (!(await getSession())?.access_token) return { ok: false, reason: 'not-signed-in' };
     const pending = await mutate((state) => {
       const id = idOf(name, key);
       delete state.updatedAt[id];
       state.deleted[id] = now();
-      state.queue = state.queue.filter((item) => idOf(item.store, item.key) !== id);
-      state.queue.push({ store: name, key, deleted: true });
+      if (!state.queue.includes(id)) state.queue.push(id);
       return state.queue.length;
     });
     schedulePush();
     return { ok: true, pending };
   }
 
-  /** Deletes every synced row this user owns on the server (RLS scopes it). */
+  /**
+   * Deletes every synced row this user owns on the server (RLS scopes it) and
+   * signs out. Without the sign-out the next sync (a 5 s timer, coming back to
+   * the app, the network returning, another device) uploaded everything again,
+   * so "server copy deleted" was a promise the app broke seconds later
+   * (REVIEW-thermo-cuentas 4).
+   */
   async function deleteRemoteData() {
     if (!configured()) return NOT_CONFIGURED;
     try {
@@ -558,6 +488,7 @@ export function createSync({
     } catch (error) {
       return { ok: false, reason: 'offline', error };
     }
+    await session.signOut();
     return { ok: true };
   }
 
@@ -571,7 +502,8 @@ export function createSync({
     if (detach) return detach;
     const subscribe = store.onWrite ?? onWrite;
     detach = subscribe((change) => {
-      if (applying || !SYNC_STORES.includes(change.store)) return undefined;
+      // Only writes that came from the app (not from a pulled row) are queued.
+      if (change?.origin === 'sync' || !SYNC_STORES.includes(change.store)) return undefined;
       return change.deleted
         ? enqueueDelete(change.store, change.key)
         : enqueue(change);
@@ -581,13 +513,14 @@ export function createSync({
 
   return {
     isConfigured: configured,
-    signUpWithPassword,
-    signInWithPassword,
-    adoptSession,
-    exchangeOAuthCode,
-    signOut,
+    signUpWithPassword: session.signUpWithPassword,
+    signInWithPassword: session.signInWithPassword,
+    adoptSession: session.adopt,
+    exchangeOAuthCode: session.exchangeCode,
+    signOut: session.signOut,
     getSession,
-    refreshSession,
+    refreshSession: session.refresh,
+    live: session.live,
     push,
     pull,
     syncNow,

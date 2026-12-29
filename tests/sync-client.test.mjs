@@ -357,16 +357,22 @@ test('syncNow pulls first and then pushes the merged state', async () => {
   assert.deepEqual(methods, ['GET https://demo.supabase.co/rest/v1/sync_blobs', 'POST https://demo.supabase.co/rest/v1/sync_blobs']);
 });
 
-test('deleteRemoteData sends a scoped DELETE and leaves the local copy alone', async () => {
+test('deleteRemoteData sends a scoped DELETE, keeps the local copy and signs out', async () => {
   const { sync, store, fetchImpl } = await signedIn([{ match: '/rest/v1/sync_blobs', json: {} }]);
   await store.set('srs', 'd1', { id: 'd1' });
 
   assert.deepEqual(await sync.deleteRemoteData(), { ok: true });
-  const call = fetchImpl.calls.at(-1);
-  assert.equal(call.options.method, 'DELETE');
+  const call = fetchImpl.calls.find((c) => c.options.method === 'DELETE');
+  assert.ok(call, 'a DELETE was sent');
   assert.ok(call.url.startsWith('https://demo.supabase.co/rest/v1/sync_blobs?'));
   assert.equal(call.options.headers.Authorization, 'Bearer TOKEN');
   assert.deepEqual(await store.get('srs', 'd1'), { id: 'd1' });
+  // REVIEW-thermo-cuentas 4: without the sign-out the next sync uploaded it all
+  // again a few seconds later.
+  assert.equal(await sync.getSession(), null, 'the session is closed');
+  assert.equal((await sync.syncNow()).ok, false, 'a sync after deleting does nothing');
+  const deletes = fetchImpl.calls.filter((c) => c.options.method === 'DELETE');
+  assert.equal(deletes.length, 1, 'no second delete');
 });
 
 test('push never uploads a legacy settings.openrouterKey (only meta is migrated later)', async () => {

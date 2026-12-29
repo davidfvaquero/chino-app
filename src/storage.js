@@ -224,9 +224,11 @@ export function createStorage(driver) {
   // observe each other's writes.
   const writeHooks = new Set();
   const emit = async (change) => {
+    const event = change.origin ? change : { ...change };
+    if (!change.origin) delete event.origin;
     for (const fn of writeHooks) {
       try {
-        await fn(change);
+        await fn(event);
       } catch (err) {
         console.warn('storage: write hook failed', err);
       }
@@ -236,14 +238,16 @@ export function createStorage(driver) {
   // (callers should not need try/catch around the call itself).
   const api = {
     get: async (store, key) => driver.get(check(store), String(key)),
-    set: async (store, key, value) => {
+    // `options.origin` marks WHO writes: 'sync' = a row applied from the server,
+    // which the write hook must not queue back (REVIEW-thermo-cuentas 3).
+    set: async (store, key, value, options = {}) => {
       const out = await driver.set(check(store), String(key), value);
-      await emit({ store, key: String(key), value });
+      await emit({ store, key: String(key), value, origin: options.origin });
       return out;
     },
-    remove: async (store, key) => {
+    remove: async (store, key, options = {}) => {
       const existed = await driver.remove(check(store), String(key));
-      await emit({ store, key: String(key), deleted: true });
+      await emit({ store, key: String(key), deleted: true, origin: options.origin });
       return existed;
     },
     list: async (store) => driver.list(check(store)),

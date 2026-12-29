@@ -19,7 +19,7 @@ function createServer({ now = () => Date.now() } = {}) {
   const rows = new Map();
   const requests = [];
   const respond = (json, status = 200) => ({ ok: status < 400, status, json: async () => json });
-  const server = { rows, requests, onGet: null, onPost: null, fetchFor: null, now };
+  const server = { rows, requests, onGet: null, onPost: null, fetchFor: null, now, maxRows: null };
   // BEFORE UPDATE trigger cap (deploy/supabase-schema.sql, REVIEW-2 I17).
   const FUTURE_CAP_MS = 5 * 60 * 1000;
 
@@ -65,7 +65,13 @@ function createServer({ now = () => Date.now() } = {}) {
     }
     // GET: snapshot the rows first, then let a test interleave a concurrent
     // write (the race window between this client's pull and its push).
-    const snapshot = [...rows.values()].map((row) => ({ ...row }));
+    // PostgREST honours `order` + `limit`/`offset` and never returns more than
+    // `max_rows` (1000 in Supabase), which is what the pull must page around.
+    const sorted = [...rows.values()].sort((a, b) => `${a.store}\u0000${a.key}`.localeCompare(`${b.store}\u0000${b.key}`));
+    const limit = Number(u.searchParams.get('limit') ?? 0) || sorted.length;
+    const offset = Number(u.searchParams.get('offset') ?? 0) || 0;
+    const cap = Math.min(limit, server.maxRows ?? Infinity);
+    const snapshot = sorted.slice(offset, offset + cap).map((row) => ({ ...row }));
     const res = respond(snapshot);
     if (server.onGet) await server.onGet(label);
     return res;
@@ -493,4 +499,161 @@ test('M5: a key deleted while the push is in flight is not resurrected', async (
 
   assert.equal(server.rows.get(idOf('srs', 'card-del')).deleted, true, 'the deletion reaches the server');
   assert.equal(await A.store.get('srs', 'card-del'), undefined, 'the deletion is not undone locally');
+});
+
+// --------------------------------------------------------------------------
+// REVIEW-thermo-cuentas, ronda 2. Los hallazgos 1, 2, 3, 7 y 8 con prueba.
+// --------------------------------------------------------------------------
+
+const gamificationState = (patch) => ({
+  points: 0,
+  streak: 0,
+  bestStreak: 0,
+  lastDay: null,
+  days: {},
+  dayEvents: {},
+  dayPoints: {},
+  events: {},
+  levels: {},
+  freezesUsed: [],
+  achievements: {},
+  ...patch,
+});
+
+test('1: dos aparatos que estudian sin red suman puntos y dias, no se pisan', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 2000);
+
+  // A: 10 + 50 puntos en dos dias. B: 30 puntos el mismo segundo dia.
+  await A.store.set('gamification', 'state', gamificationState({
+    points: 60,
+    streak: 2,
+    bestStreak: 2,
+    lastDay: 101,
+    days: { 100: 1, 101: 1 },
+    dayEvents: { 100: { review_done: 1 }, 101: { lesson_done: 1 } },
+    dayPoints: { 100: 10, 101: 50 },
+    events: { review_done: 1, lesson_done: 1 },
+    achievements: { first: 900 },
+  }));
+  await B.store.set('gamification', 'state', gamificationState({
+    points: 30,
+    streak: 1,
+    bestStreak: 1,
+    lastDay: 102,
+    days: { 102: 3 },
+    dayEvents: { 102: { review_done: 3 } },
+    dayPoints: { 102: 30 },
+    events: { review_done: 4 },
+    achievements: { second: 950 },
+  }));
+
+  for (const client of [A, B, A]) assert.equal((await client.sync.syncNow()).ok, true);
+
+  for (const client of [A, B]) {
+    const state = await client.store.get('gamification', 'state');
+    assert.equal(state.points, 90, `${client.label}: 10 + 50 + 30 = 90 puntos`);
+    assert.deepEqual(state.days, { 100: 1, 101: 1, 102: 3 }, `${client.label}: union de dias`);
+    assert.equal(state.streak, 3, `${client.label}: racha recalculada de los dias`);
+    assert.deepEqual(Object.keys(state.achievements).sort(), ['first', 'second']);
+  }
+  assert.equal(server.rows.get(idOf('gamification', 'state')).value.points, 90);
+  assert.equal((await A.sync.pending()), 0, 'nada queda pendiente');
+});
+
+test('2: un aparato con la hora atrasada no pierde su ultima edicion', async () => {
+  const server = createServer({ now: () => 100_000 });
+  const A = await ready(server, 'A', 2000);
+  const B = await ready(server, 'B', 1000); // una hora "atrasado" respecto a A
+
+  await A.store.set('settings', 'theme', 'dark');
+  assert.equal((await A.sync.syncNow()).ok, true);
+
+  // B edita DESPUES, pero su reloj sigue por detras del sello de A.
+  await B.store.set('settings', 'theme', 'light');
+  assert.equal((await B.sync.syncNow()).ok, true);
+  assert.equal((await A.sync.syncNow()).ok, true);
+
+  assert.equal(await A.store.get('settings', 'theme'), 'light', 'A recibe la edicion de B');
+  assert.equal(await B.store.get('settings', 'theme'), 'light', 'B conserva la suya');
+  assert.equal(server.rows.get(idOf('settings', 'theme')).value, 'light');
+});
+
+test('3: escribir mientras la app aplica el pull no pierde el cambio', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  server.rows.set(idOf('progress', 'lesson-1'), {
+    store: 'progress', key: 'lesson-1', value: { remote: 1 }, deleted: false,
+    updated_at: new Date(2000).toISOString(), user_id: 'u1',
+  });
+  server.rows.set(idOf('progress', 'lesson-9'), {
+    store: 'progress', key: 'lesson-9', value: { remote: 9 }, deleted: false,
+    updated_at: new Date(2000).toISOString(), user_id: 'u1',
+  });
+  server.rows.set(idOf('settings', 'theme'), {
+    store: 'settings', key: 'theme', value: 'remote', deleted: false,
+    updated_at: new Date(2000).toISOString(), user_id: 'u1',
+  });
+
+  // El usuario responde una tarjeta justo cuando el pull acaba de escribir la
+  // primera fila: otra clave y una clave que tambien viene del servidor.
+  let fired = false;
+  A.store.onWrite(async (change) => {
+    if (change.origin !== 'sync' || fired) return;
+    fired = true;
+    await A.store.set('progress', 'lesson-9', { mine: true });
+    await A.store.set('settings', 'theme', 'mine');
+  });
+
+  const result = await A.sync.syncNow();
+  assert.equal(result.ok, true);
+  assert.equal(await A.store.get('progress', 'lesson-9').then((v) => v.mine), true, 'el valor del usuario gana');
+  assert.equal(await A.store.get('settings', 'theme'), 'mine');
+  // Y los dos cambios quedan apuntados y llegan al servidor, no se pierden.
+  assert.deepEqual(server.rows.get(idOf('progress', 'lesson-9')).value, { mine: true });
+  assert.equal(server.rows.get(idOf('settings', 'theme')).value, 'mine');
+  const stamps = (await A.store.get('meta', 'syncState')).updatedAt;
+  assert.ok(stamps[idOf('progress', 'lesson-9')] > 0);
+  assert.ok(stamps[idOf('settings', 'theme')] > 0);
+  assert.equal(await A.sync.pending(), 0, 'lo escrito durante el pull ya se envio');
+});
+
+test('7: el pull pide por paginas y recibe las 2500 filas', async () => {
+  const server = createServer();
+  server.maxRows = 1000; // lo que hace Supabase con max_rows por defecto
+  for (let i = 0; i < 2500; i += 1) {
+    server.rows.set(idOf('srs', `c${i}`), {
+      store: 'srs', key: `c${i}`, value: { id: `c${i}`, reviews: 1 }, deleted: false,
+      updated_at: new Date(2000).toISOString(), user_id: 'u1',
+    });
+  }
+  const A = await ready(server, 'A', 1000);
+  assert.equal((await A.sync.pull()).ok, true);
+  assert.equal((await A.store.list('srs')).length, 2500, 'ninguna fila se queda sin bajar');
+});
+
+test('8: solo se sube lo que cambio, y tres sincronizaciones a la vez hacen dos como mucho', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  await A.store.set('srs', 'd1', { id: 'd1', reviews: 1 });
+  await A.store.set('srs', 'd2', { id: 'd2', reviews: 1 });
+  assert.equal((await A.sync.syncNow()).ok, true);
+  const firstPush = server.requests.filter((r) => r.method === 'POST').at(-1).body.length;
+  assert.equal(firstPush, 2, 'la primera vez sube lo que hay');
+
+  A.clock.t = 2000;
+  await A.store.set('srs', 'd2', { id: 'd2', reviews: 2 });
+  const before = server.requests.length;
+  assert.equal((await A.sync.syncNow()).ok, true);
+  const pushes = server.requests.slice(before).filter((r) => r.method === 'POST');
+  assert.equal(pushes.length, 1, 'un solo envio');
+  assert.deepEqual(pushes[0].body.map((r) => r.key), ['d2'], 'solo la clave tocada');
+
+  // Tres sincronizaciones a la vez: una corre, las otras se funden en una sola.
+  const gets = () => server.requests.filter((r) => r.method === 'GET').length;
+  const baseline = gets();
+  const results = await Promise.all([A.sync.syncNow(), A.sync.syncNow(), A.sync.syncNow()]);
+  for (const result of results) assert.equal(result.ok, true);
+  assert.ok(gets() - baseline <= 2, `GETs: ${gets() - baseline}`);
 });
