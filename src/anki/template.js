@@ -123,8 +123,9 @@ function cleanTag(raw, closing) {
   const kept = [];
   for (const { name: attr, value } of parseAttrs(body)) {
     if (!allowed.has(attr)) continue; // drops every on* handler, style, etc.
-    if (attr === 'href' && !/^(https?:|#|\/|\.{0,2}\/)/i.test(value)) continue;
-    if (attr === 'href' && /^https?:/i.test(value)) continue; // no remote pages from a deck
+    // A deck may only link inside its own card: fragments. Resolving a path
+    // (absolute, relative or protocol-relative) can land on another origin.
+    if (attr === 'href' && !/^#[A-Za-z0-9_.:\-]*$/.test(value.trim())) continue;
     if (attr === 'src' && !isLocalMediaUrl(value)) continue;
     if (attr === 'type' && name === 'input' && value.toLowerCase() !== 'text') continue;
     kept.push(`${attr}="${escapeAttr(value)}"`);

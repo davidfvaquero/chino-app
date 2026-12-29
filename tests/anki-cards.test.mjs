@@ -260,6 +260,18 @@ test('templates: a malicious deck cannot run code or load anything remote', () =
   const html = sanitizeHtml(evil);
   assert.doesNotMatch(html, /<script|onerror|onclick|onmouseover|javascript:|<iframe|style=|https:\/\//i);
   assert.match(html, /t/);
+  const links = [
+    '<a href="https://example.com/x">a</a>',
+    '<a href="//example.com/x">b</a>',
+    '<a href="/local/x">c</a>',
+    '<a href="../x">d</a>',
+    '<a href="#answer">e</a>',
+  ].join('');
+  const linked = sanitizeHtml(links);
+  const hrefs = [...linked.matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
+  // Every navigable destination left in the card is a fragment of the card.
+  assert.deepEqual(hrefs, ['#answer']);
+  assert.match(linked, />e</);
   const css = sanitizeCss('@import url(https://e/x.css); .card{background:url(https://e/x.png)}');
   assert.doesNotMatch(css, /@import|https:/);
 });
