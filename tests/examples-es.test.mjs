@@ -8,7 +8,7 @@
 // «Good day, how are you?» as Spanish).
 //
 // Coverage is a priority, not a promise for every one of the 38k examples:
-//   - HSK 1-3 words: every example must have a real Spanish translation;
+//   - HSK 1-4 words: every example must have a real Spanish translation;
 //   - 你好: same rule. It is the word from the reported bug and the HSK lists
 //     do not carry it as a vocabulary item, so it is pinned here;
 //   - everything else may still fall back to English, but the UI marks it
@@ -42,13 +42,19 @@ const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const index = read(path.join(EX, 'index.json'));
 const overrides = fs.existsSync(OVERRIDES) ? read(OVERRIDES) : {};
 
-/** HSK 1-3 vocabulary from public/data/hsk, plus the word from the bug report. */
+/** HSK 1-4 vocabulary from public/data/hsk, plus the word from the bug report. */
 const priority = new Set(['你好']);
-for (const level of [1, 2, 3]) {
+for (const level of [1, 2, 3, 4]) {
   for (const item of read(path.join(ROOT, 'public', 'data', 'hsk', `${level}.json`)).items ?? []) {
     if (item.hanzi) priority.add(item.hanzi);
   }
 }
+
+/**
+ * Examples whose Spanish text is right but names an English word: the detector
+ * is a word list, so «Es reportero de la revista Time.» trips on "Time".
+ */
+const PROPER_NOUN_EXCEPTIONS = new Set([336642]);
 
 /** Every shard, parsed: [{file, words}] with words = {word: [example]}. */
 function loadShards() {
@@ -63,6 +69,7 @@ const shards = loadShards();
 
 /** A real Spanish translation: present, not the English original, not English. */
 function spanishProblem(example) {
+  if (PROPER_NOUN_EXCEPTIONS.has(example.id)) return null;
   const es = typeof example.es === 'string' ? example.es.trim() : '';
   if (!es) return 'missing';
   if (es === String(example.en ?? '').trim()) return 'same as en';
@@ -71,7 +78,7 @@ function spanishProblem(example) {
   return null;
 }
 
-test('every example of an HSK 1-3 word has a real Spanish translation', () => {
+test('every example of an HSK 1-4 word has a real Spanish translation', () => {
   const bad = [];
   for (const { words } of shards) {
     for (const [word, list] of Object.entries(words)) {
@@ -82,7 +89,7 @@ test('every example of an HSK 1-3 word has a real Spanish translation', () => {
       }
     }
   }
-  assert.deepEqual(bad, [], `${bad.length} HSK 1-3 example(s) without Spanish:\n${bad.slice(0, 20).join('\n')}`);
+  assert.deepEqual(bad, [], `${bad.length} HSK 1-4 example(s) without Spanish:\n${bad.slice(0, 20).join('\n')}`);
 });
 
 test('the reported example (你好, «Good day, how are you?») now reads in Spanish', () => {
