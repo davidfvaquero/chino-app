@@ -386,22 +386,14 @@ export async function importCollection(result, {
 
   await mediaStore.persist?.();
 
-  // Media: only what the selected cards need (audio/images referenced).
+  // Media: only what the selected cards need (audio/images referenced). The
+  // bytes are read and stored one file at a time in the commit, so a package's
+  // audio never sits whole in memory.
   const needed = new Set();
   for (const card of cards) {
     for (const file of [...(card.media ?? []), ...(card.ankiSounds?.front ?? []), ...(card.ankiSounds?.back ?? [])]) {
       if (file && result.media?.[file]) needed.add(file);
     }
-  }
-  const items = [];
-  let mediaDone = 0;
-  for (const fileName of needed) {
-    if (cancelled()) return zeroSummary(collectionId);
-    const info = result.media[fileName];
-    const bytes = await result.readMedia(fileName);
-    items.push({ name: fileName, bytes, mime: info.mime ?? mediaMime(fileName) });
-    mediaDone += 1;
-    report('media', mediaDone, needed.size);
   }
 
   // Plan: one read-only pass that decides every merge, so a cancel before the
@@ -435,7 +427,7 @@ export async function importCollection(result, {
   const journal = createJournal(store);
   const previousRecord = target.previous ?? null;
   const beforeMedia = new Map(((await mediaStore.rows?.(collectionId)) ?? []).map((row) => [row.name, row]));
-  const savedNames = items.map((item) => item.name);
+  const savedNames = [];
   let receipt = false;
   let saved = { count: 0, bytes: 0 };
 
@@ -468,9 +460,22 @@ export async function importCollection(result, {
     await mediaStore.putCollection?.(pendingRecord());
     receipt = true;
 
-    saved = await mediaStore.save(collectionId, items, {
-      onProgress: ({ done: mediaWritten, total }) => report('media', mediaWritten, total),
-    });
+    // Media first, one file at a time: only the file being stored is in memory,
+    // and `savedNames` lets a cancel or a quota error undo exactly those.
+    let mediaDone = 0;
+    for (const fileName of needed) {
+      if (cancelled()) {
+        await rollbackAll();
+        return zeroSummary(collectionId);
+      }
+      const info = result.media[fileName];
+      const bytes = await result.readMedia(fileName);
+      const written = await mediaStore.save(collectionId, [{ name: fileName, bytes, mime: info.mime ?? mediaMime(fileName) }]);
+      savedNames.push(fileName);
+      saved = { count: saved.count + Number(written?.count ?? 0), bytes: saved.bytes + Number(written?.bytes ?? 0) };
+      mediaDone += 1;
+      report('media', mediaDone, needed.size);
+    }
     if (cancelled()) {
       await rollbackAll();
       return zeroSummary(collectionId);

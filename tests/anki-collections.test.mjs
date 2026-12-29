@@ -566,6 +566,42 @@ test('retrying after a failed import is not refused for bytes already counted', 
   assert.equal((await real.usage(retry.collectionId)).count, 2);
 });
 
+test('media is stored one file at a time, as each one is read', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media: real } = await freshWorld();
+  const sizes = [];
+  const spy = {
+    ...real,
+    save: async (collectionId, items, options) => {
+      sizes.push(items.length);
+      return real.save(collectionId, items, options);
+    },
+  };
+  const done = await importCollection(result, { name: 'Sintético', now: NOW, store, media: spy });
+  assert.deepEqual(sizes, [1, 1], 'one save call per media file, never the whole package');
+  assert.equal((await real.usage(done.collectionId)).count, 2);
+});
+
+test('a media read that fails mid-way leaves nothing behind', async () => {
+  const base = await readAnkiPackage(await buildPackage());
+  const { store, media } = await freshWorld();
+  let reads = 0;
+  const readMedia = base.readMedia;
+  const broken = {
+    ...base,
+    readMedia: async (name) => {
+      reads += 1;
+      if (reads === 2) throw new Error('media unreadable');
+      return readMedia(name);
+    },
+  };
+  await assert.rejects(importCollection(broken, { name: 'Sintético', now: NOW, store, media }), /unreadable/);
+  assert.equal((await store.list('srs')).length, 0, 'no cards left');
+  assert.equal((await store.list('progress')).length, 0, 'no stats left');
+  assert.equal((await media.listCollections()).length, 0, 'no receipt left');
+  assert.equal((await media.usage(collectionIdFor('Sintético', NOW))).count, 0, 'no media left');
+});
+
 test('a quota error on the second media file rolls the whole import back', async () => {
   const result = await readAnkiPackage(await buildPackage());
   const { store, media: real } = await freshWorld();
