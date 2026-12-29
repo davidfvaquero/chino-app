@@ -33,6 +33,7 @@ import { getSettings } from '../settings.js';
 import { levelsFor, lookupTag, hskLabelParts } from '../hsk-levels.js';
 import { localDayNumber } from '../day.js';
 import { isWrittenToday, WRITTEN_TODAY_KEY } from '../learn/palabra-logic.js';
+import { reviewEntryFrom } from '../reading/model.js';
 
 export const titleKey = 'screens.dictionary.title';
 
@@ -348,8 +349,14 @@ export async function render(container, ctx = {}) {
     return details;
   }
 
-  /** One result row: hanzi (simp/trad), pinyin, meanings, audio, strokes, add. */
-  function row(entry, isAdded, gloss = '') {
+  /**
+   * One result row: hanzi (simp/trad), pinyin, meanings, audio, strokes, add.
+   * `deckEntry` is the SAME entry the add button writes (`reviewEntryFrom`),
+   * built once by the caller: the row asks the deck "already there?" with it
+   * too, so the question and the write can never disagree (N6: 好 hào was
+   * "added" only because the search result carried no `pinyin` for the rule).
+   */
+  function row(entry, deckEntry, isAdded, gloss = '') {
     const hanzi = entry.simp || entry.trad || '';
     const audio = h('button', {
       type: 'button',
@@ -373,16 +380,7 @@ export async function render(container, ctx = {}) {
       onclick: async () => {
         add.disabled = true;
         try {
-          await addToReview({
-            id: entry.id,
-            simp: entry.simp,
-            trad: entry.trad,
-            pinyin: entry.pinyinTone,
-            pinyinNumeric: entry.pinyinNum,
-            defs: entry.defs,
-            defsEs: entry.defsEs,
-            source: 'dict',
-          });
+          await addToReview(deckEntry);
           add.textContent = t('dict.added');
           add.dataset.added = 'true';
           node.dataset.added = 'true';
@@ -701,9 +699,13 @@ export async function render(container, ctx = {}) {
     setState('results');
     setStatus(null);
     list.replaceChildren(
-      ...results.map((entry) =>
-        row(entry, added.has(entry), glosses?.get(entry.simp || entry.trad) ?? ''),
-      ),
+      ...results.map((entry) => {
+        // One deck entry per row: the row asks "already there?" and the button
+        // writes the very same shape (N6: 好 hǎo in the deck must not make
+        // 好 hào look added).
+        const deckEntry = reviewEntryFrom(entry, 'dict');
+        return row(entry, deckEntry, added.has(deckEntry), glosses?.get(entry.simp || entry.trad) ?? '');
+      }),
     );
     // Small note, once, only when at least one row shows a translated gloss.
     note.hidden = !results.some((entry) => Array.isArray(entry.defsEs) && entry.defsEs.length);
