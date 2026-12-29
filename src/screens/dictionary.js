@@ -23,7 +23,7 @@ import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { href } from '../router.js';
 import { search, distinctDefs, examplesFor, highlightWord, exampleTranslation } from '../dictionary.js';
-import { addPhrase, addToReview, listCards, cardId, MAX_NEW_PHRASES_PER_DAY } from '../srs.js';
+import { addPhrase, addToReview, listCards, createIdentity, MAX_NEW_PHRASES_PER_DAY } from '../srs.js';
 import { speak, isTtsAvailable } from '../audio.js';
 import { hasSpanishTranslation } from '../phrase.js';
 import { pinyinHtml } from '../tone.js';
@@ -101,13 +101,17 @@ function loadGlosses() {
   return glossMap;
 }
 
-/** Ids already in the review deck (so a result can render as "added"). */
-async function deckIds() {
+/**
+ * The deck's one identity rule over the cards already stored, so a result that
+ * is in the deck by content (same hanzi + reading, however the pinyin is
+ * spaced) renders as "added", not only one with the same id.
+ */
+async function deckIdentity() {
   try {
-    return new Set((await listCards()).map((card) => card.id));
+    return createIdentity(await listCards());
   } catch (err) {
     console.error('dictionary: cannot read the deck', err);
-    return new Set();
+    return createIdentity([]);
   }
 }
 
@@ -688,7 +692,7 @@ export async function render(container, ctx = {}) {
       return;
     }
 
-    const added = await deckIds();
+    const added = await deckIdentity();
     if (seq !== state.seq || !state.alive) return;
 
     const glosses = getLocale() === 'es' ? await loadGlosses().catch(() => null) : null;
@@ -698,7 +702,7 @@ export async function render(container, ctx = {}) {
     setStatus(null);
     list.replaceChildren(
       ...results.map((entry) =>
-        row(entry, added.has(cardId(entry)), glosses?.get(entry.simp || entry.trad) ?? ''),
+        row(entry, added.has(entry), glosses?.get(entry.simp || entry.trad) ?? ''),
       ),
     );
     // Small note, once, only when at least one row shows a translated gloss.

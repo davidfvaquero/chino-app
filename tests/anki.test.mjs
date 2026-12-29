@@ -197,6 +197,17 @@ test('one identity rule for both doors: the dictionary and the TSV agree', async
   assert.deepEqual(stored.map((card) => card.english), [['good']]);
 });
 
+test('the TSV door knows the HSK spelling of a word already in the deck', async () => {
+  // Card stored as the HSK list writes it; the TSV row (CEDICT style) splits
+  // the syllables. One word: preview says "existing" and the import skips it.
+  const db = emptyDb();
+  await seed(db, [{ hanzi: '爸爸', pinyin: 'bàba', pinyinNumeric: 'ba4ba5', english: ['papá'], source: 'lesson' }]);
+  const parsed = parseAnkiTsv('#separator:tab\n#columns:Hanzi\tPinyin\tMeaning\n爸爸\tbà ba\tfather');
+  assert.deepEqual(await previewImport(parsed.entries, db), { new: 0, review: 0, existing: 1 });
+  assert.deepEqual(countsOf(await importCards(parsed.entries, db)), { added: 0, review: 0, skipped: 1 });
+  assert.equal((await loadCards(db)).length, 1);
+});
+
 test('parse: Anki file with directives, header row and HTML, numeric pinyin converted', () => {
   const text = [
     '#separator:Tab',

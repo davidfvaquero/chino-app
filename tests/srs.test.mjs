@@ -269,3 +269,35 @@ test('addToReview: the five entry shapes the screens pass for 你 are one card',
   assert.equal(cards.length, 1);
   assert.equal(cards[0].hanzi, '你');
 });
+
+test('one reading, two spellings: the HSK list and the dictionary are the same word', async () => {
+  // HSK lists write the pinyin together (`爸爸 bàba`, `北京 Běijīng`) and CEDICT
+  // splits it by syllables (`bà ba`, `Běi jīng`). One word, one card.
+  const deck = createDeck(createStorage(memoryDriver()));
+  const hsk = { hanzi: '爸爸', pinyin: 'bàba', pinyinNumeric: 'ba4ba5', english: ['papá'], source: 'hsk' };
+  const dict = { id: 500, simp: '爸爸', pinyin: 'bà ba', pinyinNumeric: 'ba4 ba5', defs: ['father'], source: 'dict' };
+  assert.equal((await deck.addToReview(hsk, { now: T0 })).created, true);
+  assert.equal((await deck.addToReview(dict, { now: T0 })).created, false, 'bà ba does not enter twice');
+  assert.equal((await deck.listCards()).length, 1);
+
+  const both = createDeck(createStorage(memoryDriver()));
+  assert.equal((await both.addToReview({ hanzi: '北京', pinyin: 'Běijīng', pinyinNumeric: 'Bei3jing1' })).created, true);
+  assert.equal(
+    (await both.addToReview({ id: 9, simp: '北京', pinyin: 'Běi jīng', pinyinNumeric: 'Bei3 jing1' })).created,
+    false,
+  );
+  assert.equal((await both.listCards()).length, 1);
+
+  // addMany (the door the TSV import and Anki use) says the same.
+  const many = createDeck(createStorage(memoryDriver()));
+  const { results, createdCards } = await many.addMany([hsk, dict]);
+  assert.deepEqual(results.map((result) => result.created), [true, false]);
+  assert.equal(createdCards.length, 1);
+
+  // The tone still tells readings apart: 好 hǎo and 好 hào are two cards.
+  const tones = createDeck(createStorage(memoryDriver()));
+  assert.equal((await tones.addToReview({ hanzi: '好', pinyin: 'hǎo' })).created, true);
+  assert.equal((await tones.addToReview({ hanzi: '好', pinyin: 'hào' })).created, true);
+  assert.equal((await tones.addToReview({ hanzi: '好', pinyin: 'hǎo' })).created, false);
+  assert.equal((await tones.listCards()).length, 2);
+});

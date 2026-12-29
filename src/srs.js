@@ -229,9 +229,18 @@ export function countPhrasesToday(cards, now = Date.now()) {
 
 /**
  * Reading of a card or entry as written: tones are kept (`好 hào` and `好 hǎo`
- * are different readings), case and spacing are normalised.
+ * are different readings), everything else that only changes how the same
+ * reading is spelled (case, spaces, apostrophes, hyphens, the syllable dot,
+ * `v` for `ü`) is normalised away. HSK lists write `爸爸 bàba`/`北京 Běijīng`
+ * and CEDICT writes `bà ba`/`Běi jīng`: both are the same reading here.
  */
-export const readingKey = (pinyin) => prettyPinyin(String(pinyin ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+export const readingKey = (pinyin) =>
+  prettyPinyin(String(pinyin ?? ''))
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/u:/g, 'ü')
+    .replace(/v/g, 'ü')
+    .replace(/[\s'’`·.-]+/g, '');
 
 /**
  * The ONE identity rule for the deck: same hanzi AND same reading. It is used
