@@ -334,7 +334,7 @@ function take(pool, count, rng) {
  * shaped. Questions with not enough material are simply dropped, so a tiny
  * pool yields a shorter exam.
  */
-export function buildExam({ level = 1, seed = 1, words = [], sentences = [], size = EXAM_SIZE, rng, sentenceLexicon } = {}) {
+export function buildExam({ level = 1, seed = 1, words = [], sentences = [], size = EXAM_SIZE, rng, sentenceLexicon, playable } = {}) {
   const random = rng || makeRng(seed);
   const wordPool = words.map((word) => (word?.english !== undefined ? word : normalizeWord(word))).filter(isWord);
   const lexicon = new Set(wordPool.map((word) => word.hanzi));
@@ -348,7 +348,10 @@ export function buildExam({ level = 1, seed = 1, words = [], sentences = [], siz
   for (const word of take(wordPool, plan.meaning, random)) {
     questions.push(meaningQuestion(questions.length, word, wordPool, random));
   }
-  for (const word of take(wordPool, plan.listen, random)) {
+  // A listen question nobody can hear is not a question: when the caller
+  // knows which words can be played, only those get one (hallazgo 3).
+  const listenPool = typeof playable === 'function' ? wordPool.filter((word) => playable(word.hanzi)) : wordPool;
+  for (const word of take(listenPool, plan.listen, random)) {
     questions.push(listenQuestion(questions.length, word, wordPool, random));
   }
   for (const sentence of take(sentencePool, plan.reading, random)) {

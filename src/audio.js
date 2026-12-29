@@ -9,6 +9,9 @@
  *   1. the exact `text` in `public/audio/index.json`  -> play `<hash>.mp3`
  *   2. a text not in the index (or a file that fails) -> speechSynthesis, as before
  *
+ * `canSpeak(text)` answers "would speak() be heard?" (own file or browser
+ * voice) for screens that must not offer a question nobody can hear.
+ *
  * The index URL is always resolved against `document.baseURI`, so the app also
  * works from a GitHub Pages subdirectory (`/chino-app/`), never a hard-coded
  * '/audio/...'. The index is fetched lazily on the first speak and cached for
@@ -38,6 +41,8 @@ const waiters = new Set();
 let playbackId = 0;
 /** Lazily loaded `{ text -> file }` index (a Promise, or null when not tried). */
 let indexPromise = null;
+/** The resolved index (sync snapshot for hasAudio/canSpeak), or null. */
+let indexValue = null;
 
 /** True when the browser can speak. */
 export function isTtsAvailable() {
@@ -73,10 +78,30 @@ function loadIndex() {
       .then((res) => (res && res.ok === false ? null : res.json()))
       .catch(() => null);
     indexPromise.then((index) => {
+      indexValue = index && typeof index === 'object' ? index : null;
       if (!index) indexPromise = null; // retry on the next speak
     });
   }
   return indexPromise;
+}
+
+/**
+ * True when `text` has a pre-generated file in the index already in cache.
+ * Sync on purpose: a screen asks this while building questions.
+ */
+export function hasAudio(text) {
+  const value = text == null ? '' : String(text);
+  return Boolean(value.trim() && indexValue && Object.prototype.hasOwnProperty.call(indexValue, value));
+}
+
+/** True when speak(text) can be heard: the app's own file, or the browser voice. */
+export function canSpeak(text) {
+  return hasAudio(text) || isTtsAvailable();
+}
+
+/** Load the index (resolves `{}` when it cannot be loaded) so canSpeak() knows. */
+export async function loadAudioIndex() {
+  return (await loadIndex()) ?? {};
 }
 
 /** Stop whatever file is playing. */
@@ -297,6 +322,7 @@ export async function speakAll(
 export function resetAudioCache() {
   stopSpeaking();
   indexPromise = null;
+  indexValue = null;
 }
 
 /** Normalise a BCP-47 tag for comparison: 'zh_CN' -> 'zh-cn'. */

@@ -1,6 +1,6 @@
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { speak, isTtsAvailable } from '../audio.js';
+import { speak, canSpeak, loadAudioIndex } from '../audio.js';
 import { addToReview } from '../srs.js';
 import storage from '../storage.js';
 import { fetchData } from '../data-url.js';
@@ -18,6 +18,7 @@ async function loadData() {
     Promise.all([1, 2, 3, 4, 5, 6].map((level) => fetchData(`hsk/${level}.json`))),
     fetchData('sentences/index.json'),
     Promise.all([1, 2, 3, 4].map((level) => fetchData(`lessons/hsk${level}/index.json`))),
+    loadAudioIndex(),
   ]);
   const shards = await Promise.all(index.shards.map(({ file }) => fetchData(`sentences/${file}`)));
   return { hskByLevel: Object.fromEntries(words.map((data, i) => [i + 1, data])), sentences: shards.flat(), lessons: Object.fromEntries(lessons.map((data, i) => [`hsk${i + 1}`, data])) };
@@ -45,7 +46,7 @@ export async function render(container, ctx = {}) {
   }
   function start() {
     try {
-      state.exam = createPlacement({ ...state.data, seed: Date.now() });
+      state.exam = createPlacement({ ...state.data, seed: Date.now(), playable: canSpeak });
       state.answers = []; state.chosen = []; state.phase = 'question'; state.error = false;
       draw();
     } catch { state.error = true; draw(); }
@@ -74,7 +75,8 @@ export async function render(container, ctx = {}) {
       h('h2', { tabindex: '-1', 'data-focus': '', text: t('placement.progress', { current: state.answers.length + 1, total: state.exam.size }) }),
       h('p', { class: 'exam-hint', text: t(`placement.question.${q.type}`) }));
     if (q.type === 'listen') {
-      if (!isTtsAvailable()) section.append(h('p', { class: 'exam-notice', text: t('placement.noAudio') }));
+      // Only a defensive notice: the bank is built with playable words only.
+      if (!canSpeak(q.audio)) section.append(h('p', { class: 'exam-notice', text: t('placement.noAudio') }));
       section.append(h('button', { type: 'button', class: 'btn', text: t('placement.play'), 'aria-label': t('placement.play'), onclick: () => speak(q.audio, { lang: 'zh-CN' }) }));
     } else section.append(h('p', { class: `exam-prompt${q.type === 'order' ? '' : ' hanzi'}`, text: q.prompt }));
     if (q.type === 'order') {

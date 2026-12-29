@@ -94,7 +94,7 @@ function pinyinQuestions(words, rng) {
   });
 }
 
-export function createPlacement({ seed = 1, hskByLevel, sentences = [] }) {
+export function createPlacement({ seed = 1, hskByLevel, sentences = [], playable }) {
   const wordsByLevel = {};
   const wordLevels = new Map();
   const wordsByHanzi = new Map();
@@ -115,7 +115,7 @@ export function createPlacement({ seed = 1, hskByLevel, sentences = [] }) {
     const levelSentences = distinctBy(distinctBy(sentencesByLevel[level], (s) => s.hanzi), (s) => s.english);
     // Meaning + listening alone fill 30 slots (50% combined). The rest of the
     // bank is optional, so missing sentence data can't stop a real HSK exam.
-    const practice = buildExam({ level, words, sentences: levelSentences, size: SIZE * 2, rng, sentenceLexicon: new Set(wordLevels.keys()) });
+    const practice = buildExam({ level, words, sentences: levelSentences, size: SIZE * 2, rng, sentenceLexicon: new Set(wordLevels.keys()), playable });
     const questions = distinctBy([...practice.questions, ...pinyinQuestions(words, rng)],
       (q) => `${q.type}:${q.prompt}`);
     if (questions.length < SIZE) throw new RangeError(`Placement: insufficient data for HSK ${level}`);

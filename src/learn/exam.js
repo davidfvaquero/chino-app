@@ -23,7 +23,7 @@
  */
 import { t } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { speak, isTtsAvailable } from '../audio.js';
+import { speak, canSpeak, loadAudioIndex } from '../audio.js';
 import { addToReview } from '../srs.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
@@ -184,7 +184,6 @@ export async function render(container, ctx = {}) {
     answered: false,
     result: null,
     remaining: TIMER_SECONDS,
-    noTts: !isTtsAvailable(),
     error: null,
   };
 
@@ -213,11 +212,7 @@ export async function render(container, ctx = {}) {
   async function playCurrent() {
     const question = current();
     if (!question || question.type !== 'listen') return;
-    const result = await speak(question.audio, { lang: 'zh-CN' });
-    if (!result.ok && result.reason === 'unsupported' && !state.noTts) {
-      state.noTts = true;
-      draw();
-    }
+    await speak(question.audio, { lang: 'zh-CN' });
   }
 
   function startTimer() {
@@ -249,7 +244,7 @@ export async function render(container, ctx = {}) {
     // Sentences may use words from any level the screen loaded: the exam knows
     // them all, so «known word» means the whole loaded vocabulary.
     const sentenceLexicon = new Set(state.levels.flatMap((entry) => entry.words.map((word) => word.hanzi)));
-    state.exam = buildExam({ level: state.level, seed, words: pool.words, sentences: pool.sentences, size: EXAM_SIZE, rng: makeRng(seed), sentenceLexicon });
+    state.exam = buildExam({ level: state.level, seed, words: pool.words, sentences: pool.sentences, size: EXAM_SIZE, rng: makeRng(seed), sentenceLexicon, playable: canSpeak });
     state.index = 0;
     state.answers = [];
     state.chosen = [];
@@ -437,7 +432,6 @@ export async function render(container, ctx = {}) {
   function questionView() {
     const question = current();
     const section = h('section', { class: 'card exam-question' }, bar());
-    if (state.noTts && question.type === 'listen') section.append(h('p', { class: 'exam-notice', text: t('exam.ttsUnavailable') }));
 
     if (question.type === 'listen') {
       section.append(
@@ -449,7 +443,6 @@ export async function render(container, ctx = {}) {
           h('button', { type: 'button', class: 'btn exam-repeat', text: t('exam.repeat'), disabled: state.answered, onclick: () => playCurrent() }),
         ),
       );
-      if (state.noTts) section.append(h('p', { class: 'exam-prompt hanzi', text: question.prompt }));
     } else {
       section.append(promptView(question));
     }
@@ -541,7 +534,8 @@ export async function render(container, ctx = {}) {
   reset(container);
   container.append(h('p', { class: 'pill', text: t('common.loading') }));
   try {
-    state.levels = await loadLevels();
+    const [levels] = await Promise.all([loadLevels(), loadAudioIndex()]);
+    state.levels = levels;
   } catch {
     state.levels = [];
   }
