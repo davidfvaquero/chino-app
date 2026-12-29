@@ -413,13 +413,18 @@ export async function importCollection(result, {
 
   try {
     // Recoverable receipt BEFORE any card or media is written: if the app dies
-    // now, the collection is recognisable (and undoable) on the next open.
-    await mediaStore.putCollection?.({
+    // now, the collection is recognisable (and undoable) on the next open. It
+    // starts from the previous receipt, so a re-import that dies keeps the
+    // memory of what earlier imports added (revlogSeen, statsAdded).
+    const pendingRecord = (extra = {}) => ({
+      ...previousRecord,
       ...collection,
       importedAt: previousRecord?.importedAt ?? now,
       updatedAt: now,
       pending: true,
+      ...extra,
     });
+    await mediaStore.putCollection?.(pendingRecord());
     receipt = true;
 
     saved = await mediaStore.save(collectionId, items, {
@@ -445,11 +450,19 @@ export async function importCollection(result, {
     }
 
     // Revlog -> daily stats and streak days, only rows never imported before.
+    // The pending receipt learns the same deltas before they are written, so a
+    // tab that dies during the stats still knows what this import added.
     const revlogResult = await importRevlog(packageRevlog, {
       store,
       collectionId,
       seen: previousRecord?.revlogSeen ?? [],
       journal,
+      onStats: async ({ seen, statsAdded }) => {
+        await mediaStore.putCollection?.(pendingRecord({
+          revlogSeen: seen,
+          statsAdded: mergeStatsAdded(previousRecord?.statsAdded, statsAdded),
+        }));
+      },
     });
     if (cancelled()) {
       await rollbackAll();
@@ -502,7 +515,7 @@ function mergeStatsAdded(previous, added) {
 const ZERO_STATS = () => ({ reviews: 0, lessons: 0, readings: 0, strokes: 0, minutes: 0 });
 
 /** Adds the unseen rows of an Anki revlog to daily stats and streak days. */
-export async function importRevlog(revlog, { store = storage, collectionId, seen = [], journal = null } = {}) {
+export async function importRevlog(revlog, { store = storage, collectionId, seen = [], journal = null, onStats } = {}) {
   const seenSet = new Set(seen.map(Number));
   const days = {};
   let added = 0;
@@ -511,20 +524,40 @@ export async function importRevlog(revlog, { store = storage, collectionId, seen
     if (!Number.isFinite(id) || seenSet.has(id)) continue;
     seenSet.add(id);
     added += 1;
-    const at = revlogTimeOf(id); // exported ids are `ms * 1000 + n`
+    const at = revlogTimeOf(id); // ids are epoch ms (older app builds: `ms * 1000 + n`)
     const key = localDayKey(new Date(at));
     days[key] = (days[key] ?? 0) + 1;
   }
   const gameDays = {};
+  for (const [key, count] of Object.entries(days)) {
+    const dayNumber = localDayNumber(new Date(`${key}T12:00:00`));
+    gameDays[dayNumber] = (gameDays[dayNumber] ?? 0) + count;
+  }
+  const statsAdded = { days, gameDays };
+  // Deltas are known before the first write: the caller's receipt can note them
+  // first, so a tab that dies during the stats still knows what was added.
+  if (onStats) await onStats({ seen: [...seenSet], statsAdded, added });
   const write = (storeName, key, value) => (journal ? journal.set(storeName, key, value) : store.set(storeName, key, value));
   for (const [key, count] of Object.entries(days)) {
     const current = (await store.get('progress', `stats:${key}`)) ?? ZERO_STATS();
     await write('progress', `stats:${key}`, { ...ZERO_STATS(), ...current, reviews: Number(current.reviews ?? 0) + count });
-    const dayNumber = localDayNumber(new Date(`${key}T12:00:00`));
-    gameDays[dayNumber] = (gameDays[dayNumber] ?? 0) + count;
   }
   if (Object.keys(gameDays).length) await addGameDays(store, gameDays, journal);
-  return { seen: [...seenSet], statsAdded: { days, gameDays }, added };
+  return { seen: [...seenSet], statsAdded, added };
+}
+
+/** Longest run of consecutive studied days ending at the latest one. */
+function longestRun(days) {
+  const studied = Object.keys(days ?? {}).map(Number).filter((day) => days[day] > 0).sort((a, b) => a - b);
+  let run = 0;
+  if (!studied.length) return run;
+  let expected = studied.at(-1);
+  for (let i = studied.length - 1; i >= 0; i -= 1) {
+    if (studied[i] !== expected) break;
+    run += 1;
+    expected -= 1;
+  }
+  return run;
 }
 
 async function addGameDays(store, gameDays, journal = null) {
@@ -534,16 +567,8 @@ async function addGameDays(store, gameDays, journal = null) {
   for (const [day, count] of Object.entries(gameDays)) days[day] = (days[day] ?? 0) + count;
   // Longest run ending at the latest studied day, so imported history counts
   // toward the streak without inventing extra days.
+  const run = longestRun(days);
   const studied = Object.keys(days).map(Number).filter((day) => days[day] > 0).sort((a, b) => a - b);
-  let run = 0;
-  if (studied.length) {
-    let expected = studied.at(-1);
-    for (let i = studied.length - 1; i >= 0; i -= 1) {
-      if (studied[i] !== expected) break;
-      run += 1;
-      expected -= 1;
-    }
-  }
   const lastDay = studied.length ? Math.max(Number(state.lastDay ?? 0), studied.at(-1)) : state.lastDay;
   const streak = Math.max(Number(state.streak ?? 0), run);
   const value = {

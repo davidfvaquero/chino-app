@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
-import { readAnkiPackage } from '../src/anki/package.js';
+import { readAnkiPackage, revlogTimeOf } from '../src/anki/package.js';
 import { loadSqlite } from '../src/anki/sqlite.js';
 import { createMediaStore } from '../src/anki/media-store.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
@@ -22,6 +22,7 @@ import {
 } from '../src/anki/importer.js';
 import { exportPackage, guidFor, hashId } from '../src/anki/exporter.js';
 import { collectionIdFor } from '../src/anki/import-deck.js';
+import { localDayKey } from '../src/day.js';
 
 // ------------------------------------------------------------------ zip writer
 const CRC_TABLE = (() => {
@@ -131,7 +132,7 @@ const REVLOG = [
 const MP3 = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00]);
 const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
-async function buildCollection({ notes = NOTES_BASE, cards = CARDS_BASE, extraTable = false } = {}) {
+async function buildCollection({ notes = NOTES_BASE, cards = CARDS_BASE, revlog = REVLOG, extraTable = false } = {}) {
   const SQL = await loadSqlite();
   const db = new SQL.Database();
   db.run(`CREATE TABLE col (id integer PRIMARY KEY, crt integer, mod integer, scm integer, ver integer,
@@ -162,7 +163,7 @@ async function buildCollection({ notes = NOTES_BASE, cards = CARDS_BASE, extraTa
       card.ivl, card.factor, card.reps, card.lapses,
     ]);
   }
-  for (const row of REVLOG) {
+  for (const row of revlog) {
     db.run('INSERT INTO revlog VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)', [
       row.id, row.cid, row.ease, row.ivl, row.lastIvl, row.factor, row.time, row.type,
     ]);
@@ -489,6 +490,26 @@ function failingStore(base, shouldFail) {
   };
 }
 
+/** The real in-memory store, but once the stats are written every delete fails,
+ *  as if the tab had been closed while reverting: nothing can be undone. */
+function dyingStore(base) {
+  let armed = false;
+  return {
+    get: (name, key) => base.get(name, key),
+    list: (name) => base.list(name),
+    onWrite: (fn) => base.onWrite(fn),
+    async set(name, key, value) {
+      const out = await base.set(name, key, value);
+      if (name === 'progress') armed = true;
+      return out;
+    },
+    async remove(name, key) {
+      if (armed) throw new Error('tab closed');
+      return base.remove(name, key);
+    },
+  };
+}
+
 /** The real media store, but `save` fails on the nth file / nth collection put. */
 function failingMedia(real, { saveAt = Infinity, putAt = Infinity } = {}) {
   let saved = 0;
@@ -572,6 +593,50 @@ test('a quota error on the final collection record leaves no half import behind'
   // Re-importing the same package twice must not double the revlog stats.
   const total = (await store.list('progress')).reduce((sum, row) => sum + Number(row.value.reviews ?? 0), 0);
   assert.equal(total, 3);
+});
+
+test('a tab that dies mid-import keeps what earlier imports already counted', async () => {
+  const first = await readAnkiPackage(await buildPackage());
+  const { store, media: real } = await freshWorld();
+  await store.set('gamification', 'state', { days: {}, streak: 0, bestStreak: 0, lastDay: 0 });
+  const imported = await importCollection(first, { name: 'Sintético', now: NOW, store, media: real });
+  const totalReviews = async () => (await store.list('progress'))
+    .reduce((sum, row) => sum + Number(row.value.reviews ?? 0), 0);
+  assert.equal(await totalReviews(), 3);
+
+  // New version of the same package: two more reviews, on a day never imported.
+  const extra = [
+    { id: (CRT + 195 * DAY) * 1000 + 1, cid: 12, ease: 3, ivl: 8, lastIvl: 8, factor: 2500, time: 3000, type: 2 },
+    { id: (CRT + 195 * DAY) * 1000 + 2, cid: 12, ease: 3, ivl: 8, lastIvl: 8, factor: 2500, time: 3000, type: 2 },
+  ];
+  const second = await readAnkiPackage(await buildPackage({ revlog: [...REVLOG, ...extra] }));
+
+  // The final receipt fails (3rd put: pending, stats-annotated pending, final)
+  // and then the tab dies while reverting (deletes stop working): what is left
+  // on disk is exactly what a killed tab leaves.
+  const media = failingMedia(real, { putAt: 3 });
+  await assert.rejects(importCollection(second, {
+    name: 'Sintético', now: NOW + DAY * 1000, store: dyingStore(store), media,
+    targetCollectionId: imported.collectionId,
+  }), /tab closed|quota/);
+
+  // The receipt left on disk remembers everything the earlier import counted.
+  const receipt = (await real.listCollections()).find((entry) => entry.id === imported.collectionId);
+  assert.equal(receipt.pending, true);
+  assert.equal(receipt.revlogSeen.length, 5, 'old and new revlog rows stay marked as seen');
+  const extraDay = localDayKey(new Date(revlogTimeOf(extra[0].id)));
+  assert.equal(receipt.statsAdded.days[extraDay], 2);
+
+  // Re-import: the new reviews are not counted twice.
+  await importCollection(second, {
+    name: 'Sintético', now: NOW + 2 * DAY * 1000, store, media: real, targetCollectionId: imported.collectionId,
+  });
+  assert.equal(await totalReviews(), 5);
+
+  // Undo leaves the statistics exactly at zero.
+  await undoCollection(imported.collectionId, { store, media: real });
+  assert.equal(await totalReviews(), 0);
+  assert.deepEqual((await store.get('gamification', 'state')).days, {});
 });
 
 test('rollback keeps a review another tab wrote after our import write', async () => {
