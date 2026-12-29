@@ -1,35 +1,39 @@
 # Pendientes tras las revisiones thermo-nucleares
 
-## Cuentas y sincronización (ronda 2, `docs/REVIEW-thermo-cuentas.md`)
+## Cuentas y sincronización (rondas 2 y 3)
 
-Arreglados y con prueba de comportamiento en Node: los hallazgos 1, 2, 3, 4, 5,
-7, 8, 9, 10 (aviso) y 11 (sesión con un solo dueño). Lo que **no** se cierra
-aquí y por qué:
+### Ronda 3 (`docs/REVIEW-thermo-cuentas-ronda-2.md`) — cerrado
 
-### Hallazgo 6 (ronda 2) — cerrado en la ronda 3 apagando la contraseña
+| Hallazgo | Commit | Prueba de comportamiento |
+|---|---|---|
+| N1 · la segunda ronda del envío pisaba al otro aparato | `0d2557e` | `tests/sync-convergence.test.mjs` «N1: no se pisa lo que el otro aparato sube durante el pull» (B sincroniza entre el pull y el envío de A: 90 puntos y 6 repasos en A, B y servidor) |
+| N3 · el servidor no se reparaba tras «Borrar copia» | `1da7924` | «N3: tras borrar la copia del servidor, B vuelve a subir sus tarjetas y C las recibe» |
+| N2 · dos pestañas perdían una entrada de la cola | `d8353c6` | «N2: dos pestañas escribiendo a la vez no pierden una clave de la cola» (locks falso y lecturas de `syncState` solapadas: 2 pendientes y las 2 en el servidor) |
+| N4 · la decisión del hallazgo 6 se apoyaba en un ajuste inexistente | `efe6a21` | `tests/login-gate.test.mjs` «the password provider is off without SMTP (N4)» y «#/extras/account draws no password form…» |
+| M1 · `signOut` vaciaba el motor fuera de la cadena | `ee62f05` | «M1: cerrar sesion vacia sellos, borrados y cola…» |
 
-- **Correo sin confirmar + Google.** El ajuste «Link accounts with the same
-  email» que pedía `SYNC.md` no existe en Supabase, así que aquella mitigación
-  no se podía aplicar. En la ronda 3 se tomó la opción «a»: el proveedor
-  `password` está **apagado** en `src/sync/providers.js` y la app solo entra con
-  Google (o sin cuenta), de modo que nadie puede registrar con contraseña el
-  correo de otra persona. `SYNC.md` ya no nombra ajustes inexistentes. Queda
-  como paso de operador, cuando haya SMTP: activar **Confirm email** y volver a
-  poner `password: enabled:true`.
+N4 cierra también el hallazgo 6 de la ronda 2: el proveedor `password` está
+apagado en `src/sync/providers.js` y la app solo entra con Google (o sin
+cuenta), así que nadie puede registrar con contraseña el correo de otra
+persona. `SYNC.md` ya no nombra ajustes que Supabase no tiene. Queda como paso
+de operador, cuando haya SMTP: activar **Confirm email** y volver a poner
+`password: enabled:true`.
 
 ### Límites conocidos que quedan (con motivo)
 
 - **Hallazgo 2 — el reloj sigue siendo del cliente.** Se arregló el síntoma que
   se notaba (una edición nueva ya no pierde contra una copia remota más nueva:
-  la clave pendiente gana en la fusión, y si el servidor la rechaza por llevar
-  un sello menor, se vuelve a sellar por encima y se reenvía). No se cambió al
-  modelo de `rev` del servidor que propone la revisión: eso obliga a migrar la
-  tabla (`rev bigint` + cursor) y a tocar todos los clientes a la vez, y este
-  repo solo tiene un cliente. Queda como mejora si algún día hay más de uno.
+  la clave pendiente gana en la fusión). Desde la ronda 3, si el servidor
+  rechaza la fila por llevar un sello menor, esta se queda en la cola, el pull
+  siguiente fusiona las dos copias y el envío manda el ganador (N1). No se
+  cambió al modelo de `rev` del servidor que propone la revisión: eso obliga a
+  migrar la tabla (`rev bigint` + cursor) y a tocar todos los clientes a la vez,
+  y este repo solo tiene un cliente. Queda como mejora si algún día hay más de
+  uno.
 - **Hallazgo 10 — restaurar con sesión abierta.** Implementado el aviso de la
   opción mínima (la pantalla de copia lo dice y pide cerrar sesión). El `epoch`
   por cuenta que permitiría «volver atrás» de verdad no está: es un cambio de
-  modelo de datos (tabla + fusión) y no cabía en esta ronda sin ampliar alcance.
+  modelo de datos (tabla + fusión) y no cabía sin ampliar alcance.
 - **Hallazgo 7 — los borrados (tombstones) no se limpian nunca.** El pull ya
   pagina y lo trae todo, así que el problema de las 1000 filas está cerrado,
   pero las filas `deleted` se acumulan. Limpiarlas necesita una tarea en el
@@ -40,11 +44,10 @@ aquí y por qué:
   botón de proveedor de `src/sync/providers.js` a `src/auth/provider-button.js`:
   es cosmético y cambia imports de dos pantallas.
 
-### Menores (no pedidos en esta ronda, siguen abiertos)
+### Menores abiertos (no pedidos en estas rondas)
 
-- **12.** `signOut` ya borra `syncState` (el siguiente usuario del aparato no
-  hereda sellos ni borrados). Falta la pregunta «¿añadir el progreso de este
-  aparato a esta cuenta?» al entrar.
+- **12.** `sync.signOut` ya vacía `syncState` dentro de la cadena (M1). Falta
+  la pregunta «¿añadir el progreso de este aparato a esta cuenta?» al entrar.
 - **13.** Hecho: una renovación en vuelo compartida y un fallo de red al
   renovar ya no se confunde con sesión muerta. Falta avisar «tu sesión
   terminó» cuando el servidor la revoca a mitad de uso y validar la forma de
@@ -55,10 +58,26 @@ aquí y por qué:
   del disparador no fija `search_path`.
 - **16.** La CSP sigue con `connect-src 'self' https:` (demasiado abierta).
 - **17.** El botón de enviar del formulario de contraseña no se desactiva
-  mientras envía y el aviso lleva `role="alert"` + `aria-live`.
-- **18.** El texto de privacidad y el `user` guardado en la sesión: la sesión
-  ya guarda solo `{ id, email }`; el texto de «sin terceros» sigue igual.
+  mientras envía y el aviso lleva `role="alert"` + `aria-live`. Con el
+  formulario oculto (N4) no se ve, pero el componente sigue ahí para cuando
+  vuelva la contraseña.
+- **18.** La privacidad: `adopt` guarda solo `{ id, email }` y, con la
+  contraseña apagada (N4), el registro con contraseña que guardaba `data.user`
+  entero ya no se dibuja. El texto de «sin terceros» sigue igual.
 - **19.** `ensureStyles` sigue copiado en cada módulo.
+- **M2.** Nombres duplicados (`adopt`/`adoptSession`, `exchangeCode`/
+  `exchangeOAuthCode`, `refresh`/`refreshSession`) y `login.js` comprueba
+  `typeof syncClient.live === 'function'`: cosmético, no cambia comportamiento.
+- **M3.** Al pulsar «Recargar» del aviso de versión nueva, el
+  `controllerchange` recarga **todas** las pestañas abiertas, no solo la que
+  pulsó. Arreglarlo necesita marcar el clic y separar «recargar» de «avisar»;
+  no se pidió en esta ronda.
+- **M4.** Google sin `crypto.subtle` (por `http://` en la red local) falla en
+  silencio: el botón no hace nada. Mostrar `account.oauthFailed` necesita un
+  hueco de aviso en la pantalla de entrada; no se pidió.
+- **M5.** Queda un hueco de una lectura en el pull (entre `store.get` y
+  `store.set`/cola). Se cerraría con «comparar y escribir» en una sola
+  transacción en el driver; el driver actual no lo ofrece.
 
 ## Anki (ronda 2, `docs/REVIEW-thermo-anki.md`)
 
