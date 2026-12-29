@@ -45,9 +45,14 @@ self.addEventListener('install', (event) => {
   );
 });
 
-/** The page's Reload button: only then does the new build take over. */
+/** The page's Update button: only then does the new build take over. */
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  // The page compares this stamp with `version.json` on the server, so it can
+  // notice it is running an old shell even before a worker is waiting.
+  if (event.data?.type === 'chino:version') {
+    event.source?.postMessage?.({ type: 'chino:version', version: VERSION });
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -118,6 +123,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // The build stamp is how a page notices it is on an old version: it must
+  // come from the server, never from the shell cache.
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   if (isDataRequest(url)) {
     const { response, network } = dataStrategy(request);

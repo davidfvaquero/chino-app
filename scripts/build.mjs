@@ -123,6 +123,9 @@ const swDist = swData.replace(
 );
 if (swDist === swData) throw new Error('build: could not inject SHELL_ASSETS into sw.js');
 await writeFile(new URL('sw.js', dist), swDist);
+// Published build stamp: the page fetches it (no cache) and compares it with
+// the stamp its service worker reports, so it can tell it is on an old shell.
+await writeFile(new URL('version.json', dist), `${JSON.stringify({ version })}\n`);
 
 const files = await list(dist);
 console.log(`build: ${outDir} ready — ${files.length} files (sw version ${version})`);

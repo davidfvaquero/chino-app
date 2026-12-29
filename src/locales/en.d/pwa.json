@@ -1,6 +1,6 @@
 {
   "pwa": {
     "update": "A new version is ready.",
-    "reload": "Reload"
+    "reload": "Update"
   }
 }

@@ -74,6 +74,16 @@
       },
       "openBackup": "Save or restore a backup"
     },
+    "update": {
+      "title": "App version",
+      "hint": "Check whether there is a new version. Your progress and settings are kept when it updates.",
+      "installed": "Installed version: {version}",
+      "unknown": "unknown",
+      "check": "Check for updates",
+      "checking": "Checking…",
+      "upToDate": "You already have the latest version.",
+      "found": "A new version is available. Updating…"
+    },
     "credits": {
       "title": "Licences and credits",
       "dictEs": "The Spanish definitions are an automatic translation derived from CC-CEDICT and are distributed under CC BY-SA 4.0 © MDBG and the CC-CEDICT contributors.",

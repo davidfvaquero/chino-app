@@ -12,6 +12,7 @@ import { getSettings, setSetting, applySettings, DEFAULTS } from '../settings.js
 import storage from '../storage.js';
 import { getPersistentState, requestPersistentStorage, getLastBackupAt } from '../backup.js';
 import { isToneColorsOn } from '../tone.js';
+import { installedVersion, updateNow } from '../pwa.js';
 import { h, reset } from '../dom.js';
 
 export const titleKey = 'hubs.extras.settings';
@@ -77,6 +78,9 @@ export async function render(container, ctx) {
 
     // Protect the progress: persistent storage + last backup date
     main.append(await renderProtectionSection());
+
+    // Installed build + a manual update check (the phone kept the old shell)
+    main.append(renderUpdateSection());
 
     // Licences and credits (the "about" group lives here)
     main.append(renderCreditsSection());
@@ -259,6 +263,55 @@ export async function render(container, ctx) {
     ));
 
     section.append(select);
+    return section;
+  }
+
+  function renderUpdateSection() {
+    const section = h('section', { class: 'card', 'data-role': 'update' });
+    section.append(h('h2', { text: t('settings.update.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.update.hint') }));
+
+    const versionLine = h('p', {
+      class: 'settings-hint',
+      'data-role': 'installed-version',
+      text: t('settings.update.installed', { version: t('settings.update.unknown') }),
+    });
+    section.append(versionLine);
+    installedVersion()
+      .then((version) => {
+        versionLine.textContent = t('settings.update.installed', {
+          version: version ?? t('settings.update.unknown'),
+        });
+      })
+      .catch(() => {});
+
+    const status = h('p', { class: 'settings-hint', 'data-role': 'update-status' });
+    section.append(status);
+
+    const button = h('button', {
+      type: 'button',
+      class: 'chip',
+      'data-action': 'check-update',
+      text: t('settings.update.check'),
+      onclick: async () => {
+        button.disabled = true;
+        status.textContent = t('settings.update.checking');
+        const result = await updateNow().catch(() => null);
+        if (!result) {
+          status.textContent = t('settings.update.upToDate');
+          button.disabled = false;
+          return;
+        }
+        // A new build waits: the worker takes over and the page reloads, so the
+        // message is only seen for an instant. Without one, say so.
+        status.textContent = result.updated ? t('settings.update.found') : t('settings.update.upToDate');
+        if (!result.updated) button.disabled = false;
+        versionLine.textContent = t('settings.update.installed', {
+          version: result.installed ?? t('settings.update.unknown'),
+        });
+      },
+    });
+    section.append(button);
     return section;
   }
 

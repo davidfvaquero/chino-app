@@ -80,7 +80,17 @@ export const MENU = { areas: AREAS, groups: GROUPS };
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here because that file is frozen). One line per area. */
-const EMBLEMS = { plan: '计', exam: '考', typing: '打', dialogues: '话', 'hsk-lists': '词' };
+const EMBLEMS = {
+  plan: '计',
+  exam: '考',
+  typing: '打',
+  dialogues: '话',
+  'hsk-lists': '词',
+  // Areas added after styles.css was frozen: without a `content` the card had
+  // no emblem and sat lower/emptier than its neighbours.
+  'tone-trainer': '声',
+  palabra: '拆',
+};
 let emblemsAdded = false;
 function addEmblems() {
   if (emblemsAdded || typeof document === 'undefined') return;
