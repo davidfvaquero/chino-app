@@ -11,7 +11,7 @@
     "modeEarHint": "No hanzi and no pinyin until you answer: ears and the tone columns only.",
     "dictionaryNote": "The right answer is the dictionary tone of every syllable. When the spoken word changes tone (一, 不, two 3rd tones) we tell you after you answer.",
     "playAudio": "Listen",
-    "audioCredit": "Audio from Kokoro-82M (Apache 2.0)",
+    "audioCredit": "Audio from Azure AI Speech (Microsoft)",
     "viewCredits": "View credits",
     "chooseTones": "Pick one tone in every column.",
     "chooseTonesEar": "Listen and pick one tone in every column.",

@@ -283,16 +283,17 @@ def rebuild_index(mod) -> dict[str, str]:
 
 
 def control_check(mod, key: str, url: str) -> int:
-    """Compare each control word with its homophone reference.
+    """Measure each control word against both candidate readings.
 
     A word the app ships is measured on the real file in `public/audio`; a word
     that is not in the index (the app never says it on its own) is synthesised
-    on the fly, so the list still tells us how Azure reads it.
+    on the fly, so the list still tells us how Azure reads it. The intended
+    reading (`ref`) and the rival one (`other`) are synthesised as homophones:
+    whichever correlates better is the reading the shipped clip actually has.
     """
     control = json.loads(CONTROL_PATH.read_text(encoding="utf-8"))["words"]
     index = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
-    bad = 0
-    measured = 0
+    bad = measured = 0
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         for word, entry in control.items():
@@ -307,16 +308,30 @@ def control_check(mod, key: str, url: str) -> int:
                 source = tmp / "word.mp3"
                 source.write_bytes(synth(ssml(word, VOICES["a"], entry), key, url))
                 time.sleep(PAUSE)
-            ref_path = tmp / "ref.mp3"
-            ref_path.write_bytes(synth(ssml(ref, VOICES["a"], {}), key, url))
-            score = similarity(pcm(source), pcm(ref_path))
-            ok = score >= 0.9
+            samples = pcm(source)
+            scores = {}
+            for field in ("ref", "other"):
+                candidate = entry.get(field)
+                if not candidate:
+                    continue
+                ref_path = tmp / f"{field}.mp3"
+                ref_path.write_bytes(synth(ssml(candidate, VOICES["a"], {}), key, url))
+                scores[field] = similarity(samples, pcm(ref_path))
+                time.sleep(PAUSE)
             measured += 1
-            bad += 0 if ok else 1
+            want = scores.get("ref", -1.0)
+            rival = scores.get("other")
+            if rival is None:
+                verdict = "ok" if want >= 0.9 else "DUDA"
+            elif want >= rival:
+                verdict = "ok" if want - rival >= 0.15 or want >= 0.9 else "DUDA"
+            else:
+                verdict = "MAL"
+            bad += 1 if verdict == "MAL" else 0
+            detail = " ".join(f"{k}={v:+.2f}" for k, v in scores.items())
             where = "index" if name else "suelta"
-            print(f"{word:<6} {entry['pinyin']:<26} ref={ref:<6} corr={score:+.2f} {'ok' if ok else 'MAL'} ({where})")
-            time.sleep(PAUSE)
-    print(f"\n{len(control)} palabras de control, {measured} medidas, {bad} con lectura distinta de la esperada")
+            print(f"{word:<6} {entry['pinyin']:<26} {detail:<22} {verdict:<5} ({where})")
+    print(f"\n{len(control)} palabras de control, {measured} medidas, {bad} leidas al reves")
     return 1 if bad else 0
 
 

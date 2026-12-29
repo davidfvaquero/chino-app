@@ -316,7 +316,7 @@ test('el crédito del audio está al pie de la tarjeta en los dos modos, antes y
       const credit = () => {
         const node = container.querySelector('.tt-credit');
         assert.ok(node, `credit line (${mode})`);
-        assert.ok(node.textContent.includes('Kokoro-82M'), `names the audio source (${mode})`);
+        assert.ok(node.textContent.includes('Azure AI Speech'), `names the audio source (${mode})`);
         const link = node.descendants().find((child) => child.tagName === 'a');
         assert.ok(link, `credit link (${mode})`);
         assert.equal(link.getAttribute('href'), 'CREDITS.md');

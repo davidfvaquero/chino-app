@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Generate the app's own Mandarin audio files (Kokoro-82M v1.1-zh, Apache-2.0).
 
+OBSOLETE — do not run this. The shipped audio is generated with Azure AI Speech
+by `scripts/build-audio-azure.py` (see docs/AUDIO.md and docs/AUDIO-AZURE.md);
+none of the Kokoro audio is shipped any more. The script stays because the Azure
+generator imports `collect_texts`, `collect_variant_texts`, `spoken`,
+`file_name`, `index_key` and `build_index` from it, so the text collection and
+the naming/index rules have a single source. Running it would overwrite the
+Azure files under the same names.
+
 Why: the PWA used to fall back to the browser's `speechSynthesis`, whose Chinese
 voice changes on every device. This script bakes one neural voice into small
 files shipped with the app (see docs/AUDIO.md and CREDITS.md).
