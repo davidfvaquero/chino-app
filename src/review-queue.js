@@ -52,7 +52,6 @@ export function relearnGap(id) {
 
 const byDueThenId = (a, b) =>
   (a.due ?? 0) - (b.due ?? 0)
-  || (Number(a.ankiOrder ?? 0) - Number(b.ankiOrder ?? 0))
   || String(a.id ?? '').localeCompare(String(b.id ?? ''));
 
 /**

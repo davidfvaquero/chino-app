@@ -15,18 +15,15 @@
       "plan": "Plan de 30 días",
       "exam": "Examen de práctica",
       "typing": "Práctica de escritura",
-      "anki": "Mazos de Anki",
       "descriptions": {
         "plan": "Un camino día a día por el HSK 1",
         "exam": "20 preguntas por nivel, con puntuación",
-        "typing": "Escribe el pinyin y compruébalo letra a letra",
-        "anki": "Importa tus mazos de Anki"
+        "typing": "Escribe el pinyin y compruébalo letra a letra"
       }
     },
     "extras": {
       "groups": {
         "account": "Mi cuenta y datos",
-        "anki": "Anki",
         "tools": "Herramientas",
         "about": "Ayuda y acerca de"
       },
@@ -37,14 +34,12 @@
       "draw": "Dibujar un carácter",
       "pronounce": "Práctica de pronunciación",
       "worksheet": "Cuaderno de caligrafía",
-      "anki": "Mazos de Anki",
       "account": "Cuenta y sincronización",
       "descriptions": {
         "stats": "Resumen, calendario, logros y perfil en una pantalla",
         "progress": "Tu calendario de estudio, semana a semana",
         "achievements": "Lo que ya has desbloqueado",
         "worksheet": "Hoja imprimible con cuadrícula",
-        "anki": "Pasa tus tarjetas de ida y vuelta a Anki",
         "account": "Sincronización opcional entre tus dispositivos"
       }
     }

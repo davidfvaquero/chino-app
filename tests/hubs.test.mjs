@@ -26,7 +26,7 @@ const HUBS = {
 /** Areas a past task connected (they used to be reachable by route only). */
 const NEW_AREAS = {
   learn: ['plan', 'exam', 'typing'],
-  extras: ['worksheet', 'anki', 'account'],
+  extras: ['worksheet', 'account'],
 };
 const MAX_DESCRIPTION = 80;
 /** Tiles per block; `start` and (on Learn) `practice` hold five. */

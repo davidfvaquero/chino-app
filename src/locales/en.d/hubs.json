@@ -15,18 +15,15 @@
       "plan": "30-day plan",
       "exam": "Practice exam",
       "typing": "Typing practice",
-      "anki": "Anki decks",
       "descriptions": {
         "plan": "A day-by-day path through HSK 1",
         "exam": "20 questions per level, with a score",
-        "typing": "Type pinyin and check it letter by letter",
-        "anki": "Import your Anki decks"
+        "typing": "Type pinyin and check it letter by letter"
       }
     },
     "extras": {
       "groups": {
         "account": "My account and data",
-        "anki": "Anki",
         "tools": "Tools",
         "about": "Help and about"
       },
@@ -37,14 +34,12 @@
       "draw": "Draw a character",
       "pronounce": "Pronunciation practice",
       "worksheet": "Worksheet",
-      "anki": "Anki decks",
       "account": "Account & sync",
       "descriptions": {
         "stats": "Summary, calendar, achievements and profile in one screen",
         "progress": "Your study calendar, week by week",
         "achievements": "What you have unlocked so far",
         "worksheet": "Printable stroke-order grid",
-        "anki": "Move your cards in and out of Anki",
         "account": "Optional sync between your devices"
       }
     }

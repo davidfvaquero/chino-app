@@ -51,10 +51,9 @@ export const AREAS = [
   ['area-pronounce', '#/extras/pronounce'],
   ['area-settings', '#/extras/settings'],
   ['area-backup', '#/extras/backup'],
-  // New screens (t_ca3458fa): Anki, account, worksheet, plan,
-  // exam, typing and the newer games — own route even before the hub lists them.
+  // New screens (t_ca3458fa): account, worksheet, plan, exam, typing and the
+  // newer games — own route even before the hub lists them.
   ['area-worksheet', '#/extras/worksheet'],
-  ['area-anki', '#/extras/anki'],
   ['area-account', '#/extras/account'],
   ['area-plan', '#/learn/plan'],
   ['area-exam', '#/learn/exam'],

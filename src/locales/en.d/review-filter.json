@@ -11,7 +11,6 @@
       "strokes-sheet": "Strokes sheets ({count})",
       "sentences": "Sentences ({count})",
       "dictation": "Dictation ({count})",
-      "anki": "Anki ({count})",
       "unknown": "Other ({count})"
     },
     "empty": {

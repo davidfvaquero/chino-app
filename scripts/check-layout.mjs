@@ -102,7 +102,6 @@ const ROUTES = [
   { name: 'learn/radicals', hash: '#/learn/radicals', optional: true, cards: [] },
   // New screens (t_ca3458fa): reachable by their own route.
   { name: 'extras/worksheet', hash: '#/extras/worksheet', optional: true, cards: [] },
-  { name: 'extras/anki', hash: '#/extras/anki', optional: true, cards: [] },
   { name: 'extras/account', hash: '#/extras/account', optional: true, cards: [] },
   { name: 'learn/plan', hash: '#/learn/plan', optional: true, cards: [] },
   { name: 'learn/exam', hash: '#/learn/exam', optional: true, cards: [] },

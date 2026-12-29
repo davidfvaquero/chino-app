@@ -31,9 +31,11 @@ test('resolveTab and resolveKind fall back to the first option', async () => {
 
 /* --------------------------------------------------------------- redirects */
 
-test('old statistics routes redirect to the matching Progress tab', async () => {
+test('retired routes redirect (statistics to the matching tab, Anki to Más)', async () => {
   const { REDIRECTS, render } = await import('../src/screens/extras.js');
   assert.deepEqual(REDIRECTS, {
+    // The Anki integration is gone: its old link lands on the Más menu.
+    anki: 'extras',
     profile: 'extras/stats?tab=profile',
     progress: 'extras/stats?tab=calendar',
     achievements: 'extras/stats?tab=achievements',

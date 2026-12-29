@@ -1,6 +1,6 @@
 /**
  * «Añadida» en el Diccionario pregunta con LA MISMA identidad que el botón
- * escribe (hallazgo N6 de la revisión thermo de Anki, ronda 4).
+ * escribe (hallazgo N6 de la revisión thermo, ronda 4).
  *
  * Antes la fila preguntaba `added.has(entry)` con el resultado de la búsqueda
  * (`toResult`: `pinyinTone`/`pinyinNum`), pero la regla de identidad solo lee

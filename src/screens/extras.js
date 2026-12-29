@@ -29,7 +29,6 @@ const AREAS = [
   'settings',
   'backup',
   'worksheet',
-  'anki',
   'account',
 ];
 
@@ -41,6 +40,8 @@ const load = (area) => import(`../extras/${area}.js`);
  * old URLs stay valid but send you to the matching tab.
  */
 export const REDIRECTS = {
+  // Anki integration was removed (David, 29-12): old links land on the menu.
+  anki: 'extras',
   profile: 'extras/stats?tab=profile',
   progress: 'extras/stats?tab=calendar',
   achievements: 'extras/stats?tab=achievements',
@@ -50,9 +51,6 @@ export const REDIRECTS = {
  *  routes (REDIRECTS) stay in AREAS so the hub still accepts and redirects them. */
 const GROUPS = [
   { key: 'account', areas: ['stats', 'account', 'backup'] },
-  // Anki gets its own visible block: inside «tools» it was the fifth tile and
-  // folded behind <details>, so nobody found «Mazos de Anki» (David, 29-12).
-  { key: 'anki', areas: ['anki'] },
   { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet'] },
   { key: 'about', areas: ['settings'] },
 ];
@@ -62,7 +60,7 @@ export const MENU = { areas: AREAS, groups: GROUPS };
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here). One line per area. */
-const EMBLEMS = { worksheet: '纸', anki: '卡', account: '云', progress: '进', achievements: '奖' };
+const EMBLEMS = { worksheet: '纸', account: '云', progress: '进', achievements: '奖' };
 let emblemsAdded = false;
 function addEmblems() {
   if (emblemsAdded || typeof document === 'undefined') return;

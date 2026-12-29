@@ -288,7 +288,7 @@ test('one reading, two spellings: the HSK list and the dictionary are the same w
   );
   assert.equal((await both.listCards()).length, 1);
 
-  // addMany (the door the TSV import and Anki use) says the same.
+  // addMany (the door the TSV import uses) says the same.
   const many = createDeck(createStorage(memoryDriver()));
   const { results, createdCards } = await many.addMany([hsk, dict]);
   assert.deepEqual(results.map((result) => result.created), [true, false]);

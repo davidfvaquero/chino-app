@@ -47,7 +47,6 @@
     "emptyTitle": "All caught up",
     "emptyBody": "Nothing to review right now. Great job!",
     "emptyAction": "Learn something new",
-    "goLearn": "Go to Learn",
-    "ankiImport": "Import an Anki deck"
+    "goLearn": "Go to Learn"
   }
 }

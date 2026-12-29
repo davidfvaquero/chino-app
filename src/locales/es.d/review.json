@@ -47,7 +47,6 @@
     "emptyTitle": "Todo al día",
     "emptyBody": "No hay nada que repasar ahora. ¡Bien hecho!",
     "emptyAction": "Aprender algo nuevo",
-    "goLearn": "Ir a Aprender",
-    "ankiImport": "Importar mazo de Anki"
+    "goLearn": "Ir a Aprender"
   }
 }

@@ -38,12 +38,6 @@
       "success": "Copia guardada.",
       "error": "No se pudo guardar la copia. Prueba en Más › Copia de seguridad."
     },
-    "anki": {
-      "title": "Importa tus mazos de Anki",
-      "body": "Trae los mazos que ya estudias: elige un archivo .apkg y sus tarjetas entran en tu repaso.",
-      "action": "Importar mazo de Anki",
-      "hide": "Ocultar esta tarjeta"
-    },
     "review": {
       "title": "Repaso",
       "due": "{n} tarjetas pendientes",

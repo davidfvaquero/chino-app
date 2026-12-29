@@ -29,8 +29,7 @@ test('I1: the CSP only runs same-origin scripts (no chat CDN) and any https host
 
   const scriptSrc = directive('script-src');
   // No third-party script may run. `wasm-unsafe-eval` is the minimum Chrome
-  // needs to compile the vendored sql.js WebAssembly used by the Anki reader
-  // (src/anki/sqlite.js); it does not allow remote scripts.
+  // needs for the on-device chat's WebAssembly; it does not allow remote scripts.
   assert.equal(scriptSrc, "'self' 'wasm-unsafe-eval'", `script-src is same-origin with wasm (got "${scriptSrc}")`);
   assert.ok(!scriptSrc.includes('jsdelivr'), `script-src does not allow jsDelivr (got "${scriptSrc}")`);
 
