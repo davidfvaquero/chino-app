@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ES = path.join(ROOT, 'public', 'data', 'es', 'sentences');
+const EXAMPLES = path.join(ROOT, 'public', 'data', 'examples');
 
 // Words that occur in everyday English but are not Spanish words.
 export const ENGLISH_WORDS = new Set([
@@ -99,13 +100,55 @@ export function findEnglish(shardsDir = ES) {
   return bad;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const bad = findEnglish();
-  if (process.argv.includes('--json')) {
-    console.log(JSON.stringify(bad, null, 2));
-  } else {
-    console.log(`${bad.length} sentences look English`);
-    for (const b of bad.slice(0, 50)) console.log(b.id, b.zh, '=', b.en, `[${b.hits.join(',')}]`);
+/**
+ * Dictionary example sentences (public/data/examples) whose Spanish field is
+ * missing, identical to the English original, or still looks English. Same
+ * detector, one entry per example, with the word it illustrates.
+ *
+ * @param {string} [dir] examples data dir (index.json + shards/)
+ * @returns {Array<{id:number, word:string, zh:string, en:string, es?:string,
+ *   reason:'missing'|'same-as-en'|'english', hits?:string[]}>}
+ */
+export function findExamplesWithoutSpanish(dir = EXAMPLES) {
+  const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+  const bad = [];
+  for (const s of index.shardFiles) {
+    const bucket = JSON.parse(fs.readFileSync(path.join(dir, s.file), 'utf8'));
+    for (const [word, list] of Object.entries(bucket)) {
+      for (const e of Array.isArray(list) ? list : []) {
+        const es = typeof e.es === 'string' ? e.es.trim() : '';
+        const en = typeof e.en === 'string' ? e.en.trim() : '';
+        if (!es) { bad.push({ id: e.id, word, zh: e.zh, en, reason: 'missing' }); continue; }
+        if (es === en) { bad.push({ id: e.id, word, zh: e.zh, en, es, reason: 'same-as-en' }); continue; }
+        const hits = englishHits(es);
+        if (hits.length) bad.push({ id: e.id, word, zh: e.zh, en, es, reason: 'english', hits });
+      }
+    }
   }
-  process.exitCode = bad.length ? 1 : 0;
+  return bad;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes('--examples')) {
+    const bad = findExamplesWithoutSpanish();
+    const byReason = {};
+    for (const b of bad) byReason[b.reason] = (byReason[b.reason] || 0) + 1;
+    if (process.argv.includes('--json')) console.log(JSON.stringify(bad, null, 2));
+    else {
+      console.log(`${bad.length} dictionary examples have no real Spanish translation`, byReason);
+      for (const b of bad.slice(0, 50)) {
+        console.log(b.id, b.word, b.zh, '=', b.es ?? b.en, `[${b.reason}${b.hits ? ':' + b.hits.join(',') : ''}]`);
+      }
+    }
+    process.exitCode = bad.length ? 1 : 0;
+  } else {
+    const bad = findEnglish();
+    if (process.argv.includes('--json')) {
+      console.log(JSON.stringify(bad, null, 2));
+    } else {
+      console.log(`${bad.length} sentences look English`);
+      for (const b of bad.slice(0, 50)) console.log(b.id, b.zh, '=', b.en, `[${b.hits.join(',')}]`);
+    }
+    process.exitCode = bad.length ? 1 : 0;
+  }
 }

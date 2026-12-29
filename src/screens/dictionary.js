@@ -22,6 +22,7 @@ import { href } from '../router.js';
 import { search, distinctDefs, examplesFor, highlightWord, exampleTranslation } from '../dictionary.js';
 import { addPhrase, addToReview, listCards, cardId, MAX_NEW_PHRASES_PER_DAY } from '../srs.js';
 import { speak, isTtsAvailable } from '../audio.js';
+import { hasSpanishTranslation } from '../phrase.js';
 import { pinyinHtml } from '../tone.js';
 import { fetchData } from '../data-url.js';
 import storage from '../storage.js';
@@ -52,6 +53,7 @@ const CSS = `
 .dict-example-hit { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .dict-example-pinyin { margin: 0; color: var(--ink-soft); }
 .dict-example-tr { margin: 0; color: var(--ink-soft); line-height: 1.4; }
+.dict-example-lang { margin-inline-end: 0.25rem; font-size: var(--fs-sm); }
 .dict-example-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.15rem; }
 .dict-examples-attribution { margin: 0.5rem 0 0; }
 `;
@@ -228,83 +230,6 @@ export async function render(container, ctx = {}) {
     status.hidden = !key;
   };
 
-  /** One example sentence: highlighted zh, pinyin, translation, audio, add. */
-  function exampleItem(sentence, word) {
-    const zh = h(
-      'p',
-      { class: 'dict-example-zh', lang: 'zh-Hans' },
-      ...highlightWord(sentence.zh, word).map((part) =>
-        part.hit
-          ? h('strong', { class: 'dict-example-hit', text: part.text })
-          : document.createTextNode(part.text),
-      ),
-    );
-
-    const actions = [];
-    // No browser voice for Chinese -> no audio button (and never an error).
-    if (isTtsAvailable()) {
-      const audio = h('button', {
-        type: 'button',
-        class: 'btn ghost sm',
-        text: t('dict.audio'),
-        'aria-label': t('dict.exampleAudioFor', { zh: sentence.zh }),
-        onclick: async () => {
-          const result = await speak(sentence.zh);
-          if (!result.ok) audio.remove(); // a missing voice/file hides it, silently
-        },
-      });
-      actions.push(audio);
-    }
-    actions.push(
-      h('button', {
-        type: 'button',
-        class: 'btn sm',
-        text: t('phrase.save'),
-        'aria-label': t('phrase.saveFor', { hanzi: sentence.zh }),
-        onclick: async (event) => {
-          const button = event.currentTarget;
-          button.disabled = true;
-          try {
-            // A phrase card (kind 'phrase'): hanzi + pinyin + translation, and
-            // the 10-a-day sentence cap shared with Leer and Diálogos. `ex`
-            // keeps the id out of the dictionary entry id space (both are
-            // small integers).
-            const result = await addPhrase({
-              id: `ex${sentence.id}`,
-              hanzi: sentence.zh,
-              pinyin: sentence.pinyin,
-              english: sentence.en,
-              meaningEs: getLocale() === 'es' ? [exampleTranslation(sentence, getLocale())] : [],
-              source: 'sentences',
-            });
-            if (result.limited) {
-              button.disabled = false;
-              setStatus('phrase.limit', { max: MAX_NEW_PHRASES_PER_DAY });
-              return;
-            }
-            button.textContent = t('dict.added');
-            setStatus(result.created ? 'dict.addedToReview' : 'dict.exampleAlreadyInReview', {
-              hanzi: sentence.zh,
-            });
-          } catch (err) {
-            console.error('dictionary: add example to review failed', err);
-            button.disabled = false;
-            setStatus('dict.addError');
-          }
-        },
-      }),
-    );
-
-    return h(
-      'li',
-      { class: 'dict-example' },
-      zh,
-      h('p', { class: 'dict-example-pinyin', html: pinyinHtml(sentence.pinyin) }),
-      h('p', { class: 'dict-example-tr', text: exampleTranslation(sentence, getLocale()) }),
-      h('div', { class: 'dict-example-actions' }, ...actions),
-    );
-  }
-
   /**
    * The per-word "Examples" disclosure. The shard is fetched on first open only
    * (never on search), shows "Cargando…", and degrades to "Sin ejemplos" on an
@@ -329,7 +254,7 @@ export async function render(container, ctx = {}) {
         return;
       }
       body.replaceChildren(
-        h('ul', { class: 'dict-examples-list' }, ...list.map((s) => exampleItem(s, word))),
+        h('ul', { class: 'dict-examples-list' }, ...list.map((s) => exampleItem(s, word, setStatus))),
         h(
           'p',
           { class: 'hint dict-examples-attribution' },
@@ -699,3 +624,103 @@ export async function render(container, ctx = {}) {
     clearTimeout(state.timer);
   };
 }
+
+/**
+ * One example sentence: highlighted zh, pinyin, translation, audio, and the
+ * «Guardar frase» button. Exported (not nested in render) so a test can render
+ * one row without a browser and check the Spanish rule.
+ *
+ * The rule (REVIEW §5): with the app in Spanish, an example whose `es` is
+ * missing or is just the English original is shown marked «en inglés», and no
+ * «Guardar frase» is offered — otherwise the card would store English as its
+ * Spanish side.
+ *
+ * @param {{id:number, zh:string, pinyin:string, en:string, es?:string}} sentence
+ * @param {string} word the dictionary word the example illustrates
+ * @param {(key:string, params?:object)=>void} [setStatus] screen status line
+ */
+export function exampleItem(sentence, word, setStatus = () => {}) {
+  const zh = h(
+    'p',
+    { class: 'dict-example-zh', lang: 'zh-Hans' },
+    ...highlightWord(sentence.zh, word).map((part) =>
+      part.hit
+        ? h('strong', { class: 'dict-example-hit', text: part.text })
+        : document.createTextNode(part.text),
+    ),
+  );
+
+  const markEnglish = getLocale() === 'es' && !hasSpanishTranslation(sentence);
+
+  const actions = [];
+  // No browser voice for Chinese -> no audio button (and never an error).
+  if (isTtsAvailable()) {
+    const audio = h('button', {
+      type: 'button',
+      class: 'btn ghost sm',
+      text: t('dict.audio'),
+      'aria-label': t('dict.exampleAudioFor', { zh: sentence.zh }),
+      onclick: async () => {
+        const result = await speak(sentence.zh);
+        if (!result.ok) audio.remove(); // a missing voice/file hides it, silently
+      },
+    });
+    actions.push(audio);
+  }
+  if (!markEnglish) {
+    actions.push(
+      h('button', {
+        type: 'button',
+        class: 'btn sm',
+        text: t('phrase.save'),
+        'aria-label': t('phrase.saveFor', { hanzi: sentence.zh }),
+        onclick: async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            // A phrase card (kind 'phrase'): hanzi + pinyin + translation, and
+            // the 10-a-day sentence cap shared with Leer and Diálogos. `ex`
+            // keeps the id out of the dictionary entry id space (both are
+            // small integers).
+            const result = await addPhrase({
+              id: `ex${sentence.id}`,
+              hanzi: sentence.zh,
+              pinyin: sentence.pinyin,
+              english: sentence.en,
+              meaningEs: getLocale() === 'es' ? [exampleTranslation(sentence, getLocale())] : [],
+              source: 'sentences',
+            });
+            if (result.limited) {
+              button.disabled = false;
+              setStatus('phrase.limit', { max: MAX_NEW_PHRASES_PER_DAY });
+              return;
+            }
+            button.textContent = t('dict.added');
+            setStatus(result.created ? 'dict.addedToReview' : 'dict.exampleAlreadyInReview', {
+              hanzi: sentence.zh,
+            });
+          } catch (err) {
+            console.error('dictionary: add example to review failed', err);
+            button.disabled = false;
+            setStatus('dict.addError');
+          }
+        },
+      }),
+    );
+  }
+
+  return h(
+    'li',
+    { class: 'dict-example', 'data-spanish': markEnglish ? 'false' : 'true' },
+    zh,
+    h('p', { class: 'dict-example-pinyin', html: pinyinHtml(sentence.pinyin) }),
+    h(
+      'p',
+      { class: 'dict-example-tr', lang: markEnglish ? 'en' : undefined },
+      ...(markEnglish ? [h('span', { class: 'pill dict-example-lang', text: t('phrase.englishOnly') }), ' '] : []),
+      exampleTranslation(sentence, getLocale()),
+    ),
+    h('div', { class: 'dict-example-actions' }, ...actions),
+  );
+}
+

@@ -33,6 +33,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { buildTradSimpMap, toSimplified } from './lib/trad-simp.mjs';
+import { englishHits } from './check-sentences-es.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'public', 'data');
@@ -60,8 +61,20 @@ const CAND_PER_WORD = 12;     // candidate sentences scored per word (bounded me
 const SHARDS = 64;            // word -> shard by hash
 const MAX_SHARD_BYTES = 150 * 1024;
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
-const TARGET_TOTAL_BYTES = Math.floor(MAX_TOTAL_BYTES * 0.94); // keep headroom under the cap
+// Keep headroom under the hard cap but leave room for the manual Spanish
+// translations (scripts/examples-es-overrides.json): at 94 % the extra `es`
+// text pushed the last ~50 words out of the set, dropping their examples.
+const TARGET_TOTAL_BYTES = Math.floor(MAX_TOTAL_BYTES * 0.98);
 const MAX_WORD_LEN = 8;       // longest dictionary word considered for segmentation
+
+// Manual Spanish translations, id -> Spanish text (same idea as
+// scripts/sentences-es-overrides.json). Tatoeba has no Spanish link for every
+// Chinese sentence, so the rest of the examples only carried the English
+// original and the Spanish UI showed it as if it were Spanish (REVIEW §5,
+// finding of luna in step 11). These take precedence over the Tatoeba lookup;
+// an id that is not among the sentences kept is an error, so the file cannot
+// silently rot.
+const ES_OVERRIDES = path.join(ROOT, 'scripts', 'examples-es-overrides.json');
 
 // Simple reject list: if a sentence contains one of these, drop it. Kept short
 // and conservative so normal words are never lost.
@@ -466,6 +479,9 @@ async function main() {
   };
 
   // ---- pass 3: rank candidates per word, keep up to MAX_PER_WORD ------------
+  const overrides = fs.existsSync(ES_OVERRIDES) ? JSON.parse(fs.readFileSync(ES_OVERRIDES, 'utf8')) : {};
+  const usedOverrides = new Set();
+  let nOverride = 0;
   const entriesByWord = new Map(); // word -> [{id, zh, pinyin, en, es?}]
   for (const [word, ids] of wordIndex) {
     const cands = [];
@@ -518,6 +534,25 @@ async function main() {
   }
   log(`examples: keeping ${keptWords.length}/${words.length} words (~${(total / 1048576).toFixed(2)}MB)`);
 
+  // ---- manual Spanish overlay (after the cap, so it never evicts a word) ----
+  for (const w of keptWords) {
+    for (const entry of entriesByWord.get(w)) {
+      const manual = overrides[String(entry.id)];
+      if (!manual) continue;
+      usedOverrides.add(String(entry.id));
+      nOverride++;
+      entry.es = manual;
+    }
+  }
+  const unusedOverrides = Object.keys(overrides).filter((id) => !usedOverrides.has(id));
+  if (unusedOverrides.length) {
+    throw new Error(
+      `examples-es-overrides: ${unusedOverrides.length} id(s) are not among the kept examples: ` +
+      unusedOverrides.slice(0, 10).join(', '),
+    );
+  }
+  log(`examples: ${nOverride} manual Spanish translations applied`);
+
   // ---- shard and write -----------------------------------------------------
   const buckets = Array.from({ length: SHARDS }, () => ({}));
   for (const w of keptWords) buckets[shardOf(w, SHARDS)][w] = entriesByWord.get(w);
@@ -548,7 +583,8 @@ async function main() {
       'sentences (5-25 chars) that contain the word as a WORD (greedy longest-match ' +
       'segmentation against CC-CEDICT). Pinyin generated from CC-CEDICT. `id` is the Tatoeba ' +
       'sentence id (attribution); `en` is required, `es` is the free Spanish translation when ' +
-      'one is linked. Not precached by the service worker: loaded on demand.',
+      'one is linked. Manual translations in scripts/examples-es-overrides.json take precedence ' +
+      'when Tatoeba has no Spanish link. Not precached by the service worker: loaded on demand.',
     words: keptWords.length,
     sentences: keptWords.reduce((s, w) => s + entriesByWord.get(w).length, 0),
     shards: SHARDS,

@@ -2,6 +2,7 @@
   "phrase": {
     "save": "Save sentence",
     "saveFor": "Save sentence: {hanzi}",
+    "englishOnly": "in English",
     "saved": "Sentence saved",
     "alreadySaved": "Already saved",
     "limit": "You already saved {max} sentences today. Come back tomorrow.",

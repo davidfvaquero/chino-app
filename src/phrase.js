@@ -37,6 +37,20 @@ function ensureStyles(doc = globalThis.document) {
 const asDefs = (value) =>
   (Array.isArray(value) ? value : [value]).map((v) => String(v ?? '').trim()).filter(Boolean);
 
+/**
+ * True when a Tatoeba-style example carries a real Spanish translation: the
+ * `es` field exists, is not blank, and is not just a copy of the English
+ * original. The Spanish UI must not pass English off as Spanish (REVIEW §5),
+ * so the dictionary marks these and hides «Guardar frase».
+ */
+export function hasSpanishTranslation(sentence) {
+  const s = sentence ?? {};
+  const es = typeof s.es === 'string' ? s.es.trim() : '';
+  if (!es) return false;
+  const en = typeof s.en === 'string' ? s.en.trim() : '';
+  return es !== en;
+}
+
 /** Entry shape `srs.addPhrase()` expects. `translation` = es/en gloss(es). */
 export function phraseEntry({ hanzi, pinyin = '', translation = [], source = 'reading', sourceDetail = null, unknownWord = null } = {}) {
   const defs = asDefs(translation);
@@ -75,6 +89,12 @@ export function phraseSaveControl(line = {}, { source = 'reading', sourceDetail 
   const hanzi = String(line.hanzi ?? '');
   const pinyin = String(line.pinyin ?? '');
   const translation = asDefs(line.translation ?? line.english ?? []);
+
+  // Safety net for a line with no Spanish translation: never save a card whose
+  // "Spanish" side is the English original, and say why on screen.
+  if (getLocale() === 'es' && !translation.length) {
+    return h('div', { class: 'phrase-save' }, h('p', { class: 'hint phrase-no-es', text: t('phrase.englishOnly') }));
+  }
 
   const status = h('p', { class: 'hint phrase-status', hidden: true });
   const words = h('div', { class: 'phrase-words', hidden: true });

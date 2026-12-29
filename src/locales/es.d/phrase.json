@@ -2,6 +2,7 @@
   "phrase": {
     "save": "Guardar frase",
     "saveFor": "Guardar frase: {hanzi}",
+    "englishOnly": "en inglés",
     "saved": "Frase guardada",
     "alreadySaved": "Ya estaba guardada",
     "limit": "Ya guardaste {max} frases hoy. Vuelve mañana.",
