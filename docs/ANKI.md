@@ -127,3 +127,6 @@ for the importer to interpret.
 - ZIP64 is not supported (Anki packages are far below 4 GB); it fails cleanly.
 - 5.000 notes read in **< 3 s** in Node (`tests/anki-package.test.mjs`), and the
   entries are read one at a time so a `File` is never copied whole into memory.
+- An import reads and stores media **one file at a time** (only the file being
+  written is in memory); the files already stored are put back if the import is
+  cancelled or fails.
