@@ -74,20 +74,24 @@ export function msOfDay(day, crtMs, rolloverHour = ROLLOVER_HOUR) {
 }
 
 /**
- * Review-time encoding shared by the exporter and the importers. Exported
- * revlog ids are `ms * 1000 + n` (n < 1000 disambiguates reviews that landed
- * in the same millisecond), so the id carries the real epoch ms unshifted
- * while staying unique. Plain Anki ids (epoch ms) are read as they are.
+ * Review-time encoding shared by the exporter and the importers.
+ *
+ * Anki's `revlog.id` is epoch MILLISECONDS, so that is what we write: the id
+ * carries the real instant in the standard unit and Anki reads it as-is. Two
+ * reviews that land in the same millisecond get the minimum one-millisecond
+ * shift (`n`), which keeps the PRIMARY KEY unique without changing the unit.
+ * Packages written by older versions of this app used `ms * 1000 + n`; those
+ * ids (>= 1e14) are still read back as milliseconds.
  */
 export function revlogIdFor(ms, n = 0) {
-  return Math.round(Number(ms)) * 1000 + (Math.max(0, Number(n) || 0) % 1000);
+  return Math.round(Number(ms)) + Math.max(0, Number(n) || 0);
 }
 
 /** Epoch ms encoded in a revlog id, from either Anki or this app. */
 export function revlogTimeOf(id) {
   const value = Number(id);
   if (!Number.isFinite(value) || value <= 0) return 0;
-  if (value >= 1e14) return Math.floor(value / 1000);
+  if (value >= 1e14) return Math.floor(value / 1000); // legacy `ms * 1000 + n`
   return value > 1e11 ? value : value * 1000;
 }
 

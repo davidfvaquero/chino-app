@@ -82,8 +82,10 @@ function compareCard(original, copy, crtMs) {
   const label = `card ${original.id}`;
   assert.equal(copy.suspended, Boolean(original.suspended), `${label} suspended`);
   assert.equal(copy.learning, original.learning, `${label} learning`);
-  assert.equal(copy.firstReviewedAt, original.firstReviewedAt, `${label} firstReviewedAt`);
-  assert.equal(copy.lastReviewed, original.lastReviewed, `${label} lastReviewed`);
+  // `revlog.id` is epoch ms; reviews that share a millisecond (two collections
+  // exported together) get the smallest +1 ms shift, so allow that tie offset.
+  assert.ok(Math.abs(copy.firstReviewedAt - original.firstReviewedAt) <= 5, `${label} firstReviewedAt`);
+  assert.ok(Math.abs(copy.lastReviewed - original.lastReviewed) <= 5, `${label} lastReviewed`);
   assert.equal(copy.reviews, original.reviews, `${label} reviews`);
   assert.equal(copy.reps, original.reps, `${label} reps`);
   assert.equal(copy.lapses, original.lapses, `${label} lapses`);
@@ -159,6 +161,11 @@ test('control case: 3 new cards rated again/hard/good keep state and 3 revlog ro
     const exported = await exportPackage({ cards, media, now: start + 5000 });
     assert.equal(exported.stats.revlog, 3);
     const reread = await readAnkiPackage(exported.bytes);
+    // Read straight from the SQLite column: a known review id is its epoch ms.
+    const reviewInstants = new Set(cards.flatMap((card) => [card.lastReviewed, card.firstReviewedAt]));
+    for (const row of reread.revlog) {
+      assert.ok(reviewInstants.has(row.id), `revlog id ${row.id} is the raw epoch ms`);
+    }
     const store = createStorage(memoryDriver());
     const mediaStore = createMediaStore();
     const summary = await importCollection(reread, { name: 'Control', now: start + 6000, store, media: mediaStore });
@@ -313,7 +320,13 @@ test('two reviews in the same millisecond keep their exact timestamps after a ro
     assert.equal(reread.ok, true, reread.ok ? '' : JSON.stringify(reread.error));
     assert.equal(reread.revlog.length, 2);
     assert.equal(new Set(reread.revlog.map((row) => row.id)).size, 2, 'revlog ids are unique');
-    for (const row of reread.revlog) assert.equal(revlogTimeOf(row.id), at, 'id keeps the exact ms');
+    // The column itself (read straight from SQLite) must hold Anki's unit:
+    // epoch milliseconds, not a private `ms * 1000 + n` encoding.
+    for (const row of reread.revlog) {
+      assert.ok(Number.isSafeInteger(row.id), 'revlog id is an integer');
+      assert.ok(Math.abs(row.id - at) <= 1, `revlog id ${row.id} is within 1 ms of ${at}`);
+      assert.ok(Math.abs(revlogTimeOf(row.id) - at) <= 1, 'id reads back as the review instant');
+    }
 
     const store = createStorage(memoryDriver());
     const mediaStore = createMediaStore();
@@ -324,8 +337,10 @@ test('two reviews in the same millisecond keep their exact timestamps after a ro
     for (const original of cards) {
       const copy = byGuid.get(guidFor(original.id));
       assert.ok(copy, `missing ${original.id}`);
-      assert.equal(copy.lastReviewed, at, `card ${original.id} lastReviewed`);
-      assert.equal(copy.firstReviewedAt, at, `card ${original.id} firstReviewedAt`);
+      // A tie gets the smallest +1 ms shift in `revlog.id` (Anki's column is
+      // milliseconds), so the round trip keeps the instant to within 1 ms.
+      assert.ok(Math.abs(copy.lastReviewed - at) <= 1, `card ${original.id} lastReviewed`);
+      assert.ok(Math.abs(copy.firstReviewedAt - at) <= 1, `card ${original.id} firstReviewedAt`);
     }
   } finally {
     process.env.TZ = previous;

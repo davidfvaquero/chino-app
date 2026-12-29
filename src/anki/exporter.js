@@ -14,8 +14,8 @@
  *     due in days from `col.crt`, learning timestamps, suspended (queue -1);
  *   - history: imported revlog rows plus one synthetic row per reviewed app
  *     card (from `lastReviewed`), so Anki shows a review history. Revlog ids
- *     are `ms * 1000 + n`, which keeps the real millisecond while breaking
- *     ties between reviews made in the same millisecond;
+ *     are epoch milliseconds (Anki's own unit); reviews made in the same
+ *     millisecond get the smallest +1 ms shift that keeps the id unique;
  *   - media: audio/images read from the local media store (never synced).
  *
  * Pure logic: no DOM. Persistence only through the storage API (cards) and a
@@ -303,7 +303,6 @@ async function buildDatabase(cards, collections, now) {
   // when different, first review), so lastReviewed/firstReviewedAt round-trip.
   const revlog = [];
   const seenIds = new Set();
-  const revlogCounters = new Map(); // epoch ms -> next free disambiguator
   const collectionIds = new Set(cardRows.map((row) => row.__collectionId).filter(Boolean));
   const revlogRange = new Map(); // numeric card id -> { min, max } (epoch ms)
   const trackRange = (cid, at) => {
@@ -312,25 +311,13 @@ async function buildDatabase(cards, collections, now) {
     if (at > range.max) range.max = at;
     revlogRange.set(cid, range);
   };
-  // The id encodes the real epoch ms (`ms * 1000 + n`); only `n` breaks ties,
-  // so two reviews in the same millisecond keep their exact timestamp.
+  // `revlog.id` is epoch ms (Anki's own unit). Ties inside one millisecond get
+  // the smallest free +1 ms shift, so the id stays unique and keeps its
+  // standard meaning; nothing here re-scales the timestamp.
   const revlogId = (ms) => {
-    let n = revlogCounters.get(ms) ?? 0;
-    for (; n < 1000; n += 1) {
-      const id = revlogIdFor(ms, n);
-      if (!seenIds.has(id)) {
-        revlogCounters.set(ms, n + 1);
-        seenIds.add(id);
-        return id;
-      }
-    }
-    // 1000 reviews in one millisecond: move to the next free millisecond.
-    let fallback = ms;
-    let id = revlogIdFor(fallback, 0);
-    while (seenIds.has(id)) {
-      fallback += 1;
-      id = revlogIdFor(fallback, 0);
-    }
+    let id = revlogIdFor(ms, 0);
+    for (let shift = 1; seenIds.has(id) && shift < 1000; shift += 1) id = revlogIdFor(ms, shift);
+    while (seenIds.has(id)) id += 1;
     seenIds.add(id);
     return id;
   };
