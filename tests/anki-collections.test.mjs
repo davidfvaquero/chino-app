@@ -370,6 +370,101 @@ test('cancel during import writes no card and reports cancelled', async () => {
   assert.equal((await store2.list('srs')).length, 0);
 });
 
+test('cancel mid-write rolls back cards, media and stats; a later import has no duplicates', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media } = await freshWorld();
+  // Cancel as soon as the deck receives its first card: the commit is running.
+  let flag = false;
+  let cardWrites = 0;
+  store.onWrite(({ store: name }) => {
+    if (name === 'srs') {
+      cardWrites += 1;
+      flag = true;
+    }
+  });
+  const summary = await importCollection(result, { name: 'Sintético', now: NOW, store, media, isCancelled: () => flag });
+  assert.equal(summary.cancelled, true);
+  assert.equal(summary.rolledBack, true);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.updated, 0);
+  assert.ok(cardWrites >= 1, 'the import wrote at least one card before the cancel');
+  assert.equal((await store.list('srs')).length, 0);
+  assert.equal((await store.list('progress')).length, 0);
+  assert.equal((await store.list('gamification')).length, 0);
+  assert.equal((await media.usage(summary.collectionId)).count, 0);
+  assert.equal((await media.listCollections()).length, 0);
+
+  // Nothing half-imported: the full import afterwards is complete and unique.
+  const full = await importCollection(result, { name: 'Sintético', now: NOW, store, media });
+  assert.equal(full.cancelled, false);
+  assert.ok(full.added >= 3);
+  const rows = (await store.list('srs')).map((row) => row.value);
+  // Two Anki cards of one note can map to the same app card; the deck holds them once.
+  assert.ok(rows.length >= 3 && rows.length <= full.added);
+});
+
+test('cancel during the revlog stats rolls those stats back too', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media } = await freshWorld();
+  const before = { days: {}, streak: 0, bestStreak: 0, lastDay: 0 };
+  await store.set('gamification', 'state', before);
+  let flag = false;
+  store.onWrite(({ store: name }) => {
+    if (name === 'progress') flag = true;
+  });
+  const summary = await importCollection(result, { name: 'Sintético', now: NOW, store, media, isCancelled: () => flag });
+  assert.equal(summary.cancelled, true);
+  assert.equal(summary.rolledBack, true);
+  assert.equal((await store.list('srs')).length, 0);
+  assert.equal((await store.list('progress')).length, 0);
+  assert.deepEqual(await store.get('gamification', 'state'), before);
+  assert.equal((await media.usage(summary.collectionId)).count, 0);
+});
+
+test('cancel while updating an existing collection leaves it exactly as it was', async () => {
+  const first = await readAnkiPackage(await buildPackage());
+  const { store, media } = await freshWorld();
+  const imported = await importCollection(first, { name: 'Sintético', now: NOW, store, media });
+  const cardsBefore = (await store.list('srs')).map((row) => row.value);
+  const mediaBefore = await media.rows(imported.collectionId);
+  const collectionsBefore = await media.listCollections();
+  assert.ok(cardsBefore.length >= 3);
+  assert.equal(mediaBefore.length, 2);
+
+  // New package version: note 2 (and its card) changed -> the import updates cards.
+  const changedNotes = NOTES_BASE.map((note) => (
+    note.guid === 'guid-2' ? { ...note, mod: 3000, fields: [...note.fields.slice(0, 3), 'gracias (nuevo)', ...note.fields.slice(4)] } : note
+  ));
+  const changedCards = CARDS_BASE.map((card) => (card.id === 12 ? { ...card, mod: 3000 } : card));
+  const newer = await readAnkiPackage(await buildPackage({ notes: changedNotes, cards: changedCards }));
+
+  let flag = false;
+  store.onWrite(({ store: name }) => {
+    if (name === 'srs') flag = true;
+  });
+  const summary = await importCollection(newer, {
+    name: 'Sintético', now: NOW + DAY * 1000, store, media,
+    targetCollectionId: imported.collectionId, isCancelled: () => flag,
+  });
+  assert.equal(summary.cancelled, true);
+  assert.equal(summary.rolledBack, true);
+  assert.deepEqual((await store.list('srs')).map((row) => row.value), cardsBefore);
+  assert.deepEqual(await media.rows(imported.collectionId), mediaBefore);
+  assert.deepEqual(await media.listCollections(), collectionsBefore);
+  const list = await listCollections({ store, media });
+  assert.equal(list.length, 1);
+  assert.equal(list[0].cards, cardsBefore.length);
+
+  // And the same update without cancelling still lands.
+  const done = await importCollection(newer, {
+    name: 'Sintético', now: NOW + DAY * 1000, store, media, targetCollectionId: imported.collectionId,
+  });
+  assert.equal(done.cancelled, false);
+  assert.equal(done.updated, 1);
+  const merged = (await store.list('srs')).map((row) => row.value).find((card) => card.anki.noteGuid === 'guid-2');
+  assert.match(merged.ankiBack, /nuevo/);
+});
+
 // ------------------------------------------------------------------ undo/list
 test('collections list and undo remove only that collection; own cards stay', async () => {
   const result = await readAnkiPackage(await buildPackage());

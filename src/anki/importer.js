@@ -255,9 +255,54 @@ export function mergeCard(existing, incoming, incomingReviewed) {
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
+ * Write log for all-or-nothing operations: every `set` remembers the previous
+ * value (or its absence) so `rollback()` can put the stores back exactly as
+ * they were. Used by the import so cancelling mid-write leaves no cards, no
+ * stats and no rotated media behind.
+ */
+function createJournal(store) {
+  const entries = [];
+  return {
+    entries,
+    async set(storeName, key, value) {
+      const previous = await store.get(storeName, key);
+      entries.push({ store: storeName, key: String(key), previous });
+      await store.set(storeName, key, value);
+      return value;
+    },
+    async rollback() {
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const entry = entries[index];
+        if (entry.previous === undefined || entry.previous === null) await store.remove(entry.store, entry.key);
+        else await store.set(entry.store, entry.key, entry.previous);
+      }
+      entries.length = 0;
+    },
+  };
+}
+
+const zeroSummary = (collectionId) => ({
+  cancelled: true, collectionId, added: 0, updated: 0, skipped: 0, collection: null,
+  media: { count: 0, bytes: 0 }, rolledBack: true,
+});
+
+/** Puts back every media row the cancelled import saved or overwrote. */
+async function rollbackMedia(mediaStore, collectionId, before, names) {
+  for (const name of names) {
+    const previous = before.get(name);
+    if (previous) await mediaStore.putRow?.(previous);
+    else await mediaStore.remove?.(collectionId, name);
+  }
+}
+
+/**
  * Imports (or re-imports) a package into the app.
  * Options: name, now, store, media, targetCollectionId, deckIds, mapping,
  *          onProgress({ phase, done, total }), isCancelled() -> boolean.
+ *
+ * Two phases: plan (reads the deck, decides every merge, writes nothing) and
+ * commit (media + cards + stats, journaled). A cancel at any point returns
+ * `{ cancelled: true, rolledBack: true }` with the stores untouched.
  */
 export async function importCollection(result, {
   name = 'Anki', now = Date.now(), store = storage, media, targetCollectionId,
@@ -295,46 +340,79 @@ export async function importCollection(result, {
   const items = [];
   let mediaDone = 0;
   for (const fileName of needed) {
-    if (cancelled()) return { cancelled: true, collectionId, added: 0, updated: 0, skipped: 0, collection: null, media: { count: 0, bytes: 0 } };
+    if (cancelled()) return zeroSummary(collectionId);
     const info = result.media[fileName];
     const bytes = await result.readMedia(fileName);
     items.push({ name: fileName, bytes, mime: info.mime ?? mediaMime(fileName) });
     mediaDone += 1;
     report('media', mediaDone, needed.size);
   }
-  const saved = await mediaStore.save(collectionId, items, {
-    onProgress: ({ done, total }) => report('media', done, total),
-  });
 
+  // Plan: one read-only pass that decides every merge, so a cancel before the
+  // commit writes nothing at all.
+  const plan = [];
   let added = 0;
   let updated = 0;
   let skipped = 0;
   let done = 0;
   for (const card of cards) {
-    if (cancelled()) {
-      return { cancelled: true, collectionId, added, updated, skipped, collection: null, media: saved };
-    }
+    if (cancelled()) return zeroSummary(collectionId);
     const existing = await store.get('srs', card.id);
     const incomingReviewed = revlogByCard.get(card.anki.cardId) ?? Number(card.anki.noteMod ?? 0) * 1000;
     const merged = mergeCard(existing, card, incomingReviewed);
     if (merged.action === 'added') added += 1;
     else if (merged.action === 'updated') updated += 1;
     else skipped += 1;
-    if (merged.action !== 'skipped') await store.set('srs', card.id, merged.card);
+    if (merged.action !== 'skipped') plan.push({ id: card.id, card: merged.card });
     done += 1;
     if (done % 25 === 0) {
       report('cards', done, cards.length);
       await yieldToUi();
     }
   }
-  report('cards', cards.length, cards.length);
+  if (cards.length) report('cards', cards.length, cards.length);
+
+  // Commit (media, cards, stats). Every write is journaled; a cancel from here
+  // on rolls the stores back to exactly what they held before the import,
+  // including an existing collection whose cards/media were being updated.
+  const journal = createJournal(store);
+  const beforeMedia = new Map(((await mediaStore.rows?.(collectionId)) ?? []).map((row) => [row.name, row]));
+  const saved = await mediaStore.save(collectionId, items, {
+    onProgress: ({ done: mediaWritten, total }) => report('media', mediaWritten, total),
+  });
+  const savedNames = items.map((item) => item.name);
+  if (cancelled()) {
+    await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
+    return zeroSummary(collectionId);
+  }
+
+  let written = 0;
+  for (const step of plan) {
+    if (cancelled()) {
+      await journal.rollback();
+      await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
+      return zeroSummary(collectionId);
+    }
+    await journal.set('srs', step.id, step.card);
+    written += 1;
+    if (written % 25 === 0) {
+      report('cards', written, plan.length);
+      await yieldToUi();
+    }
+  }
 
   // Revlog -> daily stats and streak days, only rows never imported before.
   const revlogResult = await importRevlog(packageRevlog, {
     store,
     collectionId,
     seen: target.previous?.revlogSeen ?? [],
+    journal,
   });
+  if (cancelled()) {
+    await journal.rollback();
+    await rollbackMedia(mediaStore, collectionId, beforeMedia, savedNames);
+    return zeroSummary(collectionId);
+  }
 
   // Collection record: totals across everything stored for this collection.
   const allRows = (await store.list('srs')).map((row) => row.value).filter(Boolean);
@@ -376,7 +454,7 @@ function mergeStatsAdded(previous, added) {
 const ZERO_STATS = () => ({ reviews: 0, lessons: 0, readings: 0, strokes: 0, minutes: 0 });
 
 /** Adds the unseen rows of an Anki revlog to daily stats and streak days. */
-export async function importRevlog(revlog, { store = storage, collectionId, seen = [] } = {}) {
+export async function importRevlog(revlog, { store = storage, collectionId, seen = [], journal = null } = {}) {
   const seenSet = new Set(seen.map(Number));
   const days = {};
   let added = 0;
@@ -390,17 +468,18 @@ export async function importRevlog(revlog, { store = storage, collectionId, seen
     days[key] = (days[key] ?? 0) + 1;
   }
   const gameDays = {};
+  const write = (storeName, key, value) => (journal ? journal.set(storeName, key, value) : store.set(storeName, key, value));
   for (const [key, count] of Object.entries(days)) {
     const current = (await store.get('progress', `stats:${key}`)) ?? ZERO_STATS();
-    await store.set('progress', `stats:${key}`, { ...ZERO_STATS(), ...current, reviews: Number(current.reviews ?? 0) + count });
+    await write('progress', `stats:${key}`, { ...ZERO_STATS(), ...current, reviews: Number(current.reviews ?? 0) + count });
     const dayNumber = localDayNumber(new Date(`${key}T12:00:00`));
     gameDays[dayNumber] = (gameDays[dayNumber] ?? 0) + count;
   }
-  if (Object.keys(gameDays).length) await addGameDays(store, gameDays);
+  if (Object.keys(gameDays).length) await addGameDays(store, gameDays, journal);
   return { seen: [...seenSet], statsAdded: { days, gameDays }, added };
 }
 
-async function addGameDays(store, gameDays) {
+async function addGameDays(store, gameDays, journal = null) {
   const state = await store.get('gamification', 'state');
   if (!state) return;
   const days = { ...(state.days ?? {}) };
@@ -419,13 +498,15 @@ async function addGameDays(store, gameDays) {
   }
   const lastDay = studied.length ? Math.max(Number(state.lastDay ?? 0), studied.at(-1)) : state.lastDay;
   const streak = Math.max(Number(state.streak ?? 0), run);
-  await store.set('gamification', 'state', {
+  const value = {
     ...state,
     days,
     lastDay,
     streak,
     bestStreak: Math.max(Number(state.bestStreak ?? 0), streak),
-  });
+  };
+  if (journal) await journal.set('gamification', 'state', value);
+  else await store.set('gamification', 'state', value);
 }
 
 async function subtractGameDays(store, gameDays) {

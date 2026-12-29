@@ -204,6 +204,28 @@ export function createMediaStore({ factory = globalThis.indexedDB, urlApi = glob
     return { count: rows.length, bytes: rows.reduce((sum, row) => sum + Number(row.size ?? 0), 0) };
   };
 
+  /** Raw media rows of one collection (used to roll back a cancelled import). */
+  const rows = (collectionId) => rowsOf(collectionId);
+
+  /** Writes back one raw row captured with `rows` (rollback support). */
+  const putRow = (row) => backend.put(MEDIA_STORE, keyOf(row.collectionId, row.name), row);
+
+  /** Deletes one media file of a collection and drops its cached URL. */
+  const remove = async (collectionId, name) => {
+    const key = keyOf(collectionId, name);
+    const existed = await backend.delete(MEDIA_STORE, key);
+    const objectUrl = cache.get(key);
+    if (objectUrl !== undefined) {
+      try {
+        urlApi?.revokeObjectURL?.(objectUrl);
+      } catch {
+        /* already revoked */
+      }
+      cache.delete(key);
+    }
+    return existed;
+  };
+
   const revoke = (collectionId) => {
     for (const [key, objectUrl] of cache) {
       if (key.startsWith(`${collectionId}${SEP}`)) {
@@ -252,7 +274,7 @@ export function createMediaStore({ factory = globalThis.indexedDB, urlApi = glob
     }
   };
 
-  return { backend: backend.name, save, getBlob, has, preload, url, usage, deleteCollection, revoke, revokeAll,
+  return { backend: backend.name, save, getBlob, has, preload, url, usage, rows, putRow, remove, deleteCollection, revoke, revokeAll,
     putCollection, getCollection, listCollections, persist };
 }
 
@@ -265,6 +287,9 @@ export const has = (...args) => shared.has(...args);
 export const preload = (...args) => shared.preload(...args);
 export const url = (...args) => shared.url(...args);
 export const usage = (...args) => shared.usage(...args);
+export const rows = (...args) => shared.rows(...args);
+export const putRow = (...args) => shared.putRow(...args);
+export const remove = (...args) => shared.remove(...args);
 export const deleteCollection = (...args) => shared.deleteCollection(...args);
 export const putCollection = (...args) => shared.putCollection(...args);
 export const getCollection = (...args) => shared.getCollection(...args);
