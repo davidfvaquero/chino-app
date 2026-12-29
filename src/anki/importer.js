@@ -266,6 +266,36 @@ function sameValue(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
+/** Stores whose values are sums (daily stats, streak days), not one card. */
+const isCounter = (storeName, key) => storeName === 'gamification' || (storeName === 'progress' && String(key).startsWith('stats:'));
+
+/**
+ * Reverts one counter write by subtracting our own delta from whatever is
+ * stored now, so a change another tab made on top of it survives. Scalars that
+ * only our write produced (streak, last day) go back to their previous value.
+ * Returns null when the key must be removed.
+ */
+export function revertCounter(previous, written, current) {
+  if (!current) return null;
+  if (written?.reviews !== undefined || previous?.reviews !== undefined) {
+    const delta = Number(written?.reviews ?? 0) - Number(previous?.reviews ?? 0);
+    const reviews = Math.max(0, Number(current.reviews ?? 0) - delta);
+    if (!reviews && previous == null) return null;
+    return { ...current, reviews };
+  }
+  const days = { ...(current.days ?? {}) };
+  const keys = new Set([...Object.keys(written?.days ?? {}), ...Object.keys(previous?.days ?? {})]);
+  for (const day of keys) {
+    const delta = Number(written?.days?.[day] ?? 0) - Number(previous?.days?.[day] ?? 0);
+    const value = Number(days[day] ?? 0) - delta;
+    if (value > 0) days[day] = value;
+    else delete days[day];
+  }
+  const untouchedByOthers = (field) => (current[field] === written?.[field] ? previous?.[field] : current[field]);
+  if (previous == null && !Object.keys(days).length) return null;
+  return { ...current, days, lastDay: untouchedByOthers('lastDay'), streak: untouchedByOthers('streak'), bestStreak: untouchedByOthers('bestStreak') };
+}
+
 export function createJournal(store) {
   const entries = [];
   return {
@@ -280,6 +310,14 @@ export function createJournal(store) {
       let kept = 0;
       for (let index = entries.length - 1; index >= 0; index -= 1) {
         const entry = entries[index];
+        if (isCounter(entry.store, entry.key)) {
+          // A sum: subtract our delta from the current value instead of
+          // comparing, so another tab's reviews are not thrown away.
+          const next = revertCounter(entry.previous, entry.written, await store.get(entry.store, entry.key));
+          if (next === null) await store.remove(entry.store, entry.key);
+          else if (next) await store.set(entry.store, entry.key, next);
+          continue;
+        }
         // Another tab may have reviewed the card after our write: reverting
         // would erase that review, so keep the newer value and report it.
         if (!sameValue(await store.get(entry.store, entry.key), entry.written)) {
@@ -560,6 +598,20 @@ function longestRun(days) {
   return run;
 }
 
+/** Longest run of consecutive studied days anywhere in the history. */
+function bestRun(days) {
+  const studied = Object.keys(days ?? {}).map(Number).filter((day) => days[day] > 0).sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let previous = null;
+  for (const day of studied) {
+    run = previous !== null && day === previous + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return best;
+}
+
 async function addGameDays(store, gameDays, journal = null) {
   const state = await store.get('gamification', 'state');
   if (!state) return;
@@ -590,7 +642,15 @@ async function subtractGameDays(store, gameDays) {
     days[day] = Math.max(0, Number(days[day] ?? 0) - count);
     if (!days[day]) delete days[day];
   }
-  await store.set('gamification', 'state', { ...state, days });
+  const studied = Object.keys(days).map(Number).filter((day) => days[day] > 0).sort((a, b) => a - b);
+  await store.set('gamification', 'state', {
+    ...state,
+    days,
+    // Undoing the import lowers the streak it had created, never another tab's.
+    lastDay: studied.length ? studied.at(-1) : 0,
+    streak: Math.min(Number(state.streak ?? 0), longestRun(days)),
+    bestStreak: Math.min(Number(state.bestStreak ?? 0), bestRun(days)),
+  });
 }
 
 /** Undo: removes the cards and media of one collection; own cards untouched. */

@@ -639,6 +639,43 @@ test('a tab that dies mid-import keeps what earlier imports already counted', as
   assert.deepEqual((await store.get('gamification', 'state')).days, {});
 });
 
+test('rollback subtracts the imported counters and keeps another tab review', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media: real } = await freshWorld();
+  const dayOne = localDayKey(new Date(revlogTimeOf(REVLOG[0].id)));
+  await store.set('progress', `stats:${dayOne}`, { reviews: 4, lessons: 0, readings: 0, strokes: 0, minutes: 0 });
+  await store.set('gamification', 'state', { days: {}, streak: 0, bestStreak: 0, lastDay: 0 });
+  // Another tab studies while the import is committing: its day and its review
+  // land on top of the counters this import already wrote.
+  let foreign = false;
+  store.onWrite(async ({ store: name }) => {
+    if (name !== 'gamification' || foreign) return;
+    foreign = true;
+    const state = await store.get('gamification', 'state');
+    await store.set('gamification', 'state', { ...state, days: { ...state.days, 99999: 3 }, streak: 3 });
+    await store.set('progress', `stats:${dayOne}`, { reviews: 9, lessons: 0, readings: 0, strokes: 0, minutes: 0 });
+  });
+  // The final receipt fails after the stats are on disk: everything reverts.
+  const media = failingMedia(real, { putAt: 3 });
+  await assert.rejects(importCollection(result, { name: 'Sintético', now: NOW, store, media }), /quota/);
+  assert.equal((await store.list('srs')).length, 0, 'no cards left');
+  const state = await store.get('gamification', 'state');
+  assert.deepEqual(Object.keys(state.days), ['99999'], 'imported days gone, foreign day kept');
+  assert.equal(state.streak, 3, 'the foreign streak stays');
+  const stats = await store.get('progress', `stats:${dayOne}`);
+  assert.equal(stats.reviews, 8, 'our 1 review went, the foreign 4 stay');
+  assert.equal((await store.list('progress')).length, 1, 'the days only we wrote are gone');
+});
+
+test('undo lowers the streak the import had created but keeps no extra day', async () => {
+  const result = await readAnkiPackage(await buildPackage());
+  const { store, media } = await freshWorld();
+  await store.set('gamification', 'state', { days: {}, streak: 0, bestStreak: 0, lastDay: 0 });
+  const imported = await importCollection(result, { name: 'Sintético', now: NOW, store, media });
+  await undoCollection(imported.collectionId, { store, media });
+  assert.deepEqual(await store.get('gamification', 'state'), { days: {}, streak: 0, bestStreak: 0, lastDay: 0 });
+});
+
 test('rollback keeps a review another tab wrote after our import write', async () => {
   const store = createStorage(memoryDriver());
   await store.set('srs', 'card-1', { id: 'card-1', reviews: 1, lastReviewed: 10 });
