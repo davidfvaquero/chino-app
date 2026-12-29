@@ -55,13 +55,28 @@ export function registerServiceWorker(options = {}) {
   if (!location.protocol.startsWith('http')) return null; // file:// has no SW
   const url = options.url ?? new URL('../sw.js', import.meta.url);
   const registration = navigator.serviceWorker.register(url, { scope: './' });
-  // skipWaiting + clients.claim swap modules mid-session. A banner offers the
-  // reload instead of forcing it: reloading mid-work threw away what the user
-  // had started (REVIEW-3 I1). The banner only appears when a controller
-  // already existed: on the first visit there is none, and the
-  // controllerchange fired by clients.claim() would offer a pointless reload.
+  // A downloaded build WAITS instead of taking over mid-session: swapping
+  // modules under an open page mixed old and new files and broke screens that
+  // had not been visited yet (REVIEW-thermo-cuentas 9). The banner asks the
+  // waiting worker to activate, and the page reloads once it controls us.
+  // Reloading mid-work threw away what the user had started (REVIEW-3 I1), so it
+  // is always the user's click.
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); }, { once: true });
-  registration.catch((err) => console.warn('service worker registration failed', err));
+  const offer = (reg) => {
+    if (!reg?.waiting) return;
+    showUpdateBanner(globalThis.document, () => reg.waiting?.postMessage('SKIP_WAITING'));
+  };
+  Promise.resolve(registration)
+    .then((reg) => {
+      offer(reg);
+      reg?.addEventListener?.('updatefound', () => {
+        const worker = reg.installing;
+        worker?.addEventListener?.('statechange', () => {
+          if (worker.state === 'installed') offer(reg);
+        });
+      });
+    })
+    .catch((err) => console.warn('service worker registration failed', err));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) globalThis.location?.reload(); }, { once: true });
   return registration;
 }

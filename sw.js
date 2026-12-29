@@ -39,9 +39,15 @@ self.addEventListener('install', (event) => {
       if (failed.length) failed = await settle(failed);
       const missing = failed.filter(isEssential);
       if (missing.length) throw new Error(`precache failed: ${missing.join(', ')}`);
-      await self.skipWaiting();
+      // NO skipWaiting here: a new build waits until the user presses Reload.
+      // Taking over mid-session mixed old and new modules (REVIEW-thermo-cuentas 9).
     })(),
   );
+});
+
+/** The page's Reload button: only then does the new build take over. */
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

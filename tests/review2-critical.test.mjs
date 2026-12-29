@@ -344,17 +344,21 @@ test('I1/M2: a new build offers the Reload banner instead of reloading mid-sessi
   const realNavigator = globalThis.navigator;
   const hadLocation = 'location' in globalThis;
   const realLocation = globalThis.location;
-  const run = (hasController) => {
+  const run = async (hasController, waiting) => {
     const dom = installFakeDom();
     registerLocale('en', { pwa: { update: 'A new version is ready.', reload: 'Reload' } });
     const listeners = {};
     let reloads = 0;
+    const messages = [];
     Object.defineProperty(globalThis, 'navigator', {
       configurable: true,
       value: {
         serviceWorker: {
           controller: hasController ? {} : null,
-          register: async () => ({}),
+          register: async () => ({
+            waiting: waiting ? { postMessage: (message) => messages.push(message) } : null,
+            addEventListener: () => {},
+          }),
           addEventListener: (type, fn) => { listeners[type] = fn; },
         },
       },
@@ -364,21 +368,26 @@ test('I1/M2: a new build offers the Reload banner instead of reloading mid-sessi
       value: { protocol: 'https:', pathname: '/', search: '', reload: () => { reloads += 1; } },
     });
     registerServiceWorker();
-    listeners.controllerchange?.();
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the waiting check is async
     const banner = globalThis.document.getElementById('sw-update');
     if (banner) banner.querySelector('button').click();
-    return { reloads, banner, dom };
+    return { reloads: () => reloads, banner, messages, listeners, dom };
   };
   try {
-    const first = run(false);
+    const first = await run(false, false);
     assert.equal(first.banner, null, 'a first visit must not offer an update (I1)');
-    assert.equal(first.reloads, 0, 'a first visit must not reload');
+    assert.equal(first.reloads(), 0, 'a first visit must not reload');
     first.dom.restore();
 
-    const update = run(true);
+    // A new build waits: the banner offers the reload and the click asks the
+    // worker to take over; the page reloads on controllerchange, never before.
+    const update = await run(true, true);
     assert.ok(update.banner, 'a real update shows the "new version" banner');
     assert.match(update.banner.textContent, /A new version is ready/);
-    assert.equal(update.reloads, 1, 'its Reload button reloads the page');
+    assert.deepEqual(update.messages, ['SKIP_WAITING'], 'the waiting worker is asked to activate');
+    assert.equal(update.reloads(), 0, 'no reload before the new worker controls the page');
+    update.listeners.controllerchange?.();
+    assert.equal(update.reloads(), 1, 'the page reloads once the new worker is in charge');
     update.dom.restore();
   } finally {
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: realNavigator });
