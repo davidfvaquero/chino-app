@@ -23,6 +23,7 @@ import {
 import { exportPackage, guidFor, hashId } from '../src/anki/exporter.js';
 import { collectionIdFor } from '../src/anki/import-deck.js';
 import { localDayKey } from '../src/day.js';
+import { openZip } from '../src/anki/zip.js';
 
 // ------------------------------------------------------------------ zip writer
 const CRC_TABLE = (() => {
@@ -547,6 +548,23 @@ async function expectUntouched({ store, media }, collectionId) {
   assert.equal((await media.usage(collectionId)).count, 0, 'no media left');
   assert.equal((await media.listCollections()).length, 0, 'no receipt left');
 }
+
+test('retrying after a failed import is not refused for bytes already counted', async () => {
+  const bytes = await buildPackage();
+  const archive = await openZip(bytes);
+  const declared = archive.entries.reduce((sum, entry) => sum + Number(entry.size ?? 0), 0);
+  // Budget exactly the size of what the package holds: it fits, but only once.
+  const result = await readAnkiPackage(bytes, { maxOutputBytes: declared });
+  assert.equal(result.ok, true);
+  const { store, media: real } = await freshWorld();
+  const broken = failingMedia(real, { saveAt: 2 });
+  await assert.rejects(importCollection(result, { name: 'Sintético', now: NOW, store, media: broken }), /quota/);
+  // Same preview, same budget, same file: the retry must read the media again.
+  const retry = await importCollection(result, { name: 'Sintético', now: NOW + 1000, store, media: real });
+  assert.equal(retry.cancelled, false);
+  assert.ok(retry.added >= 3);
+  assert.equal((await real.usage(retry.collectionId)).count, 2);
+});
 
 test('a quota error on the second media file rolls the whole import back', async () => {
   const result = await readAnkiPackage(await buildPackage());

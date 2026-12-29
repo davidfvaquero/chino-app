@@ -55,7 +55,7 @@
  *    storage instance — tests pass an in-memory one.
  */
 import storage from './storage.js';
-import { tonelessKey } from './pinyin.js';
+import { prettyPinyin } from './pinyin.js';
 import { localDayNumber } from './day.js';
 
 export const DAY_MS = 86_400_000;
@@ -228,6 +228,49 @@ export function countPhrasesToday(cards, now = Date.now()) {
 }
 
 /**
+ * Reading of a card or entry as written: tones are kept (`好 hào` and `好 hǎo`
+ * are different readings), case and spacing are normalised.
+ */
+export const readingKey = (pinyin) => prettyPinyin(String(pinyin ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The ONE identity rule for the deck: same hanzi AND same reading. It is used
+ * by `addToReview`, `addMany`, the TSV preview and the TSV import, so a word is
+ * "already there" or not by the same rule everywhere. An entry without a
+ * reading (or a card stored without one) matches any reading of the same hanzi.
+ */
+export function createIdentity(cards = []) {
+  const byExact = new Map(); // `${hanzi}\0${reading}` -> card
+  const byHanzi = new Map(); // hanzi -> first card with that hanzi
+  const byHanziNoReading = new Map(); // hanzi -> card stored without a reading
+  const hanziOf = (item) => item?.hanzi ?? item?.simp ?? '';
+  const readingOf = (item) => readingKey(item?.pinyin || item?.pinyinNumeric);
+  const add = (card) => {
+    const hanzi = hanziOf(card);
+    if (!hanzi) return;
+    if (!byHanzi.has(hanzi)) byHanzi.set(hanzi, card);
+    const reading = readingOf(card);
+    if (reading) byExact.set(`${hanzi}\u0000${reading}`, card);
+    else byHanziNoReading.set(hanzi, card);
+  };
+  for (const card of cards) add(card);
+  return {
+    add,
+    /** The stored card this entry duplicates, or null. */
+    find(entry) {
+      const hanzi = hanziOf(entry);
+      if (!hanzi) return null;
+      const reading = readingOf(entry);
+      if (!reading) return byHanzi.get(hanzi) ?? null;
+      return byExact.get(`${hanzi}\u0000${reading}`) ?? byHanziNoReading.get(hanzi) ?? null;
+    },
+    has(entry) {
+      return this.find(entry) !== null;
+    },
+  };
+}
+
+/**
  * Deck API bound to a storage instance (defaults to the app's shared storage).
  * `createDeck(store)` is how tests get an isolated in-memory deck.
  */
@@ -267,21 +310,16 @@ export function createDeck(store = storage) {
   };
 
   /**
-   * Adds an entry to the deck. Idempotent by id AND by content: the same word
-   * (same hanzi + reading) never enters twice, whatever id a screen passed.
+   * Adds an entry to the deck. Idempotent by id AND by content with the deck's
+   * one identity rule (`createIdentity`): the same word (same hanzi + reading)
+   * never enters twice, whatever id a screen passed.
    */
   const addToReview = async (entry = {}, { now = Date.now() } = {}) => {
     const id = cardId(entry);
     const existing = await store.get('srs', id);
     if (existing) return { card: existing, created: false };
-    const hz = entry.hanzi ?? entry.simp;
-    if (hz) {
-      const py = entry.pinyin ?? entry.pinyinNumeric;
-      const same = (await listCards()).find(
-        (c) => (c.hanzi ?? c.simp) === hz && (!py || !c.pinyin || tonelessKey(c.pinyin) === tonelessKey(py)),
-      );
-      if (same) return { card: same, created: false };
-    }
+    const same = createIdentity(await listCards()).find(entry);
+    if (same) return { card: same, created: false };
     const card = makeCard(entry, now);
     await store.set('srs', id, card);
     return { card, created: true };
@@ -290,34 +328,20 @@ export function createDeck(store = storage) {
   /**
    * Adds many entries in one pass: one `listCards()` for the whole batch instead
    * of one per entry, so importing N cards stays linear (docs/REVIEW-2.md I12).
-   * Same dedupe rules as `addToReview` (id, then hanzi + toneless reading).
+   * Same identity rule as `addToReview` (`createIdentity`), so a write can never
+   * overwrite a card that is already there.
    * Returns `{ results, createdCards }`: one `{card, created}` per entry, and the
    * cards this call actually inserted (so a caller can post-process them).
    */
   const addMany = async (entries = [], { now = Date.now() } = {}) => {
-    const byId = new Map();
-    const byContent = new Map();
-    const byHanzi = new Map();
-    const byHanziNoPy = new Map();
-    for (const card of await listCards()) {
-      byId.set(card.id, card);
-      const hz = card.hanzi ?? card.simp;
-      if (!hz) continue;
-      const py = card.pinyin ?? card.pinyinNumeric;
-      if (py) byContent.set(`${hz}\u0000${tonelessKey(py)}`, card);
-      else byHanziNoPy.set(hz, card);
-      if (!byHanzi.has(hz)) byHanzi.set(hz, card);
-    }
+    const existing = await listCards();
+    const byId = new Map(existing.map((card) => [card.id, card]));
+    const identity = createIdentity(existing);
     const results = [];
     const createdCards = [];
     for (const entry of entries) {
       const id = cardId(entry);
-      const hz = entry.hanzi ?? entry.simp;
-      const py = entry.pinyin ?? entry.pinyinNumeric;
-      let card = byId.get(id);
-      if (!card && hz) {
-        card = (py ? byContent.get(`${hz}\u0000${tonelessKey(py)}`) : undefined) ?? byHanziNoPy.get(hz) ?? (py ? undefined : byHanzi.get(hz));
-      }
+      const card = byId.get(id) ?? identity.find(entry);
       if (card) {
         results.push({ card, created: false });
         continue;
@@ -325,11 +349,7 @@ export function createDeck(store = storage) {
       const fresh = makeCard(entry, now);
       await store.set('srs', fresh.id, fresh);
       byId.set(fresh.id, fresh);
-      if (hz) {
-        if (py) byContent.set(`${hz}\u0000${tonelessKey(py)}`, fresh);
-        else byHanziNoPy.set(hz, fresh);
-        if (!byHanzi.has(hz)) byHanzi.set(hz, fresh);
-      }
+      identity.add(fresh);
       results.push({ card: fresh, created: true });
       createdCards.push(fresh);
     }

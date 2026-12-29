@@ -118,7 +118,12 @@ for the importer to interpret.
 
 ## Limits and checks
 
-- `maxBytes` defaults to **1 GB** and is checked before reading anything.
+- One limit for the whole package: **512 MB**. `maxBytes` (the file itself) and
+  `maxOutputBytes` (what its entries may expand to) default to the same value,
+  so a package cannot pass the input check and then fail the output one.
+  `maxBytes` is checked before reading anything.
+- The decompressed-byte budget guards **one import attempt**: a retry with the
+  same preview calls `result.resetBudget()` and starts counting from zero.
 - ZIP64 is not supported (Anki packages are far below 4 GB); it fails cleanly.
 - 5.000 notes read in **< 3 s** in Node (`tests/anki-package.test.mjs`), and the
   entries are read one at a time so a `File` is never copied whole into memory.

@@ -362,6 +362,9 @@ export async function importCollection(result, {
 } = {}) {
   if (!result?.ok) throw new Error(`anki: cannot import a package that failed to read (${result?.error?.code ?? 'unknown'})`);
   const mediaStore = media ?? createMediaStore();
+  // The byte budget guards ONE import attempt: a retry with the same preview
+  // reads the same media again and must not be refused for it.
+  result.resetBudget?.();
   const cancelled = () => (typeof isCancelled === 'function' ? Boolean(isCancelled()) : false);
   const report = (phase, done, total) => {
     if (typeof onProgress === 'function') onProgress({ phase, done, total });

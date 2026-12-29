@@ -29,6 +29,7 @@
  *   decks, models, notes, cards, revlog,
  *   media: { [originalName]: { entry, size, mime, compressed, sha1 } },
  *   readMedia(name) -> Promise<Uint8Array>,
+ *   resetBudget()            starts a new read pass (retry of the same import),
  *   stats: { decks, models, notes, cards, revlog, media }
  * }
  *
@@ -516,6 +517,11 @@ export async function readAnkiPackage(input, {
       return out;
     };
     const media = await readMediaMap(archive, collection.format, mediaBytes ? readMediaBytes : null);
+    /** Starts a new read pass, so a retry after a failed import is not refused. */
+    const resetBudget = () => {
+      mediaOutput = 0;
+      archive.resetBudget?.();
+    };
     /** Bytes of one media file, by its original file name. */
     const readMedia = async (name) => {
       if (cancelled()) {
@@ -543,6 +549,7 @@ export async function readAnkiPackage(input, {
       revlog,
       media,
       readMedia,
+      resetBudget,
       stats: {
         decks: decks.length,
         models: models.length,

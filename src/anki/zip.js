@@ -31,9 +31,13 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_LOCAL = 0x04034b50;
 const EOCD_MIN = 22;
 const MAX_COMMENT = 0xffff;
-const DEFAULT_MAX_BYTES = 1024 * 1024 * 1024; // 1 GB, configurable
-/** Bytes the entries may expand to across one archive (and during one read). */
+/**
+ * One limit for the whole package: the archive may be at most this big and its
+ * entries may expand to at most this. Two different limits only let a file pass
+ * the input check and fail the output one.
+ */
 export const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024 * 1024; // 512 MB
+const DEFAULT_MAX_BYTES = DEFAULT_MAX_OUTPUT_BYTES;
 
 export const isNode = () =>
   typeof process !== 'undefined' &&
@@ -165,6 +169,15 @@ export class ZipArchive {
     return this.entries.map((entry) => entry.name);
   }
 
+  /**
+   * Starts a new read pass. The budget guards one pass (one import attempt),
+   * not the lifetime of the archive: a retry that reads the same entries again
+   * must not be refused for bytes the first attempt already counted.
+   */
+  resetBudget() {
+    this.readBytes = 0;
+  }
+
   has(name) {
     return this.byName.has(name);
   }
@@ -209,10 +222,11 @@ export class ZipArchive {
 }
 
 /**
- * Opens a zip archive. Rejects files over `maxBytes` (default 1 GB) and
+ * Opens a zip archive. Rejects files over `maxBytes` (default 512 MB) and
  * archives whose entries declare more than `maxOutputBytes` decompressed
- * (default 512 MB) before reading anything else, so a wrong file cannot
- * exhaust memory by accident. `read()` keeps counting the real output.
+ * (default the same 512 MB) before reading anything else, so a wrong file
+ * cannot exhaust memory by accident. `read()` keeps counting the real output;
+ * `resetBudget()` starts a new pass (a retry of the same import).
  */
 export async function openZip(input, { maxBytes = DEFAULT_MAX_BYTES, maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES } = {}) {
   const source = new Source(input);
