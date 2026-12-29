@@ -20,7 +20,7 @@
  * Test hooks: `container.dataset.state` = 'not-configured' | 'signed-out' |
  * 'signed-in'.
  */
-import { t, subscribe } from '../i18n.js';
+import { t, getLocale, subscribe } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { sync } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
@@ -64,9 +64,11 @@ function ensureStyles(doc) {
   doc.head.append(style);
 }
 
-/** Formats a sync timestamp, or "never" when there is none. */
+/** Formats a sync timestamp in the app language, or "never" when there is none. */
 function formatWhen(ts) {
-  return ts ? new Date(ts).toLocaleString() : t('account.never');
+  return ts
+    ? new Date(ts).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+    : t('account.never');
 }
 
 export function render(container, { providers = PROVIDERS, authSettings = defaultAuthSettings } = {}) {

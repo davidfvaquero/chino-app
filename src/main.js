@@ -98,7 +98,9 @@ function renderChrome(route = router?.current()) {
     }),
   );
 
-  document.title = t('app.title');
+  // The tab/bookmark title names the screen, in the app language.
+  const screenTitle = t(screen.titleKey);
+  document.title = screenTitle ? `${screenTitle} · ${t('app.title')}` : t('app.title');
   document.documentElement.lang = getLocale();
 }
 

@@ -12,7 +12,7 @@
  * No literal UI text: every string comes from t() (src/locales/{en,es}.d/
  * achievements.json and the shared gamification.ach.* keys).
  */
-import { t } from '../i18n.js';
+import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { getStats } from '../gamification.js';
 
@@ -61,8 +61,7 @@ function ensureStyles(doc) {
 }
 
 function formatDate(ts) {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Date(ts).toLocaleDateString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function tile(def) {

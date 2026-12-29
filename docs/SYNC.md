@@ -152,12 +152,24 @@ It must print `"mailer_autoconfirm":false` and `"email":true`. The app reads
   (`src/auth/session.js`, `recover()`), so this list is what makes the link
   return to the app.
 
-### 4. Email templates (Spanish)
+### 4. Email templates (Spanish + English, one bilingual template)
 
-Paste the subject and body from **`docs/supabase-plantillas-correo.txt`** into
-**Authentication → Email Templates** (Confirm signup, Reset password and, if
-used, Change email). Do not touch the `{{ .ConfirmationURL }}` placeholders.
-The rest of the templates are unused and can stay as they are.
+Supabase has **one** template per action and no per-language variants, so the
+templates are **bilingual**: paste the subject and body from
+**`docs/supabase-plantillas-correo.txt`** into **Authentication → Email
+Templates** (Confirm signup, Reset password and, if used, Change email).
+
+- The **subject** carries both languages on one line:
+  `Confirma tu correo · Confirm your email — Chino`.
+- The **body** has the Spanish block first, an `<hr>` rule, then the same text
+  in English. Both blocks use the same `{{ .ConfirmationURL }}`; the link is
+  language-independent, so a single template serves both.
+- Do not touch the `{{ ... }}` placeholders, and keep both languages in every
+  edit: someone who chose English in the app must not get a Spanish-only email.
+- If a project ever needs a genuinely separate language, the only supported
+  route is a separate Supabase project (or a custom SMTP/edge function); this
+  repo sticks to the bilingual single template.
+- The rest of the templates are unused and can stay as they are.
 
 ### 5. What the app does with the links
 

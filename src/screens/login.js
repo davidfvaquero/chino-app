@@ -17,7 +17,7 @@
  * Guest choice = meta `guest` (private store, never synced). It survives
  * reloads; signing out clears it, so the gate comes back.
  */
-import { t, subscribe } from '../i18n.js';
+import { t, getLocale, subscribe } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import storage from '../storage.js';
 import { sync, GUEST_KEY } from '../sync/client.js';
@@ -65,6 +65,17 @@ body[data-auth] .screen { padding-bottom: var(--pad); }
 .login-merge-hint { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); }
 .login-flow { display: flex; flex-direction: column; gap: 0.75rem; }
 `;
+
+/**
+ * The entry gate is its own document state: main.js only sets <title> and
+ * `lang` once the app starts, so the gate has to do it itself (and again on a
+ * language change, because it repaints without the shell).
+ */
+function applyDocumentLanguage(doc = globalThis.document) {
+  if (!doc?.documentElement) return;
+  doc.documentElement.lang = getLocale();
+  doc.title = t('app.title');
+}
 
 function ensureStyles(doc = globalThis.document) {
   if (!doc?.head || doc.getElementById(STYLE_ID)) return;
@@ -181,6 +192,7 @@ export function render(container, ctx = {}) {
   }
 
   function paint() {
+    applyDocumentLanguage();
     if (flowNode?.destroy) flowNode.destroy();
     flowNode = null;
     reset(container);
@@ -282,6 +294,7 @@ export function render(container, ctx = {}) {
 export function renderResetPassword(container, ctx = {}) {
   const { syncClient = sync, onDone = () => {}, email = '' } = ctx;
   ensureStyles();
+  applyDocumentLanguage();
   reset(container);
   const form = createResetPassword({
     onSubmit: (password) => syncClient.updatePassword(password),
