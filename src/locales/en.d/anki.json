@@ -55,7 +55,7 @@
       "done": "Imported {added} cards; {skipped} were already in your deck.",
       "doneUpdated": "Done: {added} new, {updated} updated, {skipped} unchanged.",
       "failed": "The import failed. Your deck was not changed.",
-      "error": "Could not read that package ({code}).",
+      "error": "Could not read that package. It must be an unmodified .apkg or .colpkg file from Anki.",
       "previewTitle": "Preview",
       "states": "{new} new · {learning} learning · {review} in review · {suspended} suspended",
       "existing": "{count} cards already exist in this collection (by guid)",

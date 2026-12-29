@@ -55,7 +55,7 @@
       "done": "Importadas {added} tarjetas; {skipped} ya estaban en tu repaso.",
       "doneUpdated": "Listo: {added} nuevas, {updated} actualizadas, {skipped} sin cambios.",
       "failed": "La importación falló. Tu repaso no cambió.",
-      "error": "No se pudo leer ese paquete ({code}).",
+      "error": "No se pudo leer ese paquete. Debe ser un .apkg o .colpkg de Anki sin modificar.",
       "previewTitle": "Vista previa",
       "states": "{new} nuevas · {learning} aprendiendo · {review} en repaso · {suspended} suspendidas",
       "existing": "{count} tarjetas ya existen en esta colección (por guid)",

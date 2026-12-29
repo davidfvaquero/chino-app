@@ -346,7 +346,7 @@ export function render(container) {
       console.error('anki: package read failed', err);
       setBusy(false);
       showProgress(false);
-      if (operations.isCurrent(token)) setPackageStatus('error', t('anki.package.error', { code: 'read' }));
+      if (operations.isCurrent(token)) setPackageStatus('error', t('anki.package.error'));
       return;
     }
     setBusy(false);
@@ -357,7 +357,7 @@ export function render(container) {
         setPackageStatus(null, t('anki.package.cancelled'));
         return;
       }
-      setPackageStatus('error', t('anki.package.error', { code: result.error.code }));
+      setPackageStatus('error', t('anki.package.error'));
       return;
     }
     const name = target?.name ?? file.name.replace(/\.(apkg|colpkg)$/i, '');
