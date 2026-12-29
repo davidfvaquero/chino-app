@@ -7,6 +7,13 @@ It is pure logic (no DOM, no app storage) and it never sends a file anywhere.
 > images, deck names) is never committed, never uploaded and never printed by the
 > tests. The tests build **synthetic** packages at run time
 > (`tests/anki-package.test.mjs`); nothing is read from disk.
+>
+> **What leaves the device with an account:** the whole stored `srs` value of
+> every review card — that is the text (hanzi, pinyin, meanings, example, and the
+> two already-rendered card sides) plus its schedule (interval, ease, reps,
+> lapses, dates) — is pushed to `sync_blobs`. Media blobs are not part of `srs`:
+> they stay in this device's IndexedDB. Guest mode (no account) never calls
+> `fetch`, so nothing is sent.
 
 ## Files
 

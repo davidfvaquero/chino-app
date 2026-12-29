@@ -43,7 +43,7 @@
     },
     "package": {
       "title": "Import an Anki package (.apkg / .colpkg)",
-      "notice": "Choose a package exported from Anki, old or new format. You will see what it holds before anything is added. The audio and images stay on this device only; what syncs with your account is the card schedule.",
+      "notice": "Choose a package exported from Anki, old or new format. You will see what it holds before anything is added. Audio and images stay on this device only. With an account, the card text (hanzi, pinyin, meanings, example and both rendered sides) and its schedule (interval, ease, reps and dates) are sent. Without an account nothing leaves the device.",
       "button": "Import Anki package (.apkg / .colpkg)",
       "reading": "Reading the package…",
       "preview": "«{name}»: {notes} notes, {cards} cards, {media} media files.",

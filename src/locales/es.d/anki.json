@@ -43,7 +43,7 @@
     },
     "package": {
       "title": "Importar un paquete de Anki (.apkg / .colpkg)",
-      "notice": "Elige un paquete exportado desde Anki, en formato antiguo o nuevo. Verás lo que trae antes de añadir nada. Los audios y las imágenes se quedan solo en este aparato; lo que se sincroniza con tu cuenta es la planificación de las tarjetas.",
+      "notice": "Elige un paquete exportado desde Anki, en formato antiguo o nuevo. Verás lo que trae antes de añadir nada. Los audios y las imágenes se quedan solo en este aparato. Si usas cuenta, se envían el texto de las tarjetas (hanzi, pinyin, significados, ejemplo y las dos caras ya dibujadas) y su planificación (intervalo, facilidad, repasos y fechas). Sin cuenta no sale nada.",
       "button": "Importar paquete de Anki (.apkg / .colpkg)",
       "reading": "Leyendo el paquete…",
       "preview": "«{name}»: {notes} notas, {cards} tarjetas y {media} archivos de medios.",
