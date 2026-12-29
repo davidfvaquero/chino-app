@@ -31,6 +31,14 @@ public/data/grammar/pattern-01.json      ->  public/data/es/grammar/pattern-01.j
 public/data/hsk/1.json                   ->  public/data/es/hsk/1.json
 ```
 
+Las listas HSK (`es/hsk/1..6.json`) llevan en `english` una glosa en español
+**corta** (una acepción, máximo 5 palabras, sin «(mw for …)» ni referencias del
+tipo «véase …»): es lo que el examen de nivel y el examen de práctica muestran
+como opción. Se generan con `npm run data:hsk-es`
+(`scripts/build-hsk-es.mjs`), que parte de las glosas ya traducidas y del
+diccionario español; el generador del examen aplica la misma regla en tiempo de
+ejecución (`src/learn/exam-gen.js shortGloss`).
+
 Los *shards* generados (`strokes/`, `radicals/`, `etymology/`) y los listados de
 build (`files.json`, `manifest.json`) **no se traducen**: son datos de máquina.
 `--coverage` los ignora. El diccionario (`es/dict/`) se traduce aparte con su

@@ -13,6 +13,7 @@
     "data": "node scripts/build-data.mjs",
     "data:hsk30": "node scripts/build-hsk30.mjs",
     "data:dict-es": "node scripts/fix-dict-es.mjs && node scripts/validate-dict-es.mjs && node scripts/build-dict-es-index.mjs",
+    "data:hsk-es": "node scripts/build-hsk-es.mjs",
     "data:sentences-es": "node scripts/build-sentences-es.mjs",
     "data:examples": "node scripts/build-examples.mjs",
     "data:radicals": "node scripts/build-radicals.mjs",

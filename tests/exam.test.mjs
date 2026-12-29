@@ -16,6 +16,7 @@ import {
   makeRng,
   shuffle,
   normalizeWord,
+  shortGloss,
   isWord,
   isSentence,
   segmentSentence,
@@ -168,13 +169,24 @@ test('gradeExam scores all-correct at 100% and all-wrong at 0%', () => {
   for (const miss of bad.wrong) assert.equal(miss.expected, miss.question.answer);
 });
 
-test('normalizeWord keeps simplified only and joins meanings', () => {
+test('normalizeWord keeps simplified only and one short meaning', () => {
   const word = normalizeWord({ hanzi: '爱', trad: '愛', pinyin: 'ài', pinyinNumeric: 'ai4', english: ['love', 'to love'] });
   assert.equal(word.hanzi, '爱');
   assert.equal(word.trad, undefined);
-  assert.equal(word.english, 'love; to love');
+  assert.equal(word.english, 'love'); // one sense: an exam option is never a list
   assert.equal(isWord(word), true);
   assert.equal(isWord({ hanzi: '爱' }), false);
+});
+
+test('shortGloss picks one short sense, never a pointer or a raw gloss', () => {
+  assert.equal(shortGloss('por ejemplo; por ejemplo; such as'), 'por ejemplo');
+  assert.equal(shortGloss('(an official) estándar; norma; criterio'), 'estándar');
+  assert.equal(shortGloss('width of cloth; size; (mw for pictures, paintings, textiles)'), 'width of cloth');
+  assert.equal(shortGloss('transcurrir / pasar (el tiempo) / sobrevivir'), 'transcurrir');
+  assert.equal(shortGloss('a b c d e f g'), 'a b c d e');
+  assert.equal(shortGloss('véase 比如縣|比如县[Bi3 ru2 Xian4]'), '');
+  assert.equal(shortGloss('安宁区'), '');
+  assert.equal(shortGloss(''), '');
 });
 
 test('shuffle is a permutation and a seeded shuffle is stable', () => {

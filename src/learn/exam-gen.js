@@ -85,6 +85,34 @@ export function makeRng(seed) {
 
 const text = (value) => (value === undefined || value === null ? '' : String(value));
 
+/**
+ * Cross-reference definitions ("see 比如縣", "variant of 岸") are not meanings:
+ * they are dropped so the exam never shows a pointer instead of a translation.
+ */
+const CROSS_REFERENCE = /^(see\b|see also\b|variant of\b|also written\b|used in\b|surname\b|véase\b|variante\b|también escrito\b|apellido\b|forma de\b)/iu;
+const MAX_GLOSS_WORDS = 5;
+
+/**
+ * One short, single-sense gloss out of a dictionary string: first real sense,
+ * no parentheticals or bracketed notes, at most `MAX_GLOSS_WORDS` words, no
+ * trailing punctuation. Returns '' when nothing usable is left, which makes
+ * `isWord` reject the entry (a word without a gloss in the active language is
+ * not used in the exam, neither as a question nor as a distractor).
+ */
+export function shortGloss(value) {
+  const candidates = [];
+  for (const sense of text(value).split(/[;|]|\s\/\s/)) {
+    const gloss = sense.replace(/\([^)]*\)|\[[^\]]*\]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    if (!gloss || CROSS_REFERENCE.test(gloss) || /\p{Script=Han}/u.test(gloss)) continue;
+    const beforeComma = gloss.split(/\s*,\s*/u)[0].trim();
+    candidates.push(beforeComma && beforeComma.split(' ').length <= MAX_GLOSS_WORDS ? beforeComma : gloss);
+  }
+  // A sense that already fits beats truncating a longer one mid-phrase.
+  const pick = candidates.find((gloss) => gloss.split(' ').length <= MAX_GLOSS_WORDS) ?? candidates[0];
+  if (!pick) return '';
+  return pick.split(' ').slice(0, MAX_GLOSS_WORDS).join(' ').replace(/[\s,;:.]+$/u, '');
+}
+
 function englishText(english) {
   if (Array.isArray(english)) return english.filter(Boolean).join('; ');
   return text(english).trim();
@@ -102,7 +130,7 @@ export function normalizeWord(entry = {}) {
     hanzi,
     pinyin,
     pinyinNumeric: text(entry.pinyinNumeric).trim(),
-    english: englishText(entry.english ?? entry.defs ?? entry.meaning),
+    english: shortGloss(englishText(entry.english ?? entry.defs ?? entry.meaning)),
   };
 }
 
