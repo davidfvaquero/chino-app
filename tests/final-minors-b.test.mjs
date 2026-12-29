@@ -1,8 +1,8 @@
 /**
  * final-minors-b.test.mjs — tests for the final minors of the B part
  * (docs/REVIEW-6.md M3/M4): Spanish search ranking, the service-worker install
- * retry, prefers-reduced-motion in the stroke sheet, the conversation opener
- * language and the device-local conversation history.
+ * retry, prefers-reduced-motion in the stroke sheet and the device-local
+ * legacy conversation history.
  */
 import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 
 import { search, configure, resetCache } from '../src/dictionary.js';
 import { createStrokeEngine } from '../src/learn/strokes-svg.js';
-import { openerFor } from '../src/chat/prompts.js';
 import { memoryDriver, createStorage } from '../src/storage.js';
 import { exportAll } from '../src/backup.js';
 import { migrateSecrets, isSecret } from '../src/secrets.js';
@@ -143,25 +142,7 @@ test('M4: the stroke engine paints instantly when prefers-reduced-motion is on',
   assert.deepEqual(painted.slice(-3), [[0, 1], [1, 1], [2, 1]]);
 });
 
-// ------------------------------------------------ M4: opener language
-
-test('M4: the conversation opener carries a translation for every scenario', () => {
-  for (const id of ['introductions', 'food', 'directions', 'shopping']) {
-    const opener = openerFor(id);
-    assert.ok(opener.zh && opener.pinyin && opener.en, `${id} opener`);
-    assert.ok(!/[\u3400-\u9fff]/.test(opener.en), `${id} opener translation must not contain hanzi`);
-  }
-});
-
-test('M4: the opener translations exist in both locales', () => {
-  const read = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
-  const en = read('../src/locales/en.d/conversation.json').conversation.opener;
-  const es = read('../src/locales/es.d/conversation.json').conversation.opener;
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(es).sort());
-  assert.equal(Object.keys(en).length, 4);
-});
-
-// ------------------------------------- M4: conversation history is private
+// ------------------------------------- M4: legacy chat data is private
 
 test('M4: migrateSecrets moves settings.conversationHistory to meta', async () => {
   const storage = createStorage(memoryDriver());

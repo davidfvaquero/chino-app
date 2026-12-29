@@ -31,7 +31,6 @@ const AREAS = [
   'worksheet',
   'anki',
   'account',
-  'conversation',
 ];
 
 const load = (area) => import(`../extras/${area}.js`);
@@ -39,13 +38,13 @@ const load = (area) => import(`../extras/${area}.js`);
 /** Menu blocks, in reading order. Every area in AREAS appears exactly once. */
 const GROUPS = [
   { key: 'account', areas: ['profile', 'stats', 'progress', 'achievements', 'account', 'backup'] },
-  { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet', 'anki', 'conversation'] },
+  { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet', 'anki'] },
   { key: 'about', areas: ['settings'] },
 ];
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
  *  theirs here). One line per area. */
-const EMBLEMS = { worksheet: '纸', anki: '卡', account: '云', conversation: '聊', progress: '进', achievements: '奖' };
+const EMBLEMS = { worksheet: '纸', anki: '卡', account: '云', progress: '进', achievements: '奖' };
 let emblemsAdded = false;
 function addEmblems() {
   if (emblemsAdded || typeof document === 'undefined') return;

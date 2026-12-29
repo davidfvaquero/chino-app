@@ -13,7 +13,6 @@ import { exportAll } from '../src/backup.js';
 import { migrateSecrets, isSecret } from '../src/secrets.js';
 import { cleanGenerated } from '../scripts/lib/clean-data.mjs';
 import { createSync } from '../src/sync/client.js';
-import { initialModel, nextFreeModel, configuredProviders } from '../src/chat/providers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -124,35 +123,11 @@ test('I18: pull ignores a remote settings.openrouterKey row', async () => {
   assert.equal(res.ok, true);
   assert.equal(await storage.get('settings', 'openrouterKey'), undefined);
 });
-// ---------------------------------------------------------------- C1
-const MODELS = [
-  { id: 'openai/gpt-4o', pricing: { prompt: '0.000005', completion: '0.000015' } },
-  { id: 'deepseek/deepseek-chat:free', pricing: { prompt: '0', completion: '0' } },
-];
-
-test('C1: initialModel picks a free model so the key alone is enough', () => {
-  assert.equal(initialModel(MODELS), 'deepseek/deepseek-chat:free');
-  assert.equal(initialModel([]), '');
-  const provider = configuredProviders({ openrouterKey: 'sk', openrouterModel: initialModel(MODELS) })
-    .find((p) => p.id === 'openrouter');
-  assert.equal(provider.available(), true);
-  // Without a saved model the provider is unavailable — the bug this guards.
-  const bare = configuredProviders({ openrouterKey: 'sk', openrouterModel: '' })
-    .find((p) => p.id === 'openrouter');
-  assert.equal(bare.available(), false);
-});
-
-test('C1: nextFreeModel never returns the current model or an empty id', () => {
-  assert.equal(nextFreeModel(MODELS, 'deepseek/deepseek-chat:free'), '');
-  assert.equal(nextFreeModel([...MODELS, { id: 'qwen/qwen:free' }], 'deepseek/deepseek-chat:free'), 'qwen/qwen:free');
-  assert.equal(nextFreeModel([], ''), '');
-});
-
 // ---------------------------------------------------------------- I2
-// C1 and the lessons/tones half of I2 are covered by behaviour tests in
-// review3-critical.test.mjs ("with only the API key the model list unlocks the
-// chat", "a second click on Finish does not announce the lesson twice" and the
-// three I4 DOM cases). What has no screen-level test yet is the exercise
+// The lessons/tones half of I2 is covered by behaviour tests in
+// review3-critical.test.mjs ("a second click on Finish does not announce the
+// lesson twice" and the three I4 DOM cases). What has no screen-level test yet
+// is the exercise
 // Continue button's own re-entrancy guard, so that one stays a source check.
 test('I2: the exercise Continue button disables itself', () => {
   const view = fs.readFileSync(path.join(ROOT, 'src/learn/exercise-view.js'), 'utf8');
@@ -390,14 +365,6 @@ test('I15: the rows sheet prints the pinyin even with steps off', async () => {
   });
   drawWorksheetPage(ctx, plan.pages[0], plan, {});
   assert.ok(texts.includes('nǐ'), `pinyin printed, got: ${texts.join(', ')}`);
-});
-
-// ---------------------------------------------------------------- I11
-test('I11: the chat translation follows the app language', async () => {
-  const { buildSystemPrompt, parseReply } = await import('../src/chat/prompts.js');
-  assert.match(buildSystemPrompt({ uiLang: 'es' }), /Spanish/);
-  assert.match(buildSystemPrompt({ uiLang: 'en' }), /English/);
-  assert.equal(parseReply('{"zh":"你好","tr":"Hola"}').en, 'Hola');
 });
 
 // ---------------------------------------------------------------- I9

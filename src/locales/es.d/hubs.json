@@ -34,14 +34,12 @@
       "worksheet": "Cuaderno de caligrafía",
       "anki": "Exportar / importar a Anki",
       "account": "Cuenta y sincronización",
-      "conversation": "Práctica de conversación",
       "descriptions": {
         "progress": "Tu calendario de estudio, semana a semana",
         "achievements": "Lo que ya has desbloqueado",
         "worksheet": "Hoja imprimible con cuadrícula",
         "anki": "Pasa tus tarjetas de ida y vuelta a Anki",
-        "account": "Sincronización opcional entre tus dispositivos",
-        "conversation": "Charla en chino con un compañero de IA"
+        "account": "Sincronización opcional entre tus dispositivos"
       }
     }
   }

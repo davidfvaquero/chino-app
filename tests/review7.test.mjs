@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { WEBLLM_CDN_URL } from '../src/chat/webllm-provider.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
 import { migrateSecrets, retireLegacySecrets } from '../src/secrets.js';
 import { createSync } from '../src/sync/client.js';
@@ -18,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // ---------------------------------------------------------------- I1: CSP
 
-test('I1: the CSP allows WebLLM (jsDelivr + wasm) and any https host (Ollama)', () => {
+test('I1: the CSP only runs same-origin scripts (no chat CDN) and any https host for sync', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const match = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
   assert.ok(match, 'index.html has a Content-Security-Policy meta');
@@ -29,9 +28,11 @@ test('I1: the CSP allows WebLLM (jsDelivr + wasm) and any https host (Ollama)', 
   };
 
   const scriptSrc = directive('script-src');
-  const webllmOrigin = new URL(WEBLLM_CDN_URL).origin;
-  assert.ok(scriptSrc.includes(webllmOrigin), `script-src allows ${webllmOrigin} (got "${scriptSrc}")`);
-  assert.ok(scriptSrc.includes("'wasm-unsafe-eval'"), `script-src allows wasm (got "${scriptSrc}")`);
+  // The AI chat is gone, so no third-party script may run: jsDelivr is out and
+  // wasm compilation is no longer needed.
+  assert.equal(scriptSrc, "'self'", `script-src is self only (got "${scriptSrc}")`);
+  assert.ok(!scriptSrc.includes('jsdelivr'), `script-src does not allow jsDelivr (got "${scriptSrc}")`);
+  assert.ok(!scriptSrc.includes('wasm-unsafe-eval'), `script-src does not allow wasm (got "${scriptSrc}")`);
 
   const connectSrc = directive('connect-src');
   assert.ok(connectSrc.includes('https:'), `connect-src allows https hosts (got "${connectSrc}")`);

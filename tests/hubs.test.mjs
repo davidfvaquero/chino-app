@@ -20,7 +20,7 @@ const HUBS = { learn: 'src/screens/learn.js', extras: 'src/screens/extras.js' };
 /** Areas this task connected (they used to be reachable by route only). */
 const NEW_AREAS = {
   learn: ['plan', 'exam', 'typing'],
-  extras: ['worksheet', 'anki', 'account', 'conversation'],
+  extras: ['worksheet', 'anki', 'account'],
 };
 const MAX_DESCRIPTION = 80;
 

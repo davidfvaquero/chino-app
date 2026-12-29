@@ -34,14 +34,12 @@
       "worksheet": "Worksheet",
       "anki": "Anki export / import",
       "account": "Account & sync",
-      "conversation": "Conversation practice",
       "descriptions": {
         "progress": "Your study calendar, week by week",
         "achievements": "What you have unlocked so far",
         "worksheet": "Printable stroke-order grid",
         "anki": "Move your cards in and out of Anki",
-        "account": "Optional sync between your devices",
-        "conversation": "Chat in Chinese with an AI partner"
+        "account": "Optional sync between your devices"
       }
     }
   }

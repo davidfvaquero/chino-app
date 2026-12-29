@@ -5,7 +5,6 @@
  *
  * Covered here:
  *   #7  the SW precache must carry the lesson content (offline #/learn/lessons/*)
- *   #18 the OpenRouter stream must release its reader when the consumer stops
  * Run: node --test tests/regression-round1.test.mjs
  */
 import { test } from 'node:test';
@@ -14,7 +13,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { isShellAsset, SHELL_ASSET_RE } from '../scripts/lib/shell-assets.mjs';
-import { createOpenRouterProvider } from '../src/chat/providers.js';
 
 const ROOT = new URL('../', import.meta.url);
 const src = (rel) => readFileSync(fileURLToPath(new URL(rel, ROOT)), 'utf8');
@@ -69,31 +67,3 @@ test('I9: the precache carries the small content; offline screens say so', () =>
   assert.match(read, /common\.offline/);
 });
 
-// --------------------------------------------------------------- REVIEW #18
-test('#18 streaming: the reader is released when the consumer stops early', async () => {
-  let cancelled = false;
-  const encoder = new TextEncoder();
-  const chunk = (text) => `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
-  const body = new ReadableStream({
-    start(controller) {
-      controller.enqueue(encoder.encode(chunk('你')));
-      controller.enqueue(encoder.encode(chunk('好')));
-      // Never closes: the consumer must cancel it (route change / abort).
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  const provider = createOpenRouterProvider({
-    apiKey: 'sk-test',
-    model: 'foo:free',
-    fetchImpl: async () => new Response(body, { status: 200 }),
-  });
-
-  const stream = provider.send([{ role: 'user', content: 'hi' }]);
-  const first = await stream.next();
-  assert.equal(first.value, '你');
-  await stream.return(); // stop early, like leaving the conversation screen
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(cancelled, true, 'the fetch body reader was cancelled');
-});
