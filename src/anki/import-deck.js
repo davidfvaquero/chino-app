@@ -26,7 +26,7 @@
  *   importDeck(result, { name, now, store, media, onProgress }) -> summary
  */
 import storage from '../storage.js';
-import { sm2FromCard, mediaMime, stripAnki } from './package.js';
+import { sm2FromCard, mediaMime, stripAnki, revlogTimeOf } from './package.js';
 import { renderNote, extractMedia, plainText } from './template.js';
 import { createMediaStore } from './media-store.js';
 import { tonelessKey } from '../pinyin.js';
@@ -77,12 +77,12 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
   const revlogByCard = new Map();
   for (const row of result?.revlog ?? []) {
     const cid = Number(row.cid);
-    const at = Number(row.id) > 1e11 ? Number(row.id) : Number(row.id) * 1000;
+    const at = revlogTimeOf(row.id);
     const current = revlogByCard.get(cid);
     if (!current) revlogByCard.set(cid, { first: at, last: at, lastId: Number(row.id), lastEase: Number(row.ease) });
     else {
       if (at < current.first) current.first = at;
-      if (Number(row.id) > current.lastId) {
+      if (at >= current.last) {
         current.last = at;
         current.lastId = Number(row.id);
         current.lastEase = Number(row.ease);

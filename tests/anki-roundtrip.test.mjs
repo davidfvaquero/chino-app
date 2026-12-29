@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readAnkiPackage, dayOf, msOfDay, ROLLOVER_HOUR } from '../src/anki/package.js';
+import { readAnkiPackage, dayOf, msOfDay, ROLLOVER_HOUR, revlogTimeOf } from '../src/anki/package.js';
+import { loadSqlite } from '../src/anki/sqlite.js';
+import { buildZip } from '../src/anki/zip-write.js';
 import { createMediaStore } from '../src/anki/media-store.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
 import { makeCard, grade, isNewCard } from '../src/srs.js';
@@ -176,6 +178,154 @@ test('control case: 3 new cards rated again/hard/good keep state and 3 revlog ro
       assert.ok(Math.abs(copy.ease - original.ease) < 1e-9);
       if (original.learning) assert.ok(Math.abs(copy.due - original.due) <= 60_000);
       else assert.equal(dayOf(copy.due, original.due), 0);
+    }
+  } finally {
+    process.env.TZ = previous;
+  }
+});
+
+/**
+ * Minimal legacy package: `count` notes/cards whose numeric note and card ids
+ * are the SAME in every package (only the note guids differ), which is what
+ * Anki writes when two decks are exported on the same day.
+ */
+async function syntheticPackage({ name, crt, count = 6, baseId }) {
+  const SQL = await loadSqlite();
+  const db = new SQL.Database();
+  db.run(`CREATE TABLE col (id integer PRIMARY KEY, crt integer, mod integer, scm integer, ver integer,
+    dty integer, usn integer, ls integer, conf text, models text, decks text, dconf text, tags text)`);
+  db.run(`CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, mod integer, usn integer,
+    tags text, flds text, sfld integer, csum integer, flags integer, data text)`);
+  db.run(`CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer, mod integer,
+    usn integer, type integer, queue integer, due integer, ivl integer, factor integer, reps integer,
+    lapses integer, left integer, odue integer, odid integer, flags integer, data text)`);
+  db.run(`CREATE TABLE revlog (id integer PRIMARY KEY, cid integer, usn integer, ease integer, ivl integer,
+    lastIvl integer, factor integer, time integer, type integer)`);
+  const models = {
+    101: {
+      id: 101, name: 'QA Basic', type: 0, css: '',
+      flds: [{ name: 'Front', ord: 0 }, { name: 'Back', ord: 1 }],
+      tmpls: [{ name: 'Card 1', ord: 0, qfmt: '{{Front}}', afmt: '{{FrontSide}}<hr>{{Back}}' }],
+    },
+  };
+  const decks = { 11: { id: 11, name } };
+  db.run('INSERT INTO col VALUES (1, ?, 0, 0, 11, 0, 0, 0, ?, ?, ?, ?, ?)', [
+    crt, '{"schedVer":2}', JSON.stringify(models), JSON.stringify(decks), '{}', '{}',
+  ]);
+  const nowSec = crt + 200 * 86400;
+  for (let i = 0; i < count; i += 1) {
+    const noteId = baseId + i;
+    const cardId = baseId + 500000 + i;
+    const [type, queue, due, ivl, reps] = i < 2 ? [0, 0, i, 0, 0]
+      : i < 4 ? [2, 2, 130, 7, 4] : [1, 1, nowSec, 0, 1];
+    db.run("INSERT INTO notes VALUES (?, ?, 101, ?, 0, ' qa ', ?, ?, 0, 0, '')", [
+      noteId, `${name}-${i}`, crt, `QA ${i}\u001fBack ${i}`, `QA ${i}`,
+    ]);
+    db.run("INSERT INTO cards VALUES (?, ?, 11, 0, ?, 0, ?, ?, ?, ?, 2500, ?, 0, 0, 0, 0, 0, '')", [
+      cardId, noteId, crt, type, queue, due, ivl, reps,
+    ]);
+    if (i >= 2 && i < 4) {
+      // Same numeric id in both packages (only the notes' guids differ).
+      db.run('INSERT INTO revlog VALUES (?, ?, 0, 3, 7, 3, 2500, 1000, 1)', [
+        (crt + 90 * 86400) * 1000 + i, cardId,
+      ]);
+    }
+  }
+  const bytes = buildZip([
+    { name: 'collection.anki2', data: new Uint8Array(db.export()) },
+    { name: 'media', data: new TextEncoder().encode('{}') },
+  ]);
+  db.close();
+  return bytes;
+}
+
+test('two collections sharing numeric note/card ids export as 12 cards and come back field by field', async () => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'Europe/Madrid';
+  try {
+    const crt = 1_700_000_000; // same day for both packages
+    const baseId = crt + 86400;
+    const [pkgA, pkgB] = await Promise.all([
+      syntheticPackage({ name: 'Colección A', crt, baseId }),
+      syntheticPackage({ name: 'Colección B', crt, baseId }),
+    ]);
+    const readA = await readAnkiPackage(pkgA);
+    const readB = await readAnkiPackage(pkgB);
+    assert.equal(readA.ok, true);
+    assert.equal(readB.ok, true);
+    assert.equal(readA.cards.length, 6);
+
+    const now = localTime(2026, 11, 29, 12, 0, 0);
+    const store = createStorage(memoryDriver());
+    const media = createMediaStore();
+    await importCollection(readA, { name: 'Colección A', now, store, media });
+    await importCollection(readB, { name: 'Colección B', now: now + 1000, store, media });
+    const originals = (await store.list('srs')).map((row) => row.value);
+    assert.equal(originals.length, 12);
+
+    // The regression: identical numeric ids used to hit cards.id UNIQUE.
+    const exported = await exportPackage({ store, media, now: now + DAY });
+    assert.equal(exported.stats.cards, 12);
+    const reread = await readAnkiPackage(exported.bytes);
+    assert.equal(reread.ok, true, reread.ok ? '' : JSON.stringify(reread.error));
+    assert.equal(reread.cards.length, 12);
+    assert.equal(new Set(reread.cards.map((card) => card.id)).size, 12, 'card ids are unique');
+    assert.equal(new Set(reread.notes.map((note) => note.id)).size, 12, 'note ids are unique');
+    assert.equal(new Set(reread.revlog.map((row) => row.id)).size, reread.revlog.length, 'revlog ids are unique');
+    assert.equal(reread.revlog.length, 4, 'one history row per reviewed card');
+
+    const copiesStore = createStorage(memoryDriver());
+    const copiesMedia = createMediaStore();
+    const summary = await importCollection(reread, { name: 'Exportado', now: now + 2 * DAY, store: copiesStore, media: copiesMedia });
+    assert.equal(summary.added, 12);
+    const copies = (await copiesStore.list('srs')).map((row) => row.value);
+    assert.equal(copies.length, 12);
+    const byNote = new Map(copies.map((card) => [`${card.anki.noteGuid}:${card.anki.ord}`, card]));
+    for (const original of originals) {
+      const copy = byNote.get(`${original.anki.noteGuid}:${original.anki.ord}`);
+      assert.ok(copy, `missing ${original.anki.noteGuid}`);
+      compareCard(original, copy, reread.crt * 1000);
+      assert.equal(copy.ankiFront, original.ankiFront);
+      assert.equal(copy.ankiBack, original.ankiBack);
+      assert.equal(copy.deckName, original.deckName);
+    }
+  } finally {
+    process.env.TZ = previous;
+  }
+});
+
+test('two reviews in the same millisecond keep their exact timestamps after a round trip', async () => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'Europe/Madrid';
+  try {
+    const at = localTime(2026, 11, 29, 15, 0, 0, 123);
+    const cards = [];
+    for (let i = 0; i < 2; i += 1) {
+      let card = makeCard({ id: 900 + i, hanzi: `同${i}`, pinyin: `tóng ${i}`, english: [`same ${i}`] }, at - 5000);
+      const wasNew = isNewCard(card);
+      card = { ...grade(card, 'good', at), reviews: 1 };
+      if (wasNew) card.firstReviewedAt = at;
+      cards.push(card);
+    }
+    const media = { listCollections: async () => [], getBlob: async () => null };
+    const exported = await exportPackage({ cards, media, now: at + 1000 });
+    const reread = await readAnkiPackage(exported.bytes);
+    assert.equal(reread.ok, true, reread.ok ? '' : JSON.stringify(reread.error));
+    assert.equal(reread.revlog.length, 2);
+    assert.equal(new Set(reread.revlog.map((row) => row.id)).size, 2, 'revlog ids are unique');
+    for (const row of reread.revlog) assert.equal(revlogTimeOf(row.id), at, 'id keeps the exact ms');
+
+    const store = createStorage(memoryDriver());
+    const mediaStore = createMediaStore();
+    await importCollection(reread, { name: 'Mismo ms', now: at + 2000, store, media: mediaStore });
+    const copies = (await store.list('srs')).map((row) => row.value);
+    assert.equal(copies.length, 2);
+    const byGuid = new Map(copies.map((card) => [card.anki.noteGuid, card]));
+    for (const original of cards) {
+      const copy = byGuid.get(guidFor(original.id));
+      assert.ok(copy, `missing ${original.id}`);
+      assert.equal(copy.lastReviewed, at, `card ${original.id} lastReviewed`);
+      assert.equal(copy.firstReviewedAt, at, `card ${original.id} firstReviewedAt`);
     }
   } finally {
     process.env.TZ = previous;

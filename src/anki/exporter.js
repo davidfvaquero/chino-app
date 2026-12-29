@@ -13,7 +13,9 @@
  *   - scheduling: interval (days), ease (factor * 1000), reps, lapses,
  *     due in days from `col.crt`, learning timestamps, suspended (queue -1);
  *   - history: imported revlog rows plus one synthetic row per reviewed app
- *     card (from `lastReviewed`), so Anki shows a review history;
+ *     card (from `lastReviewed`), so Anki shows a review history. Revlog ids
+ *     are `ms * 1000 + n`, which keeps the real millisecond while breaking
+ *     ties between reviews made in the same millisecond;
  *   - media: audio/images read from the local media store (never synced).
  *
  * Pure logic: no DOM. Persistence only through the storage API (cards) and a
@@ -29,7 +31,7 @@ import { buildZip } from './zip-write.js';
 import { createMediaStore } from './media-store.js';
 import { isNewCard } from '../srs.js';
 import { localDayKey } from '../day.js';
-import { dayOf, msOfDay, ROLLOVER_HOUR } from './package.js';
+import { dayOf, msOfDay, ROLLOVER_HOUR, revlogIdFor, revlogTimeOf } from './package.js';
 
 export const DAY_S = 86_400;
 export const SYNTH_MODEL_ID = 9900000001;
@@ -166,6 +168,23 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
   const models = new Map(); // id -> model
   const cardRows = [];
   const cardToNumeric = new Map();
+  // Card and note ids must be unique inside one package: two imported
+  // collections can share the numeric Anki ids they came with.
+  const usedCardIds = new Set();
+  const usedNoteIds = new Set();
+  const nextFreeId = (id) => (id >= 2_000_000_000 ? 2 : id + 1);
+  const uniqueCardId = (candidate, card) => {
+    let id = Number.isFinite(candidate) && candidate > 0 ? candidate : hashId(`card:${card.id}`, 11);
+    while (usedCardIds.has(id)) id = nextFreeId(id);
+    usedCardIds.add(id);
+    return id;
+  };
+  const uniqueNoteId = (guid) => {
+    let id = hashId(`note:${guid}`, 3);
+    while (usedNoteIds.has(id)) id = nextFreeId(id);
+    usedNoteIds.add(id);
+    return id;
+  };
   const ordered = [...cards].sort(
     (a, b) => Number(a.due ?? 0) - Number(b.due ?? 0) || String(a.id).localeCompare(String(b.id)),
   );
@@ -194,7 +213,7 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
       }
       if (!notes.has(guid)) {
         notes.set(guid, {
-          id: hashId(`note:${guid}`, 3), guid, mid, mod: Number(note?.mod ?? card.anki?.noteMod ?? 1),
+          id: uniqueNoteId(guid), guid, mid, mod: Number(note?.mod ?? card.anki?.noteMod ?? 1),
           tags: Array.isArray(note?.tags) ? note.tags.join(' ') : '', fields: noteFields,
         });
       }
@@ -213,18 +232,18 @@ function collectNotes(cards, collections, { crt, crtMs, now }) {
         asString(card.example ?? card.ankiBack ?? ''),
         [card.kind, card.source].filter(Boolean).join(' '),
       ];
-      noteId = hashId(`note:${guid}`, 3);
       deckId = hashId(`deck:own:${deckName}`, 5);
       if (!notes.has(guid)) {
-        notes.set(guid, { id: noteId, guid, mid, mod: Math.floor(Number(now) / 1000), tags: card.source ? `source:${card.source}` : '', fields: noteFields });
+        notes.set(guid, { id: uniqueNoteId(guid), guid, mid, mod: Math.floor(Number(now) / 1000), tags: card.source ? `source:${card.source}` : '', fields: noteFields });
       }
+      noteId = notes.get(guid).id;
     }
 
     const order = isNewCard(card) || !(card.reps > 0) ? newOrder++ : 0;
-    const originalCardId = Number(card.anki?.cardId);
-    const numericId = Number.isFinite(originalCardId) && originalCardId > 0
-      ? originalCardId
-      : hashId(`card:${card.id}`, 11);
+    // Imported cards keep their numeric id while it is free; when two
+    // collections collide, a deterministic id derived from the app card id
+    // (which already carries the collection) takes over.
+    const numericId = uniqueCardId(Number(card.anki?.cardId), card);
     const row = ankiCardRow(card, { crt, crtMs, cardId: numericId, noteId, deckId, order, now });
     const rowWithMeta = { ...row, __cardId: card.id, __collectionId: collectionId ?? null, __deckName: deckName };
     cardRows.push(rowWithMeta);
@@ -284,21 +303,42 @@ async function buildDatabase(cards, collections, now) {
   // when different, first review), so lastReviewed/firstReviewedAt round-trip.
   const revlog = [];
   const seenIds = new Set();
+  const revlogCounters = new Map(); // epoch ms -> next free disambiguator
   const collectionIds = new Set(cardRows.map((row) => row.__collectionId).filter(Boolean));
   const revlogRange = new Map(); // numeric card id -> { min, max } (epoch ms)
-  const timeOfRevlog = (id) => (Number(id) > 1e11 ? Number(id) : Number(id) * 1000);
   const trackRange = (cid, at) => {
     const range = revlogRange.get(cid) ?? { min: Infinity, max: -Infinity };
     if (at < range.min) range.min = at;
     if (at > range.max) range.max = at;
     revlogRange.set(cid, range);
   };
-  const addRevlog = (cid, atMs, { ease = 3, ivl = 0, lastIvl = 0, factor = 2500, type = 0 } = {}) => {
-    let id = Math.round(Number(atMs));
-    while (seenIds.has(id)) id += 1;
+  // The id encodes the real epoch ms (`ms * 1000 + n`); only `n` breaks ties,
+  // so two reviews in the same millisecond keep their exact timestamp.
+  const revlogId = (ms) => {
+    let n = revlogCounters.get(ms) ?? 0;
+    for (; n < 1000; n += 1) {
+      const id = revlogIdFor(ms, n);
+      if (!seenIds.has(id)) {
+        revlogCounters.set(ms, n + 1);
+        seenIds.add(id);
+        return id;
+      }
+    }
+    // 1000 reviews in one millisecond: move to the next free millisecond.
+    let fallback = ms;
+    let id = revlogIdFor(fallback, 0);
+    while (seenIds.has(id)) {
+      fallback += 1;
+      id = revlogIdFor(fallback, 0);
+    }
     seenIds.add(id);
-    revlog.push({ id, cid, ease, ivl, lastIvl, factor, time: 0, type });
-    trackRange(cid, id);
+    return id;
+  };
+  const addRevlog = (cid, atMs, { ease = 3, ivl = 0, lastIvl = 0, factor = 2500, time = 0, type = 0 } = {}) => {
+    const ms = Math.round(Number(atMs));
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    revlog.push({ id: revlogId(ms), cid, ease, ivl, lastIvl, factor, time, type });
+    trackRange(cid, ms);
   };
   // Imported notes keep their original Anki card id so revlog rows find them.
   const ankiCardToAppId = new Map();
@@ -311,10 +351,10 @@ async function buildDatabase(cards, collections, now) {
       const appId = ankiCardToAppId.get(`${collectionId}:${entry.cid}`);
       const numeric = appId ? cardToNumeric.get(appId) : null;
       if (!numeric) continue;
-      if (seenIds.has(Number(entry.id))) continue;
-      revlog.push({ ...entry, cid: numeric });
-      seenIds.add(Number(entry.id));
-      trackRange(numeric, timeOfRevlog(entry.id));
+      addRevlog(numeric, revlogTimeOf(entry.id), {
+        ease: Number(entry.ease ?? 3), ivl: Number(entry.ivl ?? 0), lastIvl: Number(entry.lastIvl ?? 0),
+        factor: Number(entry.factor ?? 2500), time: Number(entry.time ?? 0), type: Number(entry.type ?? 0),
+      });
     }
   }
   for (const row of cardRows) {

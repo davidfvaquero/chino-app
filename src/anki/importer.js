@@ -28,7 +28,7 @@
 import storage from '../storage.js';
 import { createMediaStore } from './media-store.js';
 import { buildImport, collectionIdFor } from './import-deck.js';
-import { mediaMime } from './package.js';
+import { mediaMime, revlogTimeOf } from './package.js';
 import { localDayKey, localDayNumber } from '../day.js';
 
 export const ADDON_TABLES = new Set([
@@ -325,7 +325,8 @@ export async function importCollection(result, {
   const revlogByCard = new Map();
   for (const row of packageRevlog) {
     const current = revlogByCard.get(row.cid) ?? 0;
-    if (Number(row.id) > current) revlogByCard.set(row.cid, Number(row.id));
+    const at = revlogTimeOf(row.id);
+    if (at > current) revlogByCard.set(row.cid, at);
   }
 
   await mediaStore.persist?.();
@@ -463,7 +464,7 @@ export async function importRevlog(revlog, { store = storage, collectionId, seen
     if (!Number.isFinite(id) || seenSet.has(id)) continue;
     seenSet.add(id);
     added += 1;
-    const at = id > 1e11 ? id : id * 1000; // Anki revlog ids are epoch ms
+    const at = revlogTimeOf(id); // exported ids are `ms * 1000 + n`
     const key = localDayKey(new Date(at));
     days[key] = (days[key] ?? 0) + 1;
   }
