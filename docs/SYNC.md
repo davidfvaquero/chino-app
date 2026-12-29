@@ -77,16 +77,19 @@ blobs is out of scope for now.
   `src/sync/providers.js` decides. To bring the password back, in this order:
   set up SMTP, turn **Confirm email** on (Authentication → Emails), turn the
   **Email** provider on.
-- **Email is not verified, and the recommended mode leaves only Google.**
-  "Confirm email" is **off**, but with the Email provider disabled the only way
-  in is Google, whose addresses Google has already verified, so nobody can
-  pre-register `tu@gmail.com`. If Email is turned back on: **Confirm email on,
-  with SMTP** first (Supabase → Authentication → Emails), then the password
-  provider. The app already handles the "Confirm email" answer
-  (`account.errorConfirmEmail`, signup does not pretend to be signed in) and
-  shows the form again as soon as the server reports `"email":true`. These
-  settings live in the Supabase dashboard, not in this repo: applying them is
-  an ops step (see `docs/PENDIENTES-thermo.md`).
+- **Email is verified when the project is set up that way.** With no SMTP and
+  "Confirm email" off, an open password signup lets anyone register somebody
+  else's email; that is why the default recommendation is Google only. The
+  supported alternative is **SMTP (Brevo) + Confirm email on + Email provider
+  on**, explained below: every address is then proven, nobody can
+  pre-register `tu@gmail.com`, and a later Google sign-in with the same
+  verified address is **merged automatically by Supabase** (one account, two
+  identities). The app handles both answers: with "Confirm email" on, a signup
+  does **not** return a session and the screen says «Revisa tu correo» with
+  **Reenviar**; a sign-in with an unconfirmed address answers
+  `email_not_confirmed` and the screen says «Confirma tu correo» instead of
+  «wrong password». Nothing to edit in the repo for this: the dashboard switch
+  and the SMTP credentials are the setup (see below).
 - **Supabase rate limits.** Signup/sign-in calls are rate-limited per project
   and per IP (`over_request_rate_limit`, HTTP 429). The screen says so; just
   wait a moment.
@@ -95,6 +98,118 @@ blobs is out of scope for now.
   up to **1 year** after the pause. The homelab cron queries it once a day so it
   stays awake; while it is down the app keeps working offline and the Account
   screen warns that the server is not responding.
+
+## Verified email with your own SMTP (Brevo)
+
+This is the supported way to have **both** email+password and Google with
+verified addresses. Everything is dashboard setup: **no SMTP password, no
+`service_role` key and no provider secret ever goes into this repo** (`src/sync/config.js`
+only holds the public Project URL and publishable key).
+
+### 1. SMTP in Supabase (Brevo)
+
+1. Create a free account at <https://www.brevo.com>. In **Senders & domains**
+   add and **verify the sender address** you will use (`no-reply@your-domain`
+   is best; a Gmail address works but is more likely to land in spam, see §7).
+2. In Brevo open **SMTP & API → SMTP keys** and create a key. That key is the
+   SMTP password — not your Brevo login password.
+3. In Supabase open **Authentication → Emails → SMTP Settings** and fill:
+   - **Host:** `smtp-relay.brevo.com`
+   - **Port:** `587` (STARTTLS)
+   - **Username:** the email address of the Brevo account (or the SMTP login
+     Brevo shows, `xxxxxxx@smtp-brevo.com` on newer accounts)
+   - **Password:** the **SMTP key** from step 2
+   - **Sender email:** the address verified in step 1
+   - **Sender name:** `Chino`
+4. Save and use **Send test email**. If it does not arrive, check the Brevo
+   *Transactional → Logs* page: it says whether Brevo accepted the message.
+
+### 2. Turn on «Confirm email»
+
+**Authentication → Sign In / Providers → Email**: keep the provider **enabled**
+and turn **Confirm email** **on**. That flips `mailer_autoconfirm` to `false`,
+so `POST /auth/v1/signup` no longer returns a session. To check it, with the
+project URL and the publishable key:
+
+```sh
+curl -s "$URL/auth/v1/settings" -H "apikey: $KEY" | grep -E 'mailer_autoconfirm|"email"'
+```
+
+It must print `"mailer_autoconfirm":false` and `"email":true`. The app reads
+`external.email`, so the form comes back on the next visit.
+
+### 3. Site URL and Redirect URLs
+
+**Authentication → URL Configuration**:
+
+- **Site URL:** where the app is served, e.g.
+  `https://<your-user>.github.io/chino-app/`.
+- **Redirect URLs:** add the same URL **with its path**, plus the local dev URL
+  while testing, e.g. `http://localhost:8080/`. Supabase only redirects to an
+  address on this list; a missing entry is the usual reason a confirmation or
+  recovery link comes back to the wrong place.
+- The app asks for recovery emails with `redirect_to` set to its own address
+  (`src/auth/session.js`, `recover()`), so this list is what makes the link
+  return to the app.
+
+### 4. Email templates (Spanish)
+
+Paste the subject and body from **`docs/supabase-plantillas-correo.txt`** into
+**Authentication → Email Templates** (Confirm signup, Reset password and, if
+used, Change email). Do not touch the `{{ .ConfirmationURL }}` placeholders.
+The rest of the templates are unused and can stay as they are.
+
+### 5. What the app does with the links
+
+- **Signup with Confirm email on:** no session is returned; the gate shows
+  «Revisa tu correo: te hemos enviado un enlace a <correo>» with **Reenviar**
+  (`POST /auth/v1/resend`, `type=signup`, 60 s cooldown), **Cambiar de correo**
+  and **Continuar sin cuenta**. The user is never stuck without an exit.
+- **Sign-in with an unconfirmed address:** Supabase answers
+  `email_not_confirmed`; the gate says «Confirma tu correo» with **Reenviar**
+  instead of «wrong email or password».
+- **Return from the confirmation link** (`#access_token=...&type=signup` or
+  `?token_hash=...&type=signup`): the session is saved, the URL is cleaned
+  before anything else, and the app opens with the toast «Correo confirmado».
+  A link carrying `?code=` is redeemed with the PKCE verifier of this tab, as
+  with Google.
+- **Forgot password** (button on the entry screen and in Account): asks for the
+  address and calls `POST /auth/v1/recover` with `redirect_to`. The answer is
+  always «Si existe una cuenta, te hemos enviado un correo» — it never reveals
+  whether the address is registered. The recovery link returns with
+  `type=recovery`; the app shows «Elige una contraseña nueva» (8+ characters,
+  confirmation, show/hide) and saves it with `PUT /auth/v1/user` before opening
+  the app.
+- **Account** shows the linked sign-in methods (`identities` of
+  `GET /auth/v1/user`), offers **Cambiar contraseña** when an email identity
+  exists, and **Añadir contraseña** for an account created with Google only.
+
+Unconfirmed legacy signups (from before this switch) keep working: the first
+successful sign-in after confirming adopts the same server account, and the
+local progress is merged by the normal pull-merge-push.
+
+### 6. Google + email: one account
+
+Supabase merges identities when the **same verified address** signs in with
+Google: one user, `identities: [email, google]`. There is no extra app step and
+the local data is never duplicated — the merge happens on the server, the
+client keeps one session per user id and the local stores are merged by key
+(`src/sync/merge.js`), not appended. The entry screen says it out loud: «Si ya
+tienes una cuenta con este correo, entra con Google y se unirá sola».
+
+### 7. Limits, spam and costs
+
+- **Free SMTP quotas.** Brevo's free plan allows **300 emails/day**; Supabase
+  also rate-limits its own auth emails (a few per hour while the built-in
+  sender is used, higher with your SMTP). The app honours the cooldown: the
+  **Reenviar** button waits 60 s and says so.
+- **Spam is likely at first.** Sending from a Gmail address (or a new domain
+  without SPF/DKIM/DMARC) often lands in Gmail's spam folder; tell users to
+  check it. Verify the domain in Brevo and add the DNS records Brevo lists to
+  improve delivery. The templates include a plain-link fallback for clients
+  that block buttons.
+- **No secret in the repo.** The SMTP key lives only in Supabase; the app
+  never sends email itself and never sees that key.
 
 ## Recommended mode: Google only, and how to check it
 

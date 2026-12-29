@@ -1,0 +1,35 @@
+PLANTILLAS DE CORREO EN ESPAÑOL PARA SUPABASE
+(Authentication > Email Templates. Pega el ASUNTO y el CUERPO de cada una. No cambies las partes entre llaves dobles.)
+
+=== 1. Confirm signup (confirmar registro) ===
+ASUNTO:
+Confirma tu correo para Chino
+
+CUERPO:
+<h2>Bienvenido a Chino</h2>
+<p>Pulsa el botón para confirmar tu correo y empezar a guardar tu progreso.</p>
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#c0392b;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Confirmar mi correo</a></p>
+<p>Si el botón no funciona, copia este enlace en tu navegador:<br>{{ .ConfirmationURL }}</p>
+<p>Si no has creado tú esta cuenta, ignora este mensaje: no pasará nada.</p>
+
+=== 2. Reset password (recuperar contraseña) ===
+ASUNTO:
+Cambia tu contraseña de Chino
+
+CUERPO:
+<h2>Cambiar contraseña</h2>
+<p>Hemos recibido una petición para cambiar tu contraseña.</p>
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#c0392b;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Elegir una contraseña nueva</a></p>
+<p>Si el botón no funciona, copia este enlace en tu navegador:<br>{{ .ConfirmationURL }}</p>
+<p>Si no lo has pedido tú, ignora este mensaje. Tu contraseña actual sigue igual.</p>
+
+=== 3. Change email address (cambiar correo) ===
+ASUNTO:
+Confirma tu nuevo correo en Chino
+
+CUERPO:
+<h2>Nuevo correo</h2>
+<p>Pulsa para confirmar que este es tu nuevo correo.</p>
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#c0392b;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Confirmar el cambio</a></p>
+
+(Las demas plantillas, Invite user, Magic link y Reauthentication, no se usan: dejalas como estan.)
