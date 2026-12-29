@@ -28,8 +28,10 @@ for (const [hub, file] of HUBS) {
     const areas = areasOf(text);
     const groups = groupsOf(text);
     const grouped = groups.flatMap((g) => g.areas);
-    assert.deepEqual([...grouped].sort(), [...areas].sort(), `${hub}: grouped set differs from AREAS`);
+    // Retired areas stay in AREAS as redirect-only routes (see REDIRECTS) and
+    // are not shown in the menu; everything the menu shows must be registered.
     assert.equal(new Set(grouped).size, grouped.length, `${hub}: an area is grouped twice`);
+    for (const area of grouped) assert.ok(areas.includes(area), `${hub}: "${area}" is in a block but not in AREAS`);
     const expected = { learn: 4, extras: 3 };
     assert.equal(groups.length, expected[hub] ?? 3, `${hub}: unexpected number of blocks`);
     if (hub === 'learn') {

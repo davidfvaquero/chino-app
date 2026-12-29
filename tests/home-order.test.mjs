@@ -16,7 +16,6 @@ import { fileURLToPath } from 'node:url';
 import { installFakeDom } from './helpers/fake-dom.mjs';
 import { registerLocale } from '../src/i18n.js';
 import { configure } from '../src/data-url.js';
-import storage from '../src/storage.js';
 import { currentLevelIndex, LEVEL_ORDER } from '../src/screens/home.js';
 import { loadMergedLocale } from '../scripts/build-locales.mjs';
 
@@ -62,27 +61,26 @@ const fetchStub = async (url) => {
   return { ok: false, status: 404, json: async () => ({}) };
 };
 
-test('Home renders review, word of the day and plan before the path, path last before More', async () => {
+test('Home renders review and word of the day before the path, path last before More', async () => {
   const dom = installFakeDom();
   try {
     registerLocale('en', await loadMergedLocale(new URL('../src/locales/', import.meta.url), 'en'));
     configure({ base: new URL('../public/data/', import.meta.url).href, fetch: fetchStub });
-    // A started plan so the plan card has something to show.
-    await storage.set('progress', 'plan:hsk1-30d', { startDay: 1, completed: [] });
 
     const { render } = await import('../src/screens/home.js');
     const container = new dom.FakeNode('div');
     await render(container, { navigate() {} });
 
     const blocks = container.querySelector('.home').children.map((node) => node.dataset.role ?? node.className.split(' ')[0]);
-    const order = ['path-top', 'review', 'wotd', 'plan', 'path', 'path-more'];
+    // The 30-day plan card is gone: the lesson path is the only guided path.
+    const order = ['path-top', 'review', 'wotd', 'path', 'path-more'];
     assert.deepEqual(blocks, order, `Home order must be ${order.join(' > ')}`);
 
     // The review card and the word of the day are before the path, so the first
     // screen shows them without scrolling past the lesson nodes.
     assert.ok(blocks.indexOf('review') < blocks.indexOf('path'), 'review before path');
     assert.ok(blocks.indexOf('wotd') < blocks.indexOf('path'), 'word of the day before path');
-    assert.ok(blocks.indexOf('plan') < blocks.indexOf('path'), 'plan before path');
+    assert.ok(!blocks.includes('plan'), 'no plan card on Home any more');
   } finally {
     dom.restore();
   }

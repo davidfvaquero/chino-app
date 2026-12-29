@@ -35,9 +35,21 @@ const AREAS = [
 
 const load = (area) => import(`../extras/${area}.js`);
 
-/** Menu blocks, in reading order. Every area in AREAS appears exactly once. */
+/**
+ * Retired routes (REVIEW-app-chino §2.3): the four statistics screens are now
+ * one "Progreso" screen with inner tabs (`#/extras/stats?tab=...`), so the
+ * old URLs stay valid but send you to the matching tab.
+ */
+export const REDIRECTS = {
+  profile: 'extras/stats?tab=profile',
+  progress: 'extras/stats?tab=calendar',
+  achievements: 'extras/stats?tab=achievements',
+};
+
+/** Menu blocks, in reading order. Only the visible cards live here; retired
+ *  routes (REDIRECTS) stay in AREAS so the hub still accepts and redirects them. */
 const GROUPS = [
-  { key: 'account', areas: ['profile', 'stats', 'progress', 'achievements', 'account', 'backup'] },
+  { key: 'account', areas: ['stats', 'account', 'backup'] },
   { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet', 'anki'] },
   { key: 'about', areas: ['settings'] },
 ];
@@ -64,6 +76,12 @@ const descriptionKey = (area) => `hubs.${HUB}.descriptions.${area}`;
 
 export async function render(container, ctx) {
   const area = ctx?.route?.segments?.[0];
+  if (REDIRECTS[area]) {
+    const target = REDIRECTS[area];
+    if (typeof ctx?.navigate === 'function') ctx.navigate(target, { replace: true });
+    else location.replace(`#/${target}`);
+    return;
+  }
   if (AREAS.includes(area)) return (await load(area)).render(container, ctx);
 
   const modules = await Promise.all(AREAS.map((name) => load(name)));

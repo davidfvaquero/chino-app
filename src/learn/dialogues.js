@@ -1,8 +1,10 @@
 /**
  * dialogues.js — short everyday dialogues (Learn hub area).
  *
- * Screen: `#/learn/dialogues` lists the dialogues (filtered by HSK level),
- * `#/learn/dialogues/<id>` opens one. A dialogue is a two-person conversation
+ * Screen (inside Leer, as its "Diálogos" filter — REVIEW-app-chino §2.5):
+ * `#/read?kind=dialogues` lists the dialogues (filtered by HSK level),
+ * `#/read/dialogue/<id>` opens one. The old `#/learn/dialogues` routes
+ * redirect here (src/screens/learn.js). A dialogue is a two-person conversation
  * shown as A/B bubbles with pinyin (respects the global pinyin switch) and a
  * translation you can show or hide, per-line audio, "play all" (alternating
  * A/B), two practice modes ("You are B" and "Order the dialogue"), an
@@ -260,7 +262,8 @@ export async function render(container, ctx) {
 }
 
 const levelOf = (ctx) => normalizeLevel(ctx?.route?.params?.level);
-const listPath = (level) => (level === DEFAULT_LEVEL ? 'learn/dialogues' : `learn/dialogues?level=${level}`);
+const listPath = (level) => (level === DEFAULT_LEVEL ? 'read?kind=dialogues' : `read?kind=dialogues&level=${level}`);
+const readerPath = (level, id) => `read/dialogue/${encodeURIComponent(id)}${level === DEFAULT_LEVEL ? '' : `?level=${level}`}`;
 
 function backButton(ctx) {
   return h('button', {
@@ -268,7 +271,7 @@ function backButton(ctx) {
     class: 'btn ghost sm',
     'data-action': 'back',
     text: t('dialogues.back'),
-    onclick: () => ctx.navigate('learn/dialogues'),
+    onclick: () => ctx.navigate(listPath(levelOf(ctx))),
   });
 }
 
@@ -305,7 +308,7 @@ async function renderList(container, ctx) {
               type: 'button',
               class: 'card dlg-tile',
               'data-dialogue': entry.id,
-              onclick: () => ctx.navigate(`learn/dialogues/${entry.id}`),
+              onclick: () => ctx.navigate(readerPath(level, entry.id)),
             },
             h('span', { class: 'dlg-tile-title', text: entry.title }),
             h('span', { class: 'dlg-tile-en', text: entry.titleEn }),
@@ -333,7 +336,7 @@ async function renderDialogue(container, ctx, id) {
   if (!dialogue) {
     reset(container).append(
       h('p', { class: 'muted', text: t(offline ? 'common.offline' : 'dialogues.soon') }),
-      h('button', { type: 'button', class: 'btn', text: t('dialogues.back'), onclick: () => ctx.navigate('learn/dialogues') }),
+      h('button', { type: 'button', class: 'btn', text: t('dialogues.back'), onclick: () => ctx.navigate(listPath(levelOf(ctx))) }),
     );
     return;
   }

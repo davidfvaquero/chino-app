@@ -42,14 +42,30 @@ const AREAS = [
 
 const load = (area) => import(`../learn/${area}.js`);
 
-/** Menu blocks, in reading order. Every area in AREAS appears exactly once.
+/**
+ * Retired routes (REVIEW-app-chino §2.4/§2.5): there is one guided path now
+ * (the Home lesson path), so `#/learn/plan` opens Home; dialogues live inside
+ * Leer as the "Diálogos" filter, so the old dialogue URLs forward there.
+ */
+export const REDIRECTS = {
+  plan: () => 'home',
+  dialogues: (ctx) => {
+    const id = ctx?.route?.segments?.[1];
+    const level = ctx?.route?.params?.level;
+    const query = level ? `?level=${encodeURIComponent(level)}` : '';
+    return id ? `read/dialogue/${encodeURIComponent(id)}${query}` : `read?kind=dialogues${level ? `&level=${encodeURIComponent(level)}` : ''}`;
+  },
+};
+
+/** Menu blocks, in reading order. Only the visible cards live here; retired
+ *  routes (REDIRECTS) stay in AREAS so the hub still accepts and redirects them.
  *  P2-1: kept to <= 4 tiles per block (chunking), so "Practice" is split.
  *  `start` runs 5: tone-pairs sits right after tones, its natural contrast. */
 const GROUPS = [
   { key: 'start', areas: ['lessons', 'tones', 'tone-pairs', 'pinyin-chart', 'strokes'] },
-  { key: 'practice', areas: ['sentences', 'dialogues', 'themes', 'dictation'] },
+  { key: 'practice', areas: ['sentences', 'themes', 'dictation'] },
   { key: 'more', areas: ['games', 'hardwords', 'typing', 'hsk-lists'] },
-  { key: 'deepen', areas: ['radicals', 'grammar', 'exam', 'plan'] },
+  { key: 'deepen', areas: ['radicals', 'grammar', 'exam'] },
 ];
 
 /** Hanzi emblem per area (styles.css owns the old ones; the new areas get
@@ -74,6 +90,12 @@ const descriptionKey = (area) => `hubs.${HUB}.descriptions.${area}`;
 
 export async function render(container, ctx) {
   const area = ctx?.route?.segments?.[0];
+  if (REDIRECTS[area]) {
+    const target = REDIRECTS[area](ctx);
+    if (typeof ctx?.navigate === 'function') ctx.navigate(target, { replace: true });
+    else location.replace(`#/${target}`);
+    return;
+  }
   if (area === 'hanzi-del-dia') return (await load(area)).render(container, ctx);
   if (area === 'placement') return (await load(area)).render(container, ctx);
   if (area === 'tone-trainer') return (await load(area)).render(container, ctx);

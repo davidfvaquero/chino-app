@@ -1,6 +1,11 @@
 {
   "read": {
     "loading": "Cargando…",
+    "kindLabel": "Qué quieres leer",
+    "kind": {
+      "readings": "Lecturas",
+      "dialogues": "Diálogos"
+    },
     "empty": "Aún no hay lecturas.",
     "error": "No se pudo cargar la lectura.",
     "back": "Todas las lecturas",

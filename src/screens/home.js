@@ -26,7 +26,6 @@ import { getHardWords } from '../hardwords.js';
 import { exportAll, saveBackup, markBackupTaken, getLastBackupAt, backupReminder } from '../backup.js';
 import { notice } from '../notice.js';
 import { loadIndex as loadLessonIndex, getProgress } from '../learn/lessons.js';
-import { loadPlan, getProgress as getPlanProgress, currentDay } from '../learn/plan.js';
 import { fetchData } from '../data-url.js';
 import { localDayKey, localDayNumber } from '../day.js';
 import { hanziHomeCard } from '../learn/hanzi-dia-practice.js';
@@ -404,12 +403,6 @@ async function gather(now) {
     safe(getSettings(), DEFAULTS),
     safe(loadWordList(), []),
   ]);
-  const [plan, planProgress] = await Promise.all([safe(loadPlan(), null), safe(getPlanProgress(), null)]);
-  let planInfo = null;
-  if (plan && planProgress) {
-    const planDay = currentDay(plan, planProgress, now);
-    planInfo = { day: planDay, titleKey: plan.days[planDay - 1]?.titleKey ?? '' };
-  }
   // Only nag about backups once there is something to lose (points earned).
   const lastBackup = await safe(getLastBackupAt(), null);
   return {
@@ -422,7 +415,6 @@ async function gather(now) {
     stats,
     backup: backupReminder(lastBackup, now.getTime(), { hasData: (stats.points ?? 0) > 0 }),
     word: pickWordOfDay(words, now),
-    plan: planInfo,
   };
 }
 
@@ -612,15 +604,10 @@ function levelCard(stats) {
   );
 }
 
-function planCard(plan, go) {
-  return h(
-    'section',
-    { class: 'card home-plan', 'data-role': 'plan' },
-    h('h2', { text: t('plan.home.title') }),
-    h('p', { class: 'home-muted', 'data-role': 'plan-day', text: t('plan.home.day', { n: plan.day, title: t(plan.titleKey) }) }),
-    h('button', { type: 'button', class: 'btn', 'data-role': 'plan-go', text: t('plan.home.open'), onclick: () => go('learn/plan') }),
-  );
-}
+/**
+ * Two guided paths used to compete (REVIEW-app-chino §2.4): the lesson path
+ * below is the only one. The 30-day plan route redirects to Home (learn.js).
+ */
 
 /**
  * Review card: how many cards are due and a shortcut to #/review, or a calm
@@ -717,7 +704,7 @@ export async function render(container, ctx = {}) {
   }
 
   ensureStyles(document);
-  const { groups, due, next, hard, goal, stats, dailyGoal, word, plan, backup } = state;
+  const { groups, due, next, hard, goal, stats, dailyGoal, word, backup } = state;
   const streak = stats.streak ?? 0;
 
   const top = h(
@@ -775,8 +762,8 @@ export async function render(container, ctx = {}) {
     ),
   );
 
-  // Order matters: review, word of the day and plan come before the path, so
-  // they are visible without scrolling past dozens of lesson nodes.
+  // Order matters: review and word of the day come before the path, so they are
+  // visible without scrolling past dozens of lesson nodes.
   reset(container).append(
     h(
       'div',
@@ -785,7 +772,6 @@ export async function render(container, ctx = {}) {
       reviewCard(due, go),
       backup.due ? backupCard(backup, container, ctx) : null,
       word ? wordCard(word) : null,
-      plan ? planCard(plan, go) : null,
       path,
       more,
     ),

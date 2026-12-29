@@ -1,10 +1,13 @@
 /**
- * Read screen — graded readings with tap-a-word lookup and TTS.
+ * Read screen — "Leer y escuchar": graded readings and dialogues with
+ * tap-a-word lookup and TTS.
  *
- * `#/read`          lists the readings (from the level index).
- * `#/read/<id>`     opens one: pinyin toggle, segmented tappable words, a
- *                   meaning panel with "add to review", per-line TTS and a
- *                   "mark as read" button that fires `chino:reading_done`.
+ * `#/read`                     lists the readings (from the level index).
+ * `#/read?kind=dialogues`      lists the dialogues (REVIEW-app-chino §2.5: they
+ *                              live here as a filter, not in Aprender).
+ * `#/read/<id>`                opens one reading.
+ * `#/read/dialogue/<id>`       opens one dialogue (delegates to
+ *                              src/learn/dialogues.js, which owns its reader).
  *
  * Contract: titleKey + render(container, ctx) — see src/main.js.
  */
@@ -20,6 +23,12 @@ import { loadIndex, loadReading, LEVELS, DEFAULT_LEVEL, normalizeLevel } from '.
 
 export const titleKey = 'screens.read.title';
 
+/** Filter of the list: readings (default) or dialogues. Pure. */
+export const KINDS = ['readings', 'dialogues'];
+export function resolveKind(params = {}) {
+  return params.kind === 'dialogues' ? 'dialogues' : 'readings';
+}
+
 /** Picker labels per level; unknown levels use `home.level.<name>`. */
 const LEVEL_LABEL_KEYS = { hsk2: 'hsk2.level', hsk3: 'hsk3.level' };
 
@@ -28,6 +37,10 @@ const readPath = (level, id) => {
   const path = id ? `read/${id}` : 'read';
   return level === DEFAULT_LEVEL ? path : `${path}?level=${level}`;
 };
+
+/** Hash path of the dialogues filter, keeping the level. */
+const dialoguesPath = (level) =>
+  `read?kind=dialogues${level && level !== DEFAULT_LEVEL ? `&level=${level}` : ''}`;
 
 /**
  * Level for this render: `?level=` wins (and is remembered), else the stored
@@ -46,10 +59,49 @@ async function resolveLevel(ctx) {
   }
 }
 
+/** "Lecturas | Diálogos" filter shown at the top of both lists. */
+function kindPicker(ctx, active, level) {
+  const options = [
+    ['readings', () => ctx.navigate(readPath(level))],
+    ['dialogues', () => ctx.navigate(dialoguesPath(level))],
+  ];
+  return h(
+    'div',
+    { class: 'level-picker', role: 'group', 'aria-label': t('read.kindLabel') },
+    ...options.map(([kind, go]) =>
+      h('button', {
+        type: 'button',
+        class: 'btn option',
+        'data-kind': kind,
+        'aria-pressed': String(kind === active),
+        text: t(`read.kind.${kind}`),
+        onclick: go,
+      }),
+    ),
+  );
+}
+
+/** Dialogues list or reader: src/learn/dialogues.js owns both views. */
+async function renderDialogues(container, ctx, id) {
+  const module = await import('../learn/dialogues.js');
+  return module.render(container, {
+    ...ctx,
+    route: { ...ctx.route, segments: id ? ['dialogues', id] : [] },
+  });
+}
+
 export async function render(container, ctx) {
   const id = ctx?.route?.segments?.[0];
   reset(container).append(h('p', { class: 'muted', text: t('read.loading') }));
   try {
+    if (id === 'dialogue' && ctx?.route?.segments?.[1]) {
+      await renderDialogues(container, ctx, ctx.route.segments[1]);
+      return;
+    }
+    if (!id && resolveKind(ctx?.route?.params) === 'dialogues') {
+      await renderDialoguesList(container, ctx);
+      return;
+    }
     const level = await resolveLevel(ctx);
     if (id) await renderReader(container, ctx, id, level);
     else await renderList(container, ctx, level);
@@ -57,6 +109,18 @@ export async function render(container, ctx) {
     console.error('read screen', err);
     reset(container).append(h('p', { class: 'error', text: t('read.error') }));
   }
+}
+
+/** Dialogs filter: the chips + the dialogues list (its own module renders it). */
+async function renderDialoguesList(container, ctx) {
+  const level = normalizeLevel(ctx?.route?.params?.level);
+  const shell = h('div', { class: 'read-shell' });
+  const panel = h('div', { class: 'read-dialogues' });
+  reset(container);
+  shell.append(kindPicker(ctx, 'dialogues', level), panel);
+  container.append(shell);
+  await renderDialogues(panel, ctx, null);
+  container.focus({ preventScroll: true });
 }
 
 async function renderList(container, ctx, level) {
@@ -77,10 +141,11 @@ async function renderList(container, ctx, level) {
     ),
   );
   if (!readings.length) {
-    container.append(picker, h('div', { class: 'read-empty' }, h('h2', { class: 'read-empty-title', text: t('read.emptyTitle') }), h('p', { class: 'read-empty-body', text: t('read.emptyBody') })));
+    container.append(kindPicker(ctx, 'readings', level), picker, h('div', { class: 'read-empty' }, h('h2', { class: 'read-empty-title', text: t('read.emptyTitle') }), h('p', { class: 'read-empty-body', text: t('read.emptyBody') })));
     return;
   }
   container.append(
+    kindPicker(ctx, 'readings', level),
     picker,
     h(
       'section',

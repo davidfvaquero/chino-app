@@ -1,6 +1,13 @@
 {
   "stats": {
-    "title": "Estadísticas",
+    "title": "Progreso",
+    "tabs": {
+      "label": "Secciones del progreso",
+      "summary": "Resumen",
+      "calendar": "Calendario",
+      "achievements": "Logros",
+      "profile": "Perfil"
+    },
     "summary": {
       "known": "Palabras conocidas",
       "learning": "Aprendiendo",

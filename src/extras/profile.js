@@ -12,7 +12,6 @@ export const titleKey = 'hubs.extras.profile';
 
 export function render(container, ctx) {
   let unsubLocale = null;
-  let unsubRoute = null;
 
   async function renderProfile() {
     const stats = await getStats();
@@ -22,11 +21,7 @@ export function render(container, ctx) {
 
     reset(container);
 
-    // Header
-    const header = h('header', { class: 'app-header' }, t(titleKey));
-    container.append(header);
-
-    const main = h('main', { class: 'screen' });
+    const main = h('main', { class: 'screen profile-screen' });
 
     if (isBeginner) {
       // Friendly empty state for beginners
@@ -166,18 +161,11 @@ export function render(container, ctx) {
   // Subscribe to locale changes to re-render
   unsubLocale = subscribe(() => renderProfile());
 
-  // Also re-render on route change (in case of navigation back)
-  if (ctx?.route) {
-    unsubRoute = () => window.addEventListener('hashchange', renderProfile);
-    window.addEventListener('hashchange', renderProfile);
-  }
-
   // Initial render
   renderProfile();
 
-  // Cleanup function
+  // Cleanup function (the router, or the Progress tab, calls it on leave)
   return () => {
     if (unsubLocale) unsubLocale();
-    if (unsubRoute) window.removeEventListener('hashchange', renderProfile);
   };
 }
