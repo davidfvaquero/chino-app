@@ -19,7 +19,6 @@ import { tonelessKey } from '../src/pinyin.js';
 import { memoryDriver, createStorage } from '../src/storage.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-const readSrc = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const LESSON = readJson('../public/data/lessons/hsk1/lesson-01.json');
 const ES = readJson('../src/locales/es.d/learn.json').learn.lessons;
@@ -112,24 +111,11 @@ function exercises0Match() {
   return LESSON.exercises.find((exercise) => exercise.type === 'match');
 }
 
-/* ---------------------------------------------------------- source guards -- */
+/* ----------------------------------------------------------------------------
+ * The three source guards this file used to carry (role=status in lessons.js,
+ * the result-screen button wiring, the typing focus ring) are gone: the live
+ * region and the "review what I missed" button are driven through the real
+ * lesson flow in tests/review3-critical.test.mjs, and the focus ring is CSS
+ * checked in the browser (scripts/check-contrast.mjs / the manual flow).
+ * ------------------------------------------------------------------------- */
 
-const LESSONS_SRC = readSrc('../src/learn/lessons.js');
-
-test('the feedback and the result expose a role=status live region (P1-3)', () => {
-  assert.match(LESSONS_SRC, /role:\s*'status'/, 'no role=status in lessons.js');
-  assert.match(LESSONS_SRC, /'aria-live':\s*'polite'/, 'no aria-live=polite in lessons.js');
-});
-
-test('the result screen wires "review what I missed" to addToReview (P1-2)', () => {
-  const resultStep = LESSONS_SRC.slice(LESSONS_SRC.indexOf('function resultStep'));
-  assert.match(resultStep, /learn\.lessons\.reviewMissed/, 'the review button text is missing');
-  assert.match(resultStep, /learn\.lessons\.repeatLesson/, 'the repeat button text is missing');
-  assert.match(resultStep, /addToReview\(/, 'the review button does not add the misses to the deck');
-  assert.match(resultStep, /missedVocabulary\(/, 'the review button does not compute the misses');
-});
-
-test('typing keeps the shared focus ring (P2-7)', () => {
-  const typing = readSrc('../src/learn/typing.js');
-  assert.ok(!/outline:\s*none/.test(typing), 'typing.js still removes the outline');
-});

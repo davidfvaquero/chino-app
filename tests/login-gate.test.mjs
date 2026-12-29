@@ -244,8 +244,21 @@ test('"Continue without an account" stores the guest choice and opens the app', 
   }
 });
 
-test('#/extras/account uses the same password form component', () => {
-  const account = readFileSync(new URL('../src/extras/account.js', import.meta.url), 'utf8');
-  assert.match(account, /from '\.\.\/auth\/password-form\.js'/);
-  assert.match(account, /createPasswordForm\(/);
+test('#/extras/account uses the same password form component', async () => {
+  const dom = installFakeDom();
+  try {
+    registerLocale('en', en);
+    const { render: renderAccount } = await import('../src/extras/account.js');
+    const container = new dom.FakeNode('div');
+    const cleanup = renderAccount(container, { navigate() {} });
+    for (let i = 0; i < 10; i += 1) await tick();
+
+    assert.equal(container.dataset.state, 'signed-out', 'a configured account screen offers sign in');
+    assert.equal(container.querySelectorAll('form.password-form').length, 1, 'it reuses the shared password form');
+    assert.ok(container.querySelector('#account-email'), 'the email field is prefixed for this screen');
+    assert.ok(container.querySelector('#account-password'), 'the password field is prefixed for this screen');
+    if (typeof cleanup === 'function') cleanup();
+  } finally {
+    dom.restore();
+  }
 });

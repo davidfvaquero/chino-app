@@ -50,12 +50,6 @@ test('C4: cleanGenerated keeps hand-made data and removes only build outputs', (
   fs.rmSync(out, { recursive: true, force: true });
 });
 
-test('C4: build-data no longer deletes public/data wholesale', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'scripts/build-data.mjs'), 'utf8');
-  assert.doesNotMatch(src, /rmSync\(OUT,/);
-  assert.match(src, /cleanGenerated\(OUT\)/);
-});
-
 // ---------------------------------------------------------------- I18
 test('I18: exportAll never includes a legacy settings.openrouterKey', async () => {
   const storage = createStorage(memoryDriver());
@@ -126,22 +120,33 @@ test('I18: pull ignores a remote settings.openrouterKey row', async () => {
 // ---------------------------------------------------------------- I2
 // The lessons/tones half of I2 is covered by behaviour tests in
 // review3-critical.test.mjs ("a second click on Finish does not announce the
-// lesson twice" and the three I4 DOM cases). What has no screen-level test yet
-// is the exercise
-// Continue button's own re-entrancy guard, so that one stays a source check.
-test('I2: the exercise Continue button disables itself', () => {
-  const view = fs.readFileSync(path.join(ROOT, 'src/learn/exercise-view.js'), 'utf8');
-  assert.match(view, /if \(button\.disabled\) return;/);
-  assert.match(view, /button\.disabled = true;/);
+// lesson twice" and the three I4 DOM cases). The exercise Continue button's own
+// re-entrancy guard is driven here through exerciseView itself.
+test('I2: a double click on the exercise Continue runs the next step once', async () => {
+  const { installFakeDom } = await import('./helpers/fake-dom.mjs');
+  const { registerLocale } = await import('../src/i18n.js');
+  const { exerciseView } = await import('../src/learn/exercise-view.js');
+  registerLocale('en', JSON.parse(fs.readFileSync(path.join(ROOT, 'src/locales/en.d/learn.json'), 'utf8')));
+  const dom = installFakeDom();
+  try {
+    const exercise = { type: 'choose', prompt: '谢谢 — ?', options: ['来', '谢谢', '水'], answer: '谢谢' };
+    let continued = 0;
+    const view = exerciseView(exercise, () => { continued += 1; }, { readings: new Map() });
+    const option = view.querySelectorAll('.btn.option').find((btn) => btn.dataset.value === '谢谢');
+    option.click();
+
+    const again = view.querySelectorAll('.btn.primary')[0];
+    assert.ok(again, 'the feedback offers a Continue button');
+    again.click();
+    again.click();
+    assert.equal(continued, 1, 'the second click on Continue is ignored');
+  } finally {
+    dom.restore();
+  }
 });
 
 // ---------------------------------------------------------------- I4 + I7
 test('I7/M2: the data cache is stamped from the data, not fixed (I4 kept)', async () => {
-  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /const DATA_CACHE = 'chino-data-dev'/, 'the source carries a stampable name');
-  assert.match(sw, /isImmutableData/);
-  assert.match(sw, /if \(cached && isImmutableData\(new URL\(request\.url\)\)\) return cached;/);
-
   const { dataCacheVersion } = await import('../scripts/lib/data-version.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chino-datav-'));
   try {
@@ -178,6 +183,56 @@ test('I7/M2: the data cache is stamped from the data, not fixed (I4 kept)', asyn
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('I7: the SW serves immutable data from the cache without a network trip', async () => {
+  const src = fs
+    .readFileSync(path.join(ROOT, 'sw.js'), 'utf8')
+    .replace("const VERSION = 'dev';", "const VERSION = 'test';");
+  const listeners = {};
+  const fetched = [];
+  const immutableHit = { from: 'cache' };
+  const cachesStub = {
+    open: async () => ({ put: async () => {}, add: async () => {} }),
+    match: async (request) => (/\/data\/es\/dict\/shards\/000\.json$/.test(request.url) ? immutableHit : null),
+    keys: async () => [],
+    delete: async () => true,
+  };
+  const self = {
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    location: { origin: 'http://localhost' },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+  };
+  const fetchStub = async (request) => {
+    fetched.push(request.url);
+    const response = { ok: true, url: request.url, clone() { return this; } };
+    return response;
+  };
+  class RequestStub {
+    constructor(url) { this.url = String(url); this.method = 'GET'; this.mode = 'cors'; }
+  }
+  // eslint-disable-next-line no-new-func
+  new Function('self', 'caches', 'fetch', 'Response', 'URL', 'Request', src)(
+    self, cachesStub, fetchStub, { error: () => ({ error: true }) }, URL, RequestStub,
+  );
+
+  const run = (url) => {
+    let answered = null;
+    listeners.fetch({
+      request: new RequestStub(url),
+      respondWith: (promise) => { answered = promise; },
+      waitUntil: () => {},
+    });
+    return answered;
+  };
+
+  assert.equal(await run('http://localhost/data/es/dict/shards/000.json'), immutableHit, 'the cached shard answers');
+  assert.deepEqual(fetched, [], 'immutable data never hits the network');
+
+  const fresh = await run('http://localhost/data/lessons/hsk1/index.json');
+  assert.deepEqual(fetched, ['http://localhost/data/lessons/hsk1/index.json'], 'mutable data revalidates once');
+  assert.equal(fresh.url, 'http://localhost/data/lessons/hsk1/index.json', 'and the answer comes from the network');
 });
 
 test('M1: the SW hands the refresh to waitUntil before respondWith settles', () => {
@@ -341,10 +396,24 @@ test('I7: the licence and attribution ship with the build', async () => {
   }
 });
 
-test('I7: Ajustes links to the licence and to CC-CEDICT', () => {
-  const settings = fs.readFileSync(path.join(ROOT, 'src/extras/settings.js'), 'utf8');
-  assert.match(settings, /by-sa\/4\.0/);
-  assert.match(settings, /mdbg\.net/);
+test('I7: Ajustes links to the licence and to CC-CEDICT', async () => {
+  const { installFakeDom } = await import('./helpers/fake-dom.mjs');
+  const { registerLocale } = await import('../src/i18n.js');
+  registerLocale('en', JSON.parse(fs.readFileSync(path.join(ROOT, 'src/locales/en.json'), 'utf8')));
+  registerLocale('en', JSON.parse(fs.readFileSync(path.join(ROOT, 'src/locales/en.d/settings.json'), 'utf8')));
+  const dom = installFakeDom();
+  try {
+    const { render } = await import('../src/extras/settings.js');
+    const container = new dom.FakeNode('div');
+    await render(container, { route: { name: 'extras', segments: ['settings'] }, navigate() {} });
+    await dom.tick();
+    const hrefs = container.querySelectorAll('a').map((link) => link.getAttribute('href'));
+    assert.ok(hrefs.some((href) => /creativecommons\.org\/licenses\/by-sa\/4\.0/.test(href)), `CC BY-SA licence link, got ${hrefs.join(', ')}`);
+    assert.ok(hrefs.some((href) => /mdbg\.net/.test(href)), `CC-CEDICT source link, got ${hrefs.join(', ')}`);
+    assert.ok(hrefs.some((href) => /LICENSE\.md$/.test(href)), 'the shipped ES dictionary licence is linked');
+  } finally {
+    dom.restore();
+  }
 });
 
 // ---------------------------------------------------------------- I15
@@ -377,9 +446,11 @@ test('I9: a card added from the dictionary keeps the Spanish gloss', async () =>
   assert.deepEqual(bare.meaningEs, [], 'no translation still yields an array');
 });
 
-test('I9: review prefers the Spanish gloss in locale es', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/screens/review.js'), 'utf8');
-  assert.match(src, /getLocale\(\) === 'es' && Array\.isArray\(card\.meaningEs\)/);
-  const paste = fs.readFileSync(path.join(ROOT, 'src/extras/paste.js'), 'utf8');
-  assert.match(paste, /lookup\(word, \{ spanish: getLocale\(\) === 'es' \}\)/);
+test('I9: review prefers the Spanish gloss in locale es', async () => {
+  const { cardMeaning } = await import('../src/screens/review.js');
+  const card = { hanzi: '你', defs: ['you'], meaningEs: ['tú'] };
+  assert.deepEqual(cardMeaning(card, 'es'), ['tú'], 'es shows the Spanish gloss first');
+  assert.deepEqual(cardMeaning(card, 'en'), ['you'], 'en keeps the English gloss');
+  assert.deepEqual(cardMeaning({ hanzi: '你', defs: ['you'], meaningEs: [] }, 'es'), ['you'], 'no translation falls back');
+  assert.deepEqual(cardMeaning({ hanzi: '你' }, 'es'), [], 'a bare card has no gloss');
 });

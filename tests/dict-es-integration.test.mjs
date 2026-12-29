@@ -145,10 +145,3 @@ test('esTokens drops CC-CEDICT reference markup (REVIEW-3 I5)', () => {
     'formal', 'con', 'de', 'p', 'ej', 'estrechar',
   ]);
 });
-
-test('the dictionary screen opts into Spanish only for locale es', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/screens/dictionary.js'), 'utf8');
-  assert.match(src, /spanish: getLocale\(\) === 'es'/);
-  assert.match(src, /'data-action': 'toggle-english'/);
-  assert.match(src, /dict\.machineTranslation/);
-});

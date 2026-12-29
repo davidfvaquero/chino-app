@@ -169,6 +169,14 @@ export function filterMistakes(cards) {
   return (cards ?? []).filter(isMistakeCard);
 }
 
+/** Pure: the glosses to show for a card, Spanish first in the es locale. */
+export function cardMeaning(card, locale = getLocale()) {
+  const meaningEs = locale === 'es' && Array.isArray(card?.meaningEs) && card.meaningEs.length
+    ? card.meaningEs
+    : null;
+  return meaningEs ?? card?.defs ?? card?.english ?? [];
+}
+
 /** Pure: getDueCards options for a filter `{ source }` ('all' = no restriction). */
 export function queryFor(filter, now = Date.now()) {
   return !filter || filter.source === 'all' ? { now } : { now, source: filter.source };
@@ -543,10 +551,7 @@ export function render(container, ctx = {}) {
 
   function paintCard(card) {
     const hanzi = card.hanzi ?? card.simp ?? '';
-    const meaningEs = getLocale() === 'es' && Array.isArray(card.meaningEs) && card.meaningEs.length
-      ? card.meaningEs
-      : null;
-    const defs = meaningEs ?? card.defs ?? card.english ?? [];
+    const defs = cardMeaning(card);
     const pinyin = card.pinyin ?? '';
     const reverse = state.mode === 'reverse';
     const typing = state.mode === 'pinyin';

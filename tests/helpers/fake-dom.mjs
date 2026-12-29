@@ -90,7 +90,15 @@ export function installFakeDom(events = []) {
     get options() { return this.children.filter((c) => c.tagName === 'option'); }
     descendants() {
       const out = [];
-      const walk = (node) => { for (const child of node.children) { out.push(child); walk(child); } };
+      // Screens append bare strings (h() keeps them as text children): walk
+      // only real nodes, every node still yields its own children's text.
+      const walk = (node) => {
+        for (const child of node.children) {
+          if (!child || typeof child !== 'object') continue;
+          out.push(child);
+          walk(child);
+        }
+      };
       walk(this);
       return out;
     }
