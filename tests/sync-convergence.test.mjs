@@ -896,3 +896,33 @@ test('M6: crear y borrar antes de sincronizar no deja la cola colgada', async ()
   assert.deepEqual(state.queue, []);
   assert.deepEqual(state.deleted, {}, 'tampoco queda el borrado colgando');
 });
+
+// --------------------------------------------------------------------------
+// M7 (REVIEW-thermo-cuentas-ronda-3): a pull that is already running used to
+// stamp rows AFTER signOut, leaving the previous account's stamps behind.
+// --------------------------------------------------------------------------
+
+test('M7: un pull en curso no sella nada despues de cerrar sesion', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 2000);
+
+  await B.store.set('settings', 'theme', 'dark');
+  assert.equal((await B.sync.syncNow()).ok, true);
+
+  // A's pull gets its rows, then A signs out before the merge is recorded.
+  server.onGet = async (label) => {
+    if (label !== 'A') return;
+    server.onGet = null;
+    assert.equal((await A.sync.signOut()).ok, true);
+  };
+  const result = await A.sync.pull();
+  assert.equal(result.ok, false, 'el pull no finge haber terminado');
+  assert.equal(result.reason, 'not-signed-in');
+
+  const state = await A.store.get('meta', 'syncState');
+  assert.deepEqual(state.updatedAt, {}, 'sin sellos de la cuenta anterior');
+  assert.deepEqual(state.deleted, {});
+  assert.deepEqual(state.queue, []);
+  assert.equal(await A.sync.getSession(), null);
+});

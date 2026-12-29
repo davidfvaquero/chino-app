@@ -364,6 +364,11 @@ export function createSync({
 
     // 3. Record what was applied: stamps and the keys that must still be sent.
     return mutate(async (state) => {
+      // Signed out while this pull was applying rows: the stamps and deletions
+      // below belong to the previous account and would look already-synced to
+      // the next one. Follow M1 and write nothing (REVIEW-thermo-cuentas-ronda-3
+      // M7).
+      if (!(await getSession())?.access_token) return { ok: false, reason: 'not-signed-in' };
       for (const { record, previous, remoteRow } of results) {
         const id = idOf(record.store, record.key);
         const drop = () => { state.queue = state.queue.filter((item) => item !== id); };
