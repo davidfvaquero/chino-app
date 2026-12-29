@@ -183,6 +183,24 @@ exist).
   Worker. No paid or proprietary web service is used.
 - *(If a UI library is added later, list it here with its licence.)*
 
+### 7b. Anki package reader — vendored, loaded only when importing (`public/vendor/`)
+
+- **sql.js 1.17.0** (SQLite compiled to WebAssembly), MIT licence —
+  <https://github.com/sql-js/sql.js>. Files: `sql-wasm.js` (browser script),
+  `sql-wasm.cjs` (same code for Node's `require`, because this repo is ESM) and
+  `sql-wasm.wasm`; full licence in `public/vendor/LICENSE-sql.js.txt`.
+  Unmodified copies from the npm tarball.
+- **fzstd 0.1.1** (zstd decompressor, ~24 KB), MIT licence —
+  <https://github.com/101arrowz/fzstd>. File: `public/vendor/fzstd.mjs`; full
+  licence in `public/vendor/LICENSE-fzstd.txt`. Unmodified ESM build.
+- **Why vendored:** the app has no runtime npm dependencies and no CDN. Both
+  files are same-origin, loaded lazily by `src/anki/sqlite.js` the first time an
+  Anki package is opened, and deliberately **not** in the service-worker
+  precache. The CSP only added `'wasm-unsafe-eval'` to `script-src` so Chrome can
+  compile the vendored WebAssembly; no remote origin was allowed.
+
+---
+
 ### 7a. Chat (AI) — downloaded only if the user opens it
 
 - **On-device:** **WebLLM** (Apache-2.0) is loaded from jsDelivr

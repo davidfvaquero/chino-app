@@ -28,11 +28,11 @@ test('I1: the CSP only runs same-origin scripts (no chat CDN) and any https host
   };
 
   const scriptSrc = directive('script-src');
-  // The AI chat is gone, so no third-party script may run: jsDelivr is out and
-  // wasm compilation is no longer needed.
-  assert.equal(scriptSrc, "'self'", `script-src is self only (got "${scriptSrc}")`);
+  // No third-party script may run. `wasm-unsafe-eval` is the minimum Chrome
+  // needs to compile the vendored sql.js WebAssembly used by the Anki reader
+  // (src/anki/sqlite.js); it does not allow remote scripts.
+  assert.equal(scriptSrc, "'self' 'wasm-unsafe-eval'", `script-src is same-origin with wasm (got "${scriptSrc}")`);
   assert.ok(!scriptSrc.includes('jsdelivr'), `script-src does not allow jsDelivr (got "${scriptSrc}")`);
-  assert.ok(!scriptSrc.includes('wasm-unsafe-eval'), `script-src does not allow wasm (got "${scriptSrc}")`);
 
   const connectSrc = directive('connect-src');
   assert.ok(connectSrc.includes('https:'), `connect-src allows https hosts (got "${connectSrc}")`);
