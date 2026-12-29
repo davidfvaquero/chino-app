@@ -144,7 +144,12 @@ test('signOut clears the stored session', async () => {
 test('signup without an access_token means the project still confirms emails', async () => {
   const fetchImpl = makeFetch([{ match: '/auth/v1/signup', json: { user: { id: 'u1', identities: [{}] } } }]);
   const sync = createSync({ fetch: fetchImpl, storage: newStore(), now: () => 1000, config: CONFIG });
-  assert.deepEqual(await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2'), { ok: false, reason: 'confirm-email' });
+  assert.deepEqual(await sync.signUpWithPassword('me@example.com', 'hunter2-hunter2'), {
+    ok: false,
+    reason: 'confirm-email',
+    email: 'me@example.com',
+    user: { id: 'u1', identities: [{}] },
+  });
   assert.equal(await sync.getSession(), null, 'nobody is signed in');
 });
 

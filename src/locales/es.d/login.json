@@ -5,6 +5,7 @@
     "checking": "Comprobando cómo entrar…",
     "or": "o",
     "providerGoogle": "Continuar con Google",
+    "googleMergeHint": "Si ya tienes una cuenta con este correo, entra con Google y se unirá sola.",
     "guest": "Continuar sin cuenta",
     "guestHint": "Tu progreso se queda en este dispositivo. Puedes crear una cuenta más adelante en Más > Cuenta y sincronización; tu progreso local se fusiona, nunca se pierde."
   }

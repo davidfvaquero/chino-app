@@ -25,10 +25,16 @@ import { GATE_KEY, GATE_VERSION, tokenExpiry } from '../auth/session.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import {
   PROVIDERS,
+  enabledOAuthProviders,
   hasPasswordForm,
   signInOptions,
 } from '../sync/providers.js';
-import { createPasswordForm } from '../auth/password-form.js';
+import {
+  createForgotPassword,
+  createPasswordForm,
+  createResetPassword,
+  createVerifyEmailNotice,
+} from '../auth/password-form.js';
 import { authSettings as defaultAuthSettings, applyAuthSettings } from '../auth/providers-settings.js';
 
 export const titleKey = 'login.title';
@@ -56,6 +62,8 @@ body[data-auth] .screen { padding-bottom: var(--pad); }
 .login-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
   background: var(--danger-wash); color: var(--danger); font-size: var(--fs-sm); }
 .login-error:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.login-merge-hint { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); }
+.login-flow { display: flex; flex-direction: column; gap: 0.75rem; }
 `;
 
 function ensureStyles(doc = globalThis.document) {
@@ -128,6 +136,13 @@ export function render(container, ctx = {}) {
   // ({email, google}) or null when there was none (static list decides).
   let settings = null;
   let decided = false;
+  // 'gate' | 'check-email' | 'forgot'. The last two keep the user moving even
+  // with no session: «Resend», «Change email», «Continue without an account».
+  let screen = 'gate';
+  let flowEmail = '';
+  let flowMode = 'signup';
+  let resendAt = 0;
+  let flowNode = null;
 
   /** Height for the provider block while the server is being asked: the email
    *  form must never appear (or flash) before the answer arrives. */
@@ -143,25 +158,33 @@ export function render(container, ctx = {}) {
     ];
   }
 
+  function guestButton() {
+    return h('button', {
+      type: 'button',
+      class: 'login-guest',
+      text: t('login.guest'),
+      onclick: async () => {
+        await store.set('meta', GUEST_KEY, true);
+        onDone();
+      },
+    });
+  }
+
+  function showFlow(next, data = {}) {
+    if (flowNode?.destroy) flowNode.destroy();
+    flowNode = null;
+    screen = next;
+    if ('email' in data) flowEmail = data.email;
+    if ('mode' in data) flowMode = data.mode;
+    if ('resendAt' in data) resendAt = data.resendAt;
+    paint();
+  }
+
   function paint() {
+    if (flowNode?.destroy) flowNode.destroy();
+    flowNode = null;
     reset(container);
     const effective = applyAuthSettings(providers, settings);
-    // No email + password form when the server has the Email provider off (N4).
-    const form = decided && hasPasswordForm(effective)
-      ? createPasswordForm({
-        legend: 'account.signInTitle',
-        idPrefix: 'login',
-        onSubmit: (mode, email, password) =>
-          mode === 'signup'
-            ? syncClient.signUpWithPassword(email, password)
-            : syncClient.signInWithPassword(email, password),
-        onSuccess: async () => {
-          await store.remove('meta', GUEST_KEY);
-          onDone();
-        },
-      })
-      : null;
-
     const section = h(
       'section',
       {
@@ -174,26 +197,61 @@ export function render(container, ctx = {}) {
       h('p', { class: 'login-tagline', text: t('login.tagline') }),
     );
 
-    if (decided) {
-      section.append(...signInOptions(effective, { config, returnTo: '#/home', withForm: Boolean(form) }));
-    } else {
-      section.append(...optionsSkeleton());
-    }
-    if (form) section.append(form.node);
-
-    section.append(
-      h('button', {
-        type: 'button',
-        class: 'login-guest',
-        text: t('login.guest'),
-        onclick: async () => {
-          await store.set('meta', GUEST_KEY, true);
-          onDone();
+    if (screen === 'check-email') {
+      flowNode = createVerifyEmailNotice({
+        email: flowEmail,
+        mode: flowMode,
+        resendAt,
+        onResend: async (email) => {
+          const result = await syncClient.resendConfirmation?.(email) ?? { ok: true };
+          if (result?.ok) resendAt = Date.now() + 60_000;
+          return result;
         },
-      }),
-      h('p', { class: 'login-guest-hint', text: t('login.guestHint') }),
-    );
+        onChangeEmail: () => showFlow('gate', { email: '' }),
+      });
+      section.append(flowNode.node);
+    } else if (screen === 'forgot') {
+      flowNode = createForgotPassword({
+        email: flowEmail,
+        onSubmit: (email) => syncClient.requestPasswordRecovery?.(email) ?? Promise.resolve({ ok: true }),
+        onBack: () => showFlow('gate', {}),
+      });
+      section.append(flowNode.node);
+    } else {
+      // No email + password form when the server has the Email provider off (N4).
+      const form = decided && hasPasswordForm(effective)
+        ? createPasswordForm({
+          legend: 'account.signInTitle',
+          idPrefix: 'login',
+          email: flowEmail,
+          onSubmit: (mode, email, password) =>
+            mode === 'signup'
+              ? syncClient.signUpWithPassword(email, password)
+              : syncClient.signInWithPassword(email, password),
+          onSuccess: async () => {
+            await store.remove('meta', GUEST_KEY);
+            onDone();
+          },
+          onUnconfirmed: (result, mode, email) =>
+            showFlow('check-email', { email: result?.email ?? email, mode, resendAt: 0 }),
+          onForgot: (email) => showFlow('forgot', { email }),
+        })
+        : null;
 
+      if (decided) {
+        section.append(...signInOptions(effective, { config, returnTo: '#/home', withForm: Boolean(form) }));
+        // Supabase links identities with the same verified address by itself:
+        // say it so nobody creates a second account «just in case».
+        if (enabledOAuthProviders(effective).length) {
+          section.append(h('p', { class: 'login-merge-hint', text: t('login.googleMergeHint') }));
+        }
+      } else {
+        section.append(...optionsSkeleton());
+      }
+      if (form) section.append(form.node);
+    }
+
+    section.append(guestButton(), h('p', { class: 'login-guest-hint', text: t('login.guestHint') }));
     container.append(section);
     container.focus?.({ preventScroll: true });
   }
@@ -213,6 +271,31 @@ export function render(container, ctx = {}) {
   return () => {
     disposed = true;
     if (unsubscribe) unsubscribe();
+    if (flowNode?.destroy) flowNode.destroy();
   };
+}
+
+/**
+ * The «type=recovery» return: the recovery link already saved its session, so
+ * the only thing left is choosing a new password. `onDone()` enters the app.
+ */
+export function renderResetPassword(container, ctx = {}) {
+  const { syncClient = sync, onDone = () => {}, email = '' } = ctx;
+  ensureStyles();
+  reset(container);
+  const form = createResetPassword({
+    onSubmit: (password) => syncClient.updatePassword(password),
+    onDone: () => onDone(),
+  });
+  const section = h(
+    'section',
+    { class: 'login', 'aria-labelledby': 'login-title' },
+    h('div', { class: 'login-mark', 'aria-hidden': 'true', text: '中' }),
+    h('h1', { id: 'login-title', class: 'login-title', text: t('app.title') }),
+    email ? h('p', { class: 'login-tagline', text: email }) : null,
+    form.node,
+  );
+  container.append(section);
+  container.focus?.({ preventScroll: true });
 }
 

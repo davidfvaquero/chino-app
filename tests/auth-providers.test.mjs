@@ -211,7 +211,7 @@ test('email on: the gate offers the shared email form as before', async () => {
     });
     assert.equal(container.querySelectorAll('form.password-form').length, 1);
     assert.equal(container.querySelectorAll('.provider-or').length, 1);
-    assert.match(container.textContent, /If you forget your password/);
+    assert.match(container.textContent, /I forgot my password/);
     cleanup();
   } finally {
     dom.restore();

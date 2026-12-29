@@ -308,7 +308,7 @@ test('the gate paints the app name, the shared form and the guest link', async (
     assert.equal(container.querySelectorAll('form.password-form').length, 1);
     assert.match(container.textContent, /Chino/);
     assert.match(container.textContent, /Continue without an account/);
-    assert.match(container.textContent, /If you forget your password/);
+    assert.match(container.textContent, /I forgot my password/);
     const alert = container.querySelector('.password-form-error');
     assert.equal(alert.attrs.role, 'alert');
     assert.equal(alert.attrs['aria-live'], 'assertive');

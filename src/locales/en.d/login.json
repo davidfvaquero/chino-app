@@ -5,6 +5,7 @@
     "checking": "Checking sign-in options…",
     "or": "or",
     "providerGoogle": "Continue with Google",
+    "googleMergeHint": "If you already have an account with this email, sign in with Google and it will be linked automatically.",
     "guest": "Continue without an account",
     "guestHint": "Your progress stays on this device. You can create an account later in More > Account & sync; your local progress is then merged, never lost."
   }

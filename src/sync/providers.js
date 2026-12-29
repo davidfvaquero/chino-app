@@ -108,29 +108,49 @@ export async function signInWithOAuth(providerId, {
 }
 
 /**
- * Recognises an OAuth return BEFORE the hash router sees it.
+ * Recognises an auth return (OAuth OR an email confirmation/recovery link)
+ * BEFORE the hash router sees it.
  *
- * The app routes live in the hash (`#/home`). A PKCE return arrives as a query
- * param (`?code=...`). A hash carrying `access_token` is NOT accepted any more:
- * any link could hand the app a token of somebody else's account and the app
- * would adopt it silently (login CSRF, REVIEW-thermo-cuentas 5).
+ * The app routes live in the hash (`#/home`). A PKCE OAuth return arrives as a
+ * query param (`?code=...`). A Supabase email link arrives either as
+ * `#access_token=...&refresh_token=...&type=signup|recovery` (implicit) or as
+ * `?token_hash=...&type=...`. A bare `#access_token=...` with **no `type`** is
+ * still ignored: any link could hand the app a token of somebody else's
+ * account and the app would adopt it silently (login CSRF,
+ * REVIEW-thermo-cuentas 5). The `type` makes it an email link the user just
+ * asked for, and the parser only reports it — main.js decides.
  *
  * Returns null for a normal load, or one of:
- *   { kind:'code', code }        (PKCE flow, only with a pending verifier)
- *   { kind:'error', error }      (provider said no)
+ *   { kind:'tokens', accessToken, refreshToken, type }  (email link, hash)
+ *   { kind:'verify', tokenHash, type }                  (email link, query)
+ *   { kind:'code', code, type? }                       (PKCE flow)
+ *   { kind:'error', error, type? }                     (provider said no)
  */
 export function parseOAuthReturn({ hash = '', search = '' } = {}) {
   const fragment = String(hash ?? '').replace(/^#/, '');
   if (fragment && !fragment.startsWith('/')) {
     const params = new URLSearchParams(fragment);
+    const type = params.get('type') || undefined;
     if (params.has('error') || params.has('error_description')) {
-      return { kind: 'error', error: params.get('error_description') || params.get('error') || 'oauth' };
+      return { kind: 'error', error: params.get('error_description') || params.get('error') || 'oauth', ...(type ? { type } : {}) };
+    }
+    if (params.get('access_token') && type) {
+      return {
+        kind: 'tokens',
+        accessToken: params.get('access_token'),
+        refreshToken: params.get('refresh_token') || null,
+        type,
+      };
     }
   }
   const query = new URLSearchParams(String(search ?? '').replace(/^\?/, ''));
-  if (query.has('code')) return { kind: 'code', code: query.get('code') };
+  const type = query.get('type') || undefined;
+  if (query.has('token_hash') && type) {
+    return { kind: 'verify', tokenHash: query.get('token_hash'), type };
+  }
+  if (query.has('code')) return { kind: 'code', code: query.get('code'), ...(type ? { type } : {}) };
   if (query.has('error') || query.has('error_description')) {
-    return { kind: 'error', error: query.get('error_description') || query.get('error') || 'oauth' };
+    return { kind: 'error', error: query.get('error_description') || query.get('error') || 'oauth', ...(type ? { type } : {}) };
   }
   return null;
 }

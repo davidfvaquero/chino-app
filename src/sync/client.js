@@ -34,7 +34,7 @@ import { SYNC_CONFIG, isConfigured } from './config.js';
 import { SYNC_STORES, mergeAll, canonical } from './merge.js';
 import { isSecret } from '../secrets.js';
 import { apiBase } from './http.js';
-import { createSession, SESSION_KEY, GUEST_KEY } from '../auth/session.js';
+import { createSession, linkedProviders, SESSION_KEY, GUEST_KEY } from '../auth/session.js';
 import { createTransport } from './transport.js';
 
 export { SYNC_STORES, SESSION_KEY, GUEST_KEY };
@@ -582,6 +582,13 @@ export function createSync({
     signInWithPassword: session.signInWithPassword,
     adoptSession: session.adopt,
     exchangeOAuthCode: session.exchangeCode,
+    verifyTokenHash: session.verifyTokenHash,
+    resendSignup: session.resendSignup,
+    resendConfirmation: session.resendSignup,
+    requestPasswordRecovery: session.recover,
+    updatePassword: session.updatePassword,
+    getUser: session.getUser,
+    linkedProviders,
     signOut,
     getSession,
     refreshSession: session.refresh,

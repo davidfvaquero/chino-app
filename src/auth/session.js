@@ -11,16 +11,21 @@
  *     .get() .save() .remove()
  *     .signUpWithPassword(email, password)
  *     .signInWithPassword(email, password)
- *     .adopt({ access_token, refresh_token })      (OAuth return, validated)
+ *     .adopt({ access_token, refresh_token })      (OAuth/email return, validated)
+ *     .verifyTokenHash({ type, token_hash })       (email link, ?token_hash=)
  *     .exchangeCode(code, verifier)                (PKCE)
+ *     .resendSignup(email)                         (POST /auth/v1/resend)
+ *     .recover(email, redirectTo)                  (POST /auth/v1/recover)
+ *     .updatePassword(password)                    (PUT /auth/v1/user)
+ *     .getUser()                                   (GET /auth/v1/user, identities)
  *     .refresh(session)                            (one shared renewal)
  *     .signOut()
  *     .live(session)                               (refreshed or null)
  *     .tokenExpiry(token)  .isConfigured()
  *
  * The password is sent once and discarded: it is never stored, logged, synced
- * nor backed up. No email is sent by the app ("Confirm email" is a server
- * setting, see docs/SYNC.md).
+ * nor backed up. The confirmation/recovery emails are sent by Supabase, never
+ * by the app; the app only asks for them (docs/SYNC.md).
  */
 import { apiBase, authHeaders } from '../sync/http.js';
 import { isConfigured } from '../sync/config.js';
@@ -47,6 +52,12 @@ export function tokenExpiry(token, now = Date.now()) {
   }
 }
 
+/** Provider ids linked to this account, e.g. ['email', 'google'] (deduped). */
+export function linkedProviders(user) {
+  const list = Array.isArray(user?.identities) ? user.identities : [];
+  return [...new Set(list.map((identity) => identity?.provider).filter(Boolean))];
+}
+
 export function createSession({
   fetch: fetchImpl = (...args) => globalThis.fetch(...args),
   storage: store,
@@ -59,6 +70,9 @@ export function createSession({
   const get = async () => (await store.get('meta', SESSION_KEY)) ?? null;
   const save = (session) => store.set('meta', SESSION_KEY, session);
   const remove = () => store.remove('meta', SESSION_KEY);
+
+  /** Supabase puts the reason in `code` (newer) or `error_code`/`error`. */
+  const errorCode = (data) => data?.code ?? data?.error_code ?? data?.error ?? undefined;
 
   /** POST an auth payload. Returns { ok, data } | { ok:false, ...error }. */
   async function authPost(path, payload) {
@@ -76,21 +90,41 @@ export function createSession({
       return { ok: false, reason: 'offline', error };
     }
     if (!res.ok) {
-      return {
-        ok: false,
-        reason: 'http',
-        status: res.status,
-        // Supabase puts the reason in `code` (newer) or `error_code`/`error`.
-        code: data?.code ?? data?.error_code ?? data?.error ?? undefined,
-      };
+      return { ok: false, reason: 'http', status: res.status, code: errorCode(data) };
     }
     return { ok: true, data: data ?? {} };
   }
 
   /**
-   * Creates the account. With "Confirm email" disabled Supabase returns the
-   * session right away; if the project still asks for confirmation there is no
-   * access_token, and we say so instead of pretending the user is signed in.
+   * Authenticated request with the saved session (GET/PUT /auth/v1/user,
+   * logout). Same error shape as authPost. Never throws.
+   */
+  async function authedRequest(path, { method = 'GET', body } = {}) {
+    if (!configured()) return { ok: false, reason: 'not-configured' };
+    const session = await get();
+    if (!session?.access_token) return { ok: false, reason: 'not-signed-in' };
+    let res;
+    let data;
+    try {
+      res = await fetchImpl(`${apiBase(config)}${path}`, {
+        method,
+        headers: auth(session.access_token),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      data = await res.json().catch(() => null);
+    } catch (error) {
+      return { ok: false, reason: 'offline', error };
+    }
+    if (!res.ok) return { ok: false, reason: 'http', status: res.status, code: errorCode(data) };
+    return { ok: true, data: data ?? {} };
+  }
+
+  /**
+   * Creates the account. With "Confirm email" off Supabase returns the session
+   * right away. With it on (the verified-email setup, docs/SYNC.md) there is no
+   * access_token and the address still has `email_confirmed_at: null`: we
+   * answer `confirm-email` (with the address, so the screen can say «we sent
+   * you a link to …») instead of pretending the user is signed in.
    */
   async function signUpWithPassword(email, password) {
     const result = await authPost('/auth/v1/signup', { email, password });
@@ -99,16 +133,26 @@ export function createSession({
     if (!data.access_token) {
       const duplicate = data.user && Array.isArray(data.user.identities) && !data.user.identities.length;
       if (duplicate) return { ok: false, reason: 'http', status: 422, code: 'user_already_exists' };
-      return { ok: false, reason: 'confirm-email' };
+      return { ok: false, reason: 'confirm-email', email: data.user?.email ?? email, user: data.user ?? null };
     }
     await save({ access_token: data.access_token, refresh_token: data.refresh_token ?? null, user: data.user ?? null, email });
     return { ok: true, user: data.user ?? null };
   }
 
-  /** Signs in with email + password (`grant_type=password` token endpoint). */
+  /**
+   * Signs in with email + password (`grant_type=password` token endpoint).
+   * An unconfirmed address answers `email_not_confirmed` (HTTP 400): we turn
+   * that into `confirm-email` so the screen offers «Resend» instead of
+   * «wrong email or password».
+   */
   async function signInWithPassword(email, password) {
     const result = await authPost('/auth/v1/token?grant_type=password', { email, password });
-    if (!result.ok) return result;
+    if (!result.ok) {
+      if (result.code === 'email_not_confirmed') {
+        return { ...result, reason: 'confirm-email', email };
+      }
+      return result;
+    }
     const { data } = result;
     if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
     await save({ access_token: data.access_token, refresh_token: data.refresh_token ?? null, user: data.user ?? null, email });
@@ -155,6 +199,59 @@ export function createSession({
       user: data.user ?? null,
       email: data.user?.email ?? null,
     });
+  }
+
+  /**
+   * Confirmation / recovery link that carries `?token_hash=...&type=...`
+   * (Supabase's recommended email link shape): the server redeems it and
+   * answers a session, which is validated and saved like any other.
+   */
+  async function verifyTokenHash({ type, token_hash: tokenHash } = {}) {
+    if (!type || !tokenHash) return { ok: false, reason: 'http', status: 400 };
+    const result = await authPost('/auth/v1/verify', { type, token_hash: tokenHash });
+    if (!result.ok) return result;
+    const { data = {} } = result;
+    if (!data.access_token) return { ok: false, reason: 'http', status: 400 };
+    const adopted = await adopt({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token ?? null,
+      user: data.user ?? null,
+      email: data.user?.email ?? null,
+    });
+    return { ...adopted, type };
+  }
+
+  /** Asks Supabase to send the signup confirmation link again. */
+  async function resendSignup(email, { type = 'signup' } = {}) {
+    if (!email) return { ok: false, reason: 'http', status: 422, code: 'validation_failed' };
+    return authPost('/auth/v1/resend', { type, email });
+  }
+
+  /**
+   * Asks for a password-recovery email. The answer does not say whether the
+   * account exists: it is 200 either way (docs/SYNC.md). `redirect_to` is the
+   * app URL the link comes back to.
+   */
+  async function recover(email, redirectTo = undefined) {
+    if (!email) return { ok: false, reason: 'http', status: 422, code: 'validation_failed' };
+    const loc = globalThis.location;
+    const redirect = redirectTo ?? (loc ? `${loc.origin}${loc.pathname}` : null);
+    const query = redirect ? `?redirect_to=${encodeURIComponent(redirect)}` : '';
+    return authPost(`/auth/v1/recover${query}`, { email });
+  }
+
+  /** Sets/replaces the password of the signed-in user (recovery, add, change). */
+  async function updatePassword(password) {
+    const result = await authedRequest('/auth/v1/user', { method: 'PUT', body: { password } });
+    if (!result.ok) return result;
+    return { ok: true, user: result.data ?? null, providers: linkedProviders(result.data) };
+  }
+
+  /** The current user as the server sees it (identities included). */
+  async function getUser() {
+    const result = await authedRequest('/auth/v1/user');
+    if (!result.ok) return result;
+    return { ok: true, user: result.data ?? {}, providers: linkedProviders(result.data) };
   }
 
   /**
@@ -241,6 +338,13 @@ export function createSession({
     adoptSession: adopt, // legacy name used by the app and the tests
     exchangeCode,
     exchangeOAuthCode: exchangeCode,
+    verifyTokenHash,
+    resendSignup,
+    resendConfirmation: resendSignup, // older name used by the Account screen
+    recover,
+    requestPasswordRecovery: recover,
+    updatePassword,
+    getUser,
     refresh,
     refreshSession: refresh,
     signOut,

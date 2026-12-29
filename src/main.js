@@ -115,6 +115,18 @@ function showLogin() {
   document.documentElement.dataset.ready = 'true';
 }
 
+/** Recovery return: choose the new password, then open the app. */
+function showResetPassword() {
+  document.body.dataset.auth = 'on';
+  login.renderResetPassword(el.screen, {
+    onDone: () => {
+      delete document.body.dataset.auth;
+      startApp().catch((err) => console.error('start after recovery failed', err));
+    },
+  });
+  document.documentElement.dataset.ready = 'true';
+}
+
 async function startApp() {
   appStarted = true;
   if (!router) {
@@ -167,20 +179,42 @@ async function boot() {
   // on boot (with a session it is kept and pushed as usual).
   if (isConfigured()) await sync.pruneQueue().catch(() => {});
 
-  // An OAuth return (`?code=...` after PKCE, or a provider error) is consumed
-  // BEFORE router.start. The URL is cleaned FIRST, before any await: the token
-  // used to sit in the address bar while the session was validated
-  // (REVIEW-thermo-cuentas 5). Only a code with the verifier this tab created is
-  // redeemed; a `#access_token=...` from a link is ignored.
+  // An auth return is consumed BEFORE router.start: OAuth (`?code=` after
+  // PKCE, or a provider error) and the Supabase email links
+  // (`#access_token=...&type=signup|recovery` or `?token_hash=...&type=...`).
+  // The URL is cleaned FIRST, before any await: the token used to sit in the
+  // address bar while the session was validated (REVIEW-thermo-cuentas 5). A
+  // bare `#access_token=` without `type` is still ignored (login CSRF); the
+  // parser only reports, this is where the decision is made.
   const returned = parseOAuthReturn({ hash: location.hash, search: location.search });
   if (returned) {
     const verifier = takeVerifier();
     globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname, takeOAuthReturn()));
-    if (returned.kind === 'code') {
-      const result = verifier ? await sync.exchangeOAuthCode(returned.code, verifier) : { ok: false };
-      if (!result.ok) notice('account.oauthFailed');
-    } else if (returned.kind === 'error') {
-      notice('account.oauthFailed');
+    let result = null;
+    if (returned.kind === 'tokens') {
+      result = await sync.adoptSession({
+        access_token: returned.accessToken,
+        refresh_token: returned.refreshToken,
+      });
+    } else if (returned.kind === 'verify') {
+      result = typeof sync.verifyTokenHash === 'function'
+        ? await sync.verifyTokenHash({ type: returned.type, token_hash: returned.tokenHash })
+        : { ok: false };
+    } else if (returned.kind === 'code') {
+      result = verifier ? await sync.exchangeOAuthCode(returned.code, verifier) : { ok: false };
+    }
+    if (returned.kind === 'error' || (result && !result.ok)) {
+      notice(returned.kind === 'verify' ? 'account.emailLinkFailed' : 'account.oauthFailed');
+    } else if (result?.ok) {
+      if (returned.type === 'recovery') {
+        // The recovery link already signed the user in: ask for the new
+        // password before opening the app.
+        showResetPassword();
+        return;
+      }
+      // Only the email links are a confirmation; a Google OAuth return just
+      // opens the app as before.
+      if (returned.kind === 'tokens' || returned.kind === 'verify') notice('account.emailConfirmed');
     }
   }
 

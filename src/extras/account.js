@@ -25,7 +25,12 @@ import { h, reset } from '../dom.js';
 import { sync } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import { PROVIDERS, hasPasswordForm, signInOptions } from '../sync/providers.js';
-import { createPasswordForm } from '../auth/password-form.js';
+import {
+  createForgotPassword,
+  createPasswordForm,
+  createResetPassword,
+  createVerifyEmailNotice,
+} from '../auth/password-form.js';
 import { authSettings as defaultAuthSettings, applyAuthSettings } from '../auth/providers-settings.js';
 
 export const titleKey = 'account.title';
@@ -42,6 +47,9 @@ const CSS = `
 }
 .account-actions button[data-danger="true"] { color: var(--danger); border-color: var(--danger); }
 .account-message { margin: 0; color: var(--fg-soft); font-size: 0.9rem; }
+.account-methods { margin: 0; color: var(--fg-soft); }
+.account-password-toggle { min-height: 44px; padding: 0 0.8rem; border: 1.5px solid var(--edge);
+  border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; margin-top: 0.5rem; }
 .account-server-down { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
   background: var(--danger-wash); color: var(--danger); font-size: 0.9rem; }
 .account-skeleton { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -74,12 +82,25 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
   let email = '';
   let serverDown = false;
   let pinging = false;
+  // Signed-out flows: 'gate' | 'forgot' | 'verify-email'.
+  let flow = 'gate';
+  let flowEmail = '';
+  let flowMode = 'signup';
+  let flowNode = null;
+  // Signed-in: providers linked to this account (['email','google']) and
+  // whether the «change/add password» form is open.
+  let linked = null;
+  let askingIdentities = false;
+  let passwordForm = false;
+  let passwordTitle = 'account.addPasswordTitle';
 
   const card = (key, ...children) =>
     h('section', { class: 'card' }, h('h2', { text: t(key) }), ...children);
   const hint = (key, params) => h('p', { class: 'account-hint', text: t(key, params) });
 
   async function paint() {
+    if (flowNode?.destroy) flowNode.destroy();
+    flowNode = null;
     reset(container);
     // Two paints can overlap (the settings answer lands while the session is
     // being read): only the newest one may append, or the screen doubles.
@@ -109,6 +130,8 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
           ...(serverDown ? [h('p', { class: 'account-server-down', role: 'status', text: t('account.serverDown') })] : []),
         ),
       );
+      section.append(methodsCard());
+      if (passwordForm) section.append(passwordCard());
       section.append(
         h(
           'div',
@@ -138,7 +161,23 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
     } else {
       container.dataset.state = 'signed-out';
       const effective = applyAuthSettings(providers, settings);
-      if (!settingsReady) {
+      if (flow === 'forgot') {
+        flowNode = createForgotPassword({
+          email: flowEmail,
+          onSubmit: (value) => sync.requestPasswordRecovery(value),
+          onBack: () => { flow = 'gate'; paint(); },
+        });
+        section.append(flowNode.node);
+      } else if (flow === 'verify-email') {
+        flowNode = createVerifyEmailNotice({
+          email: flowEmail,
+          mode: flowMode,
+          onResend: (value) => sync.resendConfirmation(value),
+          onChangeEmail: () => { flow = 'gate'; paint(); },
+        });
+        section.append(flowNode.node);
+        section.append(signInCard());
+      } else if (!settingsReady) {
         // The email form must not flash before the server says if Email is on.
         section.append(
           h('p', { class: 'account-hint', role: 'status', text: t('account.checking') }),
@@ -202,6 +241,71 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
         // the result (src/sync/client.js syncNow) so nothing is lost.
         sync.syncNow().catch(() => {});
       },
+      onUnconfirmed: (result, mode, value) => {
+        flow = 'verify-email';
+        flowMode = mode;
+        flowEmail = result?.email ?? value;
+        paint();
+      },
+      onForgot: (value) => {
+        flow = 'forgot';
+        flowEmail = value;
+        paint();
+      },
+    }).node;
+  }
+
+  /** The sign-in methods Supabase has linked to this account (identities). */
+  function methodsCard() {
+    if (linked === null && !askingIdentities && typeof sync.getUser === 'function') {
+      askingIdentities = true;
+      sync.getUser().then((result) => {
+        askingIdentities = false;
+        // Offline: keep the last answer (or none) instead of inventing one.
+        if (!result?.ok) {
+          if (linked === null) { linked = []; paint(); }
+          return;
+        }
+        linked = result.providers ?? [];
+        paint();
+      }).catch(() => { askingIdentities = false; });
+    }
+    if (linked === null) {
+      return card('account.methodsTitle', h('p', { class: 'account-hint', role: 'status', text: t('account.checking') }));
+    }
+    const names = linked.map((provider) =>
+      provider === 'email' ? t('account.methodEmail') : provider === 'google' ? t('account.methodGoogle') : provider);
+    const hasEmail = linked.includes('email');
+    const text = names.length ? names.join(' · ') : t('account.methodsUnknown');
+    return card(
+      'account.methodsTitle',
+      h('p', { class: 'account-methods', text }),
+      ...(names.length
+        ? [h('button', {
+          type: 'button',
+          class: 'account-password-toggle',
+          text: t(hasEmail ? 'account.changePassword' : 'account.addPassword'),
+          onclick: () => {
+            passwordForm = !passwordForm;
+            passwordTitle = hasEmail ? 'account.changePasswordTitle' : 'account.addPasswordTitle';
+            paint();
+          },
+        })]
+        : []),
+    );
+  }
+
+  /** «Choose a new password», shared with the recovery return. */
+  function passwordCard() {
+    return createResetPassword({
+      titleKey: passwordTitle,
+      onSubmit: (password) => sync.updatePassword(password),
+      onDone: async () => {
+        passwordForm = false;
+        message = t(passwordTitle === 'account.changePasswordTitle' ? 'account.passwordChanged' : 'account.passwordAdded');
+        linked = null; // identities may have changed: ask again
+        await paint();
+      },
     }).node;
   }
 
@@ -235,5 +339,6 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
   return () => {
     disposed = true;
     if (unsubscribe) unsubscribe();
+    if (flowNode?.destroy) flowNode.destroy();
   };
 }
