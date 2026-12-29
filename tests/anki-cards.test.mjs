@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
-import { readAnkiPackage } from '../src/anki/package.js';
+import { readAnkiPackage, msOfDay } from '../src/anki/package.js';
 import { loadSqlite } from '../src/anki/sqlite.js';
 import {
   renderTemplate, renderNote, sanitizeHtml, sanitizeCss, clozeIndexes, compareTyped, extractMedia,
@@ -327,7 +327,7 @@ test('import: cloze one card per hole, siblings per template, anki metadata', as
   assert.equal(cloze[0].interval, 8);
   assert.equal(cloze[0].ease, 2.5);
   assert.equal(cloze[0].reps, 3);
-  assert.equal(cloze[0].due, (CRT + 3 * DAY) * 1000);
+  assert.equal(cloze[0].due, msOfDay(3, CRT * 1000));
   // New cards enter as new, due now.
   assert.equal(siblings[0].learning, true);
   assert.equal(siblings[0].due <= NOW, true);

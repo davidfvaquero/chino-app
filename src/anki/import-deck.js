@@ -50,6 +50,8 @@ const modelAsCard = (model) => ({
   tmpls: model.templates ?? [],
 });
 
+const RATING_BY_EASE = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' };
+
 /** Deck name for a card: its own deck (`odid` when filtered), else the first. */
 function deckNameOf(card, decks) {
   const wanted = Number(card.odid) > 0 ? Number(card.odid) : Number(card.did);
@@ -71,6 +73,22 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
   const models = new Map((result?.models ?? []).map((model) => [model.id, model]));
   const decks = result?.decks ?? [];
   const allowedDecks = deckIds ? new Set(Array.from(deckIds).map(Number)) : null;
+  // First/last review per package card, straight from the revlog (ids are ms).
+  const revlogByCard = new Map();
+  for (const row of result?.revlog ?? []) {
+    const cid = Number(row.cid);
+    const at = Number(row.id) > 1e11 ? Number(row.id) : Number(row.id) * 1000;
+    const current = revlogByCard.get(cid);
+    if (!current) revlogByCard.set(cid, { first: at, last: at, lastId: Number(row.id), lastEase: Number(row.ease) });
+    else {
+      if (at < current.first) current.first = at;
+      if (Number(row.id) > current.lastId) {
+        current.last = at;
+        current.lastId = Number(row.id);
+        current.lastEase = Number(row.ease);
+      }
+    }
+  }
   const cards = [];
   for (const card of result?.cards ?? []) {
     if (allowedDecks && !allowedDecks.has(Number(card.did))) continue;
@@ -90,6 +108,9 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
       const front = renderNote({ model: adapted, note: noteForRender, card: { ord }, side: 'front' });
       const back = renderNote({ model: adapted, note: noteForRender, card: { ord }, side: 'back' });
       const planned = sm2FromCard(card, { crt: result.crt ?? 0 });
+      const chino = planned.chino ?? {};
+      const rev = revlogByCard.get(Number(card.id)) ?? null;
+      const numberOr = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== undefined && value !== '' ? Number(value) : fallback);
       const media = [...new Set([...extractMedia(front.html), ...extractMedia(back.html), ...front.sounds, ...back.sounds])];
       let record = {
         id: `anki:${collectionId}:${note.guid}:${ord}`,
@@ -106,17 +127,17 @@ export function buildImport(result, { collectionId, name = '', now = Date.now(),
         meaningEs: [],
         unknownWord: null,
         addedAt: now,
-        firstReviewedAt: null,
-        reviews: planned.reps,
+        firstReviewedAt: rev ? rev.first : null,
+        reviews: numberOr(chino.reviews, planned.reps),
         ease: planned.ease,
-        reps: planned.reps,
+        reps: numberOr(chino.reps, planned.reps),
         lapses: planned.lapses,
-        interval: planned.interval,
+        interval: numberOr(chino.interval, planned.interval),
         due: planned.due ?? now,
         learning: planned.learning,
         suspended: planned.suspended,
-        lastReviewed: null,
-        lastRating: null,
+        lastReviewed: rev ? rev.last : null,
+        lastRating: rev ? (RATING_BY_EASE[rev.lastEase] ?? null) : null,
         anki: {
           collectionId,
           noteGuid: note.guid,

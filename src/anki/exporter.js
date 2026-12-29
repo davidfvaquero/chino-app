@@ -29,6 +29,7 @@ import { buildZip } from './zip-write.js';
 import { createMediaStore } from './media-store.js';
 import { isNewCard } from '../srs.js';
 import { localDayKey } from '../day.js';
+import { dayOf, msOfDay, ROLLOVER_HOUR } from './package.js';
 
 export const DAY_S = 86_400;
 export const SYNTH_MODEL_ID = 9900000001;
@@ -118,15 +119,19 @@ const RATING_EASE = { again: 1, hard: 2, good: 3, easy: 4 };
  * Card record -> Anki card row values (schema 11).
  * `order` is the position among new cards (Anki's `due` for new cards).
  */
-export function ankiCardRow(card, { crt, cardId, noteId, deckId, order = 0 }) {
+export function ankiCardRow(card, { crt, crtMs, cardId, noteId, deckId, order = 0, now = Date.now() }) {
   const suspended = Boolean(card.suspended);
   const newCard = isNewCard(card) || ((card.reps ?? 0) === 0 && !card.lastReviewed && !(card.interval > 0));
   const ease = Math.max(1.3, Number(card.ease ?? 2.5));
   const factor = Math.round(ease * 1000);
+  const reviews = Number(card.reviews ?? card.reps ?? 0);
+  const reps = Number(card.reps ?? card.reviews ?? 0);
+  const dueMs = Number(card.due ?? now);
   let type = 0;
   let queue = 0;
   let due = order;
   let ivl = 0;
+  let left = 0;
   if (newCard) {
     type = 0;
     queue = 0;
@@ -134,26 +139,28 @@ export function ankiCardRow(card, { crt, cardId, noteId, deckId, order = 0 }) {
   } else if (card.learning) {
     type = 1;
     queue = 1;
-    due = Math.round(Number(card.due ?? Date.now()) / 1000);
+    due = Math.round(dueMs / 1000);
     ivl = Math.max(0, Math.round(Number(card.interval ?? 0) * 1440));
+    left = 1;
   } else {
     type = 2;
     queue = 2;
     ivl = Math.max(1, Math.round(Number(card.interval ?? 1)));
-    const dueMs = Number(card.due ?? Date.now());
-    due = Math.round((dueMs / 1000 - crt) / DAY_S);
+    due = dayOf(dueMs, Number.isFinite(Number(crtMs)) ? Number(crtMs) : Number(crt ?? 0) * 1000, ROLLOVER_HOUR);
   }
   if (suspended) queue = -1;
+  const mod = Math.max(1, Math.floor(Number(card.lastReviewed ?? card.addedAt ?? now) / 1000));
   return {
     id: cardId, nid: noteId, did: deckId, ord: Number(card.anki?.clozeOrd ? card.anki.clozeOrd - 1 : (card.anki?.ord ?? 0)),
-    mod: 1, usn: -1, type, queue, due, ivl, factor,
-    reps: Number(card.reps ?? card.reviews ?? 0), lapses: Number(card.lapses ?? 0),
-    left: 0, odue: 0, odid: 0, flags: 0, data: '',
+    mod, usn: -1, type, queue, due, ivl, factor,
+    reps: reviews, lapses: Number(card.lapses ?? 0),
+    left, odue: 0, odid: 0, flags: 0,
+    data: JSON.stringify({ chino: { reviews, reps, interval: Number(card.interval ?? 0) } }),
   };
 }
 
 /** Groups the cards into notes, keeping imported notes intact. */
-function collectNotes(cards, collections) {
+function collectNotes(cards, collections, { crt, crtMs, now }) {
   const notes = new Map(); // guid -> { id, guid, mid, mod, tags, fields }
   const extras = []; // synthetic notes for cards without a stored note
   const models = new Map(); // id -> model
@@ -209,13 +216,16 @@ function collectNotes(cards, collections) {
       noteId = hashId(`note:${guid}`, 3);
       deckId = hashId(`deck:own:${deckName}`, 5);
       if (!notes.has(guid)) {
-        notes.set(guid, { id: noteId, guid, mid, mod: 1, tags: card.source ? `source:${card.source}` : '', fields: noteFields });
+        notes.set(guid, { id: noteId, guid, mid, mod: Math.floor(Number(now) / 1000), tags: card.source ? `source:${card.source}` : '', fields: noteFields });
       }
     }
 
     const order = isNewCard(card) || !(card.reps > 0) ? newOrder++ : 0;
-    const numericId = hashId(`card:${card.id}`, 11);
-    const row = ankiCardRow(card, { crt: 0, cardId: numericId, noteId, deckId, order });
+    const originalCardId = Number(card.anki?.cardId);
+    const numericId = Number.isFinite(originalCardId) && originalCardId > 0
+      ? originalCardId
+      : hashId(`card:${card.id}`, 11);
+    const row = ankiCardRow(card, { crt, crtMs, cardId: numericId, noteId, deckId, order, now });
     const rowWithMeta = { ...row, __cardId: card.id, __collectionId: collectionId ?? null, __deckName: deckName };
     cardRows.push(rowWithMeta);
     cardToNumeric.set(card.id, numericId);
@@ -226,7 +236,8 @@ function collectNotes(cards, collections) {
 
 /** Builds the SQLite database bytes + media map for the legacy .apkg. */
 async function buildDatabase(cards, collections, now) {
-  const crt = Math.floor(now / 1000 / DAY_S) * DAY_S;
+  const crtMs = msOfDay(0, Number(now), ROLLOVER_HOUR);
+  const crt = Math.floor(crtMs / 1000);
   const SQL = await loadSqlite();
   const db = new SQL.Database();
   db.run(`CREATE TABLE col (id integer PRIMARY KEY, crt integer, mod integer, scm integer, ver integer,
@@ -240,16 +251,7 @@ async function buildDatabase(cards, collections, now) {
     lastIvl integer, factor integer, time integer, type integer)`);
   db.run('CREATE TABLE graves (usn integer, oid integer, type integer)');
 
-  const { notes, models, cardRows, cardToNumeric } = collectNotes(cards, collections);
-
-  // Recompute due days against this export's crt.
-  for (const row of cardRows) {
-    if (row.type === 2) {
-      const card = cards.find((entry) => entry.id === row.__cardId);
-      const dueMs = Number(card?.due ?? now);
-      row.due = Math.round((dueMs / 1000 - crt) / DAY_S);
-    }
-  }
+  const { notes, models, cardRows, cardToNumeric } = collectNotes(cards, collections, { crt, crtMs, now });
 
   const decks = new Map();
   const deckIdOwn = hashId('deck:own:Chino app', 5);
@@ -278,10 +280,26 @@ async function buildDatabase(cards, collections, now) {
     ]);
   }
 
-  // History: imported revlog rows + one synthetic row per app-reviewed card.
+  // History: imported revlog rows + synthetic rows for app reviews (last and,
+  // when different, first review), so lastReviewed/firstReviewedAt round-trip.
   const revlog = [];
   const seenIds = new Set();
   const collectionIds = new Set(cardRows.map((row) => row.__collectionId).filter(Boolean));
+  const revlogRange = new Map(); // numeric card id -> { min, max } (epoch ms)
+  const timeOfRevlog = (id) => (Number(id) > 1e11 ? Number(id) : Number(id) * 1000);
+  const trackRange = (cid, at) => {
+    const range = revlogRange.get(cid) ?? { min: Infinity, max: -Infinity };
+    if (at < range.min) range.min = at;
+    if (at > range.max) range.max = at;
+    revlogRange.set(cid, range);
+  };
+  const addRevlog = (cid, atMs, { ease = 3, ivl = 0, lastIvl = 0, factor = 2500, type = 0 } = {}) => {
+    let id = Math.round(Number(atMs));
+    while (seenIds.has(id)) id += 1;
+    seenIds.add(id);
+    revlog.push({ id, cid, ease, ivl, lastIvl, factor, time: 0, type });
+    trackRange(cid, id);
+  };
   // Imported notes keep their original Anki card id so revlog rows find them.
   const ankiCardToAppId = new Map();
   for (const card of cards) {
@@ -293,27 +311,30 @@ async function buildDatabase(cards, collections, now) {
       const appId = ankiCardToAppId.get(`${collectionId}:${entry.cid}`);
       const numeric = appId ? cardToNumeric.get(appId) : null;
       if (!numeric) continue;
+      if (seenIds.has(Number(entry.id))) continue;
       revlog.push({ ...entry, cid: numeric });
       seenIds.add(Number(entry.id));
+      trackRange(numeric, timeOfRevlog(entry.id));
     }
   }
-  let extraIndex = 0;
   for (const row of cardRows) {
     const card = cards.find((entry) => entry.id === row.__cardId);
     const last = Number(card?.lastReviewed ?? 0);
-    if (!last) continue;
-    const id = Math.round(last * 1000) + (extraIndex += 1);
-    if (seenIds.has(id)) continue;
-    revlog.push({
-      id,
-      cid: row.id,
-      ease: RATING_EASE[card.lastRating] ?? 3,
-      ivl: Math.max(0, Math.round(Number(card.interval ?? 0))),
-      lastIvl: Math.max(0, Math.round(Number(card.interval ?? 0) / 2)),
-      factor: Math.round(Math.max(1.3, Number(card.ease ?? 2.5)) * 1000),
-      time: 0,
-      type: card.learning ? 0 : 2,
-    });
+    const first = Number(card?.firstReviewedAt ?? 0);
+    const range = revlogRange.get(row.id) ?? { min: Infinity, max: -Infinity };
+    const factor = Math.round(Math.max(1.3, Number(card?.ease ?? 2.5)) * 1000);
+    if (last && last > range.max) {
+      addRevlog(row.id, last, {
+        ease: RATING_EASE[card?.lastRating] ?? 3,
+        ivl: Math.max(0, Math.round(Number(card?.interval ?? 0))),
+        lastIvl: Math.max(0, Math.round(Number(card?.interval ?? 0) / 2)),
+        factor,
+        type: card?.learning ? 0 : 1,
+      });
+    }
+    if (first && first < range.min && first !== last) {
+      addRevlog(row.id, first, { ease: 3, ivl: 0, lastIvl: 0, factor, type: 0 });
+    }
   }
   for (const entry of revlog) {
     if (!entry.cid) continue;

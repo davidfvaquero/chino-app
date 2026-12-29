@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
-import { readAnkiPackage, sm2FromCard, mediaMime, stripAnki, decodeEntities } from '../src/anki/package.js';
+import { readAnkiPackage, sm2FromCard, mediaMime, stripAnki, decodeEntities, msOfDay, dayOf } from '../src/anki/package.js';
 import { openZip } from '../src/anki/zip.js';
 import { decodeMeta, decodeMediaEntries } from '../src/anki/protobuf.js';
 import { loadSqlite } from '../src/anki/sqlite.js';
@@ -386,7 +386,8 @@ test('planning converts to the SM-2 terms of src/srs.js', async () => {
   assert.equal(review.learning, false);
   assert.equal(review.interval, 8);
   assert.equal(review.ease, 2.5);
-  assert.equal(review.due, (CRT + 8 * DAY) * 1000);
+  assert.equal(review.due, msOfDay(8, CRT * 1000));
+  assert.equal(dayOf(review.due, CRT * 1000), 8);
   assert.equal(review.reps, 3);
   assert.equal(review.lapses, 1);
   assert.deepEqual(review.fsrs, { s: 3.2, d: 5.5 });

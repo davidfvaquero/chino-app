@@ -45,6 +45,33 @@ export { stripAnki, decodeEntities };
 export const DAY_MS = 86_400_000;
 export const DEFAULT_EASE = 2.5;
 export const MIN_EASE = 1.3;
+/** Anki rolls the study day over at 04:00 local time. */
+export const ROLLOVER_HOUR = 4;
+
+/** Epoch ms of the rollover boundary (04:00 local) of the local day of `ms`. */
+function rolloverMs(ms, hour = ROLLOVER_HOUR) {
+  const value = Number(ms);
+  const date = new Date(value);
+  date.setHours(hour, 0, 0, 0);
+  if (date.getTime() > value) date.setDate(date.getDate() - 1);
+  return date.getTime();
+}
+
+/**
+ * Anki day number of `ms` relative to the collection creation `crtMs`, using
+ * a local rollover hour (04:00 by default). Both arguments are epoch ms.
+ * Inverse of msOfDay(), DST-safe (local calendar days, not fixed 24 h).
+ */
+export function dayOf(ms, crtMs, rolloverHour = ROLLOVER_HOUR) {
+  return Math.round((rolloverMs(ms, rolloverHour) - rolloverMs(crtMs, rolloverHour)) / DAY_MS);
+}
+
+/** Epoch ms of the rollover boundary of Anki day `day` counted from `crtMs`. */
+export function msOfDay(day, crtMs, rolloverHour = ROLLOVER_HOUR) {
+  const date = new Date(rolloverMs(crtMs, rolloverHour));
+  date.setDate(date.getDate() + Number(day));
+  return date.getTime();
+}
 
 export const ANKI_ERROR_CODES = [
   'not-a-zip', 'zip64', 'too-large', 'bad-entry', 'bad-protobuf', 'inflate-failed',
@@ -264,10 +291,20 @@ export function sm2FromCard(card, { crt = 0 } = {}) {
     fsrs: null,
   };
 
+  const data = parseJson(card?.data, null);
+  let chino = null;
+  if (data && typeof data === 'object') {
+    const memory = data.fsrs && typeof data.fsrs === 'object' ? data.fsrs : data;
+    const stability = Number(memory.s ?? memory.stability ?? NaN);
+    const difficulty = Number(memory.d ?? memory.difficulty ?? NaN);
+    if (Number.isFinite(stability) && Number.isFinite(difficulty)) state.fsrs = { s: stability, d: difficulty };
+    if (data.chino && typeof data.chino === 'object') chino = data.chino;
+  }
+
   if (type === 2) {
     const day = Number(card?.odue ?? 0) > 0 ? Number(card.odue) : Number(card?.due ?? 0);
     state.interval = Math.max(0, Number(card?.ivl ?? 0));
-    state.due = (crt + day * 86_400) * 1000;
+    state.due = msOfDay(day, Number(crt) * 1000, ROLLOVER_HOUR);
   } else if (type === 1 || type === 3) {
     const due = Number(card?.due ?? 0);
     // Learning cards store `due` as a Unix timestamp in seconds; new cards
@@ -275,14 +312,7 @@ export function sm2FromCard(card, { crt = 0 } = {}) {
     if (due > 1_000_000_000) state.due = due * 1000;
     state.interval = Math.max(0, Number(card?.ivl ?? 0)) / 1440;
   }
-
-  const data = parseJson(card?.data, null);
-  if (data && typeof data === 'object') {
-    const memory = data.fsrs && typeof data.fsrs === 'object' ? data.fsrs : data;
-    const stability = Number(memory.s ?? memory.stability ?? NaN);
-    const difficulty = Number(memory.d ?? memory.difficulty ?? NaN);
-    if (Number.isFinite(stability) && Number.isFinite(difficulty)) state.fsrs = { s: stability, d: difficulty };
-  }
+  state.chino = chino;
   return state;
 }
 
