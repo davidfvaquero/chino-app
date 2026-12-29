@@ -12,7 +12,7 @@
  * `onMiss()` en cada trazo fallido o intento «Solo» con errores (para contar
  * cuántas veces se escribe bien o mal).
  * Los textos son los de `hanziDia.*` (mismos modos y mensajes que la pantalla
- * antigua); el CSS sale de hanzi-dia.css.js, que la pantalla ya inyecta.
+ * antigua); el CSS sale de handwriting.css.js, que la pantalla ya inyecta.
  */
 import { h } from '../dom.js';
 import { t } from '../i18n.js';
@@ -20,8 +20,7 @@ import { collectPoint, canvasInk } from '../extras/draw.js';
 import { OUTLINE_FLIP, VIEW_BOX_SIZE as SIZE } from './strokes-data.js';
 import { createStrokeAnimation, svgEl } from './strokes-svg.js';
 import { medianToPath, resamplePolyline } from './strokes-geometry.js';
-import { modeFeedback, validateStroke } from './hanzi-dia-logic.js';
-import { gradeAttempt } from './hanzi-dia-practice.js';
+import { gradeAttempt, modeFeedback, validateStroke } from './handwriting-logic.js';
 
 const MODES = ['guided', 'hint', 'solo'];
 const HINT_DELAY = 5000;

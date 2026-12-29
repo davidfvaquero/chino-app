@@ -37,7 +37,7 @@ import storage from '../storage.js';
 import { loadStrokes } from './strokes-data.js';
 import { getDecomposition, loadRadicalIndex } from './radicals.js';
 import { createWritingBoard } from './hanzi-write-board.js';
-import { ensureDailyHanziStyles } from './hanzi-dia.css.js';
+import { ensureHandwritingStyles } from './handwriting.css.js';
 import {
   splitQuery, charsOf, isHanziChar, charCard, wordCard, glossOf, glossIsReference, joinWritten,
   countWrite, writtenTimes, markWrittenToday, WRITTEN_TODAY_KEY,
@@ -277,7 +277,7 @@ export async function render(container, ctx = {}) {
   const doc = container.ownerDocument ?? (typeof document === 'undefined' ? null : document);
   if (doc) {
     ensureStyles(doc);
-    ensureDailyHanziStyles(doc);
+    ensureHandwritingStyles(doc);
   }
   let disposed = false;
   let runToken = 0;
