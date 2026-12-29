@@ -146,6 +146,71 @@ test('parar cancela la cadena y el audio actual', async () => {
   assert.deepEqual(FakeAudio.started, ['a.mp3'], 'no arranca ninguna línea más');
 });
 
+test('parar durante el hueco cancela la tanda aunque se reinicie enseguida', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  installFiles({ a: 'a.mp3', b: 'b.mp3' });
+  const first = speakAll(['a', 'b']);
+  await flush();
+  mock.timers.tick(3940);
+  await flush();
+  stopSpeaking();
+  const restart = speakAll(['a', 'b']);
+  await flush();
+  mock.timers.tick(LINE_PAUSE_MS);
+  await flush();
+  assert.deepEqual(FakeAudio.started, ['a.mp3', 'a.mp3']);
+  assert.equal(await first, false);
+  stopSpeaking();
+  assert.equal(await restart, false);
+});
+
+test('una línea suelta corta la tanda sin que esta vuelva a arrancar', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  installFiles({ a: 'a.mp3', b: 'b.mp3', c: 'c.mp3' });
+  const chain = speakAll(['a', 'b']);
+  await flush();
+  await speak('c');
+  await flush();
+  mock.timers.tick(LINE_PAUSE_MS);
+  await flush();
+  assert.deepEqual(FakeAudio.started, ['a.mp3', 'c.mp3']);
+  assert.equal(await chain, false);
+});
+
+test('parar con el índice pendiente no deja arrancar el archivo después', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  installFiles({});
+  let load;
+  globalThis.fetch = () => new Promise((resolve) => { load = resolve; });
+  const chain = speakAll(['a']);
+  await flush();
+  stopSpeaking();
+  load({ ok: true, json: async () => ({ a: 'a.mp3' }) });
+  await flush();
+  assert.deepEqual(FakeAudio.started, []);
+  assert.equal(await chain, false);
+});
+
+test('se oye hasta onend cuando no hay MP3', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  installFiles({});
+  let utterance;
+  globalThis.SpeechSynthesisUtterance = class {};
+  globalThis.speechSynthesis = { cancel() {}, speak(u) { utterance = u; } };
+  try {
+    let ended = false;
+    const result = speakAndWait('a').then(() => { ended = true; });
+    await flush();
+    assert.equal(ended, false);
+    utterance.onend();
+    await result;
+    assert.equal(ended, true);
+  } finally {
+    delete globalThis.speechSynthesis;
+    delete globalThis.SpeechSynthesisUtterance;
+  }
+});
+
 test('tope de seguridad: sin duración conocida resuelve a los 8 s', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   resetFakeAudio({ duration: Number.NaN, fireEnded: false });

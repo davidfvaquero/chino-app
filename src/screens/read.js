@@ -96,15 +96,14 @@ export async function render(container, ctx) {
   reset(container).append(h('p', { class: 'muted', text: t('read.loading') }));
   try {
     if (id === 'dialogue' && ctx?.route?.segments?.[1]) {
-      await renderDialogues(container, ctx, ctx.route.segments[1]);
-      return;
+      return await renderDialogues(container, ctx, ctx.route.segments[1]);
     }
     if (!id && resolveKind(ctx?.route?.params) === 'dialogues') {
       await renderDialoguesList(container, ctx);
       return;
     }
     const level = await resolveLevel(ctx);
-    if (id) await renderReader(container, ctx, id, level);
+    if (id) return await renderReader(container, ctx, id, level);
     else await renderList(container, ctx, level);
   } catch (err) {
     console.error('read screen', err);
@@ -272,26 +271,42 @@ async function renderReader(container, ctx, id, level) {
 
   const article = h('article', { class: 'reading', 'data-reading': reading.id }, ...lines);
   const pinyinButton = pinyinToggle();
-  let playing = false;
+  let playing = null;
+  const resetPlay = () => {
+    playing = null;
+    playButton.textContent = t('read.playAll');
+    playButton.setAttribute('aria-pressed', 'false');
+  };
   const stopPlay = () => {
-    playing = false;
-    stopSpeaking(); // silence the line playing right now
+    resetPlay();
+    stopSpeaking();
   };
   const playAll = async () => {
     if (playing) {
       stopPlay();
       return;
     }
-    playing = true;
+    const run = Symbol();
+    playing = run;
+    playButton.textContent = t('dialogues.stop');
+    playButton.setAttribute('aria-pressed', 'true');
     await speakAll(
       reading.lines.map((line) => line.hanzi),
       {
         optionsOf: (_text, i) => ({ voice: reading.lines[i].speaker === 'B' ? 'b' : 'a' }),
-        isPlaying: () => playing,
+        isPlaying: () => playing === run,
       },
     );
-    playing = false;
+    if (playing === run) resetPlay();
   };
+  const playButton = h('button', {
+    type: 'button',
+    class: 'btn ghost sm',
+    'data-action': 'play-all',
+    'aria-pressed': 'false',
+    text: t('read.playAll'),
+    onclick: playAll,
+  });
 
   container.append(
     h(
@@ -309,15 +324,7 @@ async function renderReader(container, ctx, id, level) {
           onclick: () => ctx.navigate(readPath(level)),
         }),
         pinyinButton,
-        ttsOk
-          ? h('button', {
-              type: 'button',
-              class: 'btn ghost sm',
-              'data-action': 'play-all',
-              text: t('read.playAll'),
-              onclick: () => playAll(),
-            })
-          : null,
+        ttsOk ? playButton : null,
       ),
       h('p', { class: 'muted', text: t('read.tapWord') }),
       article,

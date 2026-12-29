@@ -353,13 +353,16 @@ async function renderDialogue(container, ctx, id) {
   const status = h('p', { class: 'hint', 'data-role': 'status' });
   let mode = 'read';
   let showTranslation = true;
-  let playing = false;
+  let playing = null;
 
-  const stopPlay = () => {
-    playing = false;
-    stopSpeaking(); // silence the line playing right now
+  const resetPlay = () => {
+    playing = null;
     playButton.textContent = t('dialogues.playAll');
     playButton.setAttribute('aria-pressed', 'false');
+  };
+  const stopPlay = () => {
+    resetPlay();
+    stopSpeaking();
   };
 
   const playAll = async () => {
@@ -367,7 +370,8 @@ async function renderDialogue(container, ctx, id) {
       stopPlay();
       return;
     }
-    playing = true;
+    const run = Symbol();
+    playing = run;
     playButton.textContent = t('dialogues.stop');
     playButton.setAttribute('aria-pressed', 'true');
     await speakAll(
@@ -377,10 +381,10 @@ async function renderDialogue(container, ctx, id) {
           rate: rateFor(lines[i]),
           voice: lines[i].speaker === 'B' ? 'b' : 'a',
         }),
-        isPlaying: () => playing,
+        isPlaying: () => playing === run,
       },
     );
-    if (playing) stopPlay();
+    if (playing === run) resetPlay();
   };
 
   const playButton = h('button', {

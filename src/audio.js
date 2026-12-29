@@ -34,6 +34,8 @@ const WAIT_FALLBACK_MS = 8000;
 let currentAudio = null;
 /** Releases of the pending speakAndWait() waits, so stopSpeaking() frees them now. */
 const waiters = new Set();
+/** A new request (or stop) invalidates all work left by the old one. */
+let playbackId = 0;
 /** Lazily loaded `{ text -> file }` index (a Promise, or null when not tried). */
 let indexPromise = null;
 
@@ -93,6 +95,7 @@ function stopAudio() {
  * so a chained playback (speakAll) ends now. Fire-and-forget speak() is unaffected.
  */
 export function stopSpeaking() {
+  playbackId += 1;
   stopAudio();
   try {
     globalThis.speechSynthesis?.cancel?.();
@@ -106,7 +109,7 @@ export function stopSpeaking() {
  * Resolve when `audio` stops: `ended`, `error`, `abort`, stopSpeaking(), or the
  * safety cap (duration + 1.5 s, or 8 s while the duration is unknown).
  */
-function waitForAudioEnd(audio) {
+function waitForAudioEnd(audio, cleanup) {
   return new Promise((resolve) => {
     let timer = null;
     const cap = () =>
@@ -115,7 +118,10 @@ function waitForAudioEnd(audio) {
         : WAIT_FALLBACK_MS;
     const arm = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(done, cap());
+      timer = setTimeout(() => {
+        if (currentAudio === audio) stopAudio();
+        done();
+      }, cap());
     };
     function done() {
       if (timer) clearTimeout(timer);
@@ -132,6 +138,7 @@ function waitForAudioEnd(audio) {
     audio.addEventListener?.('abort', done);
     audio.addEventListener?.('loadedmetadata', arm); // the duration may arrive late
     waiters.add(done);
+    cleanup(done);
     arm();
   });
 }
@@ -141,9 +148,10 @@ function waitForAudioEnd(audio) {
  *
  * @returns {Promise<HTMLAudioElement | null>} null means "no file, use TTS".
  */
-async function speakFile(text, rate, voice) {
+async function speakFile(text, rate, voice, wait, id) {
   if (typeof globalThis.Audio !== 'function') return null;
   const index = await loadIndex();
+  if (id !== playbackId) return null;
   const key = voice && voice !== DEFAULT_VOICE ? `${voice}:${text}` : text;
   const file = index && index[key];
   if (!file) return null;
@@ -161,13 +169,17 @@ async function speakFile(text, rate, voice) {
   } catch {
     return null;
   }
+  let release;
   try {
-    stopSpeaking(); // a previous file, utterance or chain must stop too
+    stopAudio();
     currentAudio = audio;
-    await audio.play();
+    const end = wait ? waitForAudioEnd(audio, (done) => { release = done; }) : null;
+    const started = Promise.resolve(audio.play());
+    await (end ? Promise.race([end, started.then(() => end)]) : started);
     return audio;
   } catch {
-    stopAudio(); // a broken file falls back to TTS (and must not linger)
+    release?.();
+    if (currentAudio === audio) stopAudio();
     return null;
   }
 }
@@ -185,7 +197,6 @@ function speakTts(value, lang, rate, wait) {
     };
     try {
       const synth = globalThis.speechSynthesis;
-      synth.cancel(); // cancel any audio already playing
       const utterance = new globalThis.SpeechSynthesisUtterance(value);
       const voice = pickVoice(lang);
       if (voice) utterance.voice = voice;
@@ -195,11 +206,19 @@ function speakTts(value, lang, rate, wait) {
         utterance.onend = done;
         utterance.onerror = done;
         waiters.add(done);
-        timer = setTimeout(done, WAIT_FALLBACK_MS);
+        timer = setTimeout(() => {
+          try {
+            synth.cancel();
+          } catch {
+            /* ignore */
+          }
+          done();
+        }, WAIT_FALLBACK_MS);
       }
       synth.speak(utterance);
       if (!wait) resolve({ ok: true });
     } catch {
+      if (timer) clearTimeout(timer);
       waiters.delete(done);
       resolve({ ok: false, reason: 'error' });
     }
@@ -226,14 +245,16 @@ export function speakAndWait(text, opts = {}) {
   return runSpeak(text, opts, true);
 }
 
-function runSpeak(text, { lang = DEFAULT_LANG, rate, voice } = {}, wait) {
+async function runSpeak(text, { lang = DEFAULT_LANG, rate, voice } = {}, wait, id) {
   const value = text == null ? '' : String(text);
-  if (!value.trim()) return Promise.resolve({ ok: false, reason: 'empty' });
-  return speakFile(value, rate, voice).then(async (audio) => {
-    if (!audio) return speakTts(value, lang, rate, wait);
-    if (wait) await waitForAudioEnd(audio);
-    return { ok: true };
-  });
+  if (!value.trim()) return { ok: false, reason: 'empty' };
+  if (id === undefined) {
+    stopSpeaking();
+    id = playbackId;
+  }
+  const audio = await speakFile(value, rate, voice, wait, id);
+  if (id !== playbackId || audio) return { ok: true };
+  return speakTts(value, lang, rate, wait);
 }
 
 /**
@@ -244,16 +265,29 @@ function runSpeak(text, { lang = DEFAULT_LANG, rate, voice } = {}, wait) {
  */
 export async function speakAll(
   texts,
-  { optionsOf, isPlaying = () => true, speak: speakFn = speakAndWait, pause = LINE_PAUSE_MS } = {},
+  { optionsOf, isPlaying = () => true, pause = LINE_PAUSE_MS } = {},
 ) {
   const list = Array.isArray(texts) ? texts : [];
+  if (!isPlaying()) return false;
+  if (!list.length) return true;
+  stopSpeaking();
+  const id = playbackId;
+  const active = () => id === playbackId && isPlaying();
   for (let i = 0; i < list.length; i += 1) {
-    if (!isPlaying()) return false;
-    await speakFn(list[i], optionsOf ? optionsOf(list[i], i) : undefined);
-    if (!isPlaying()) return false;
-    if (i < list.length - 1) await new Promise((resolve) => setTimeout(resolve, pause));
+    if (!active()) return false;
+    await runSpeak(list[i], optionsOf?.(list[i], i), true, id);
+    if (!active()) return false;
+    if (i < list.length - 1) await new Promise((resolve) => {
+      const timer = setTimeout(done, pause);
+      function done() {
+        clearTimeout(timer);
+        waiters.delete(done);
+        resolve();
+      }
+      waiters.add(done);
+    });
   }
-  return isPlaying();
+  return active();
 }
 
 /**
@@ -261,7 +295,7 @@ export async function speakAll(
  * that switch origin/base at runtime; not needed in normal use.
  */
 export function resetAudioCache() {
-  stopAudio();
+  stopSpeaking();
   indexPromise = null;
 }
 
