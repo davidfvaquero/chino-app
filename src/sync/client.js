@@ -406,11 +406,16 @@ export function createSync({
         queued.add(id);
       }
       // A non-secret tombstone whose server row is gone has nothing to delete:
-      // drop it instead of uploading a pointless row. Secret tombstones stay
-      // queued (their rows never appear in `remoteById`).
+      // drop it instead of uploading a pointless row, and drop its queue entry
+      // too — push() skips a deleted key, so it would sit there forever showing
+      // "1 change waiting" on the Account screen (REVIEW-thermo-cuentas-ronda-3
+      // M6). Secret tombstones stay queued (their rows never appear in
+      // `remoteById`).
       for (const id of Object.keys(state.deleted)) {
         const [name, key] = id.split(SEP);
-        if (!isSecret(name, key) && !remoteById.has(id)) delete state.deleted[id];
+        if (isSecret(name, key) || remoteById.has(id)) continue;
+        delete state.deleted[id];
+        state.queue = state.queue.filter((item) => item !== id);
       }
       state.lastSync = now();
       return { ok: true, applied, total: plan.merged.length };

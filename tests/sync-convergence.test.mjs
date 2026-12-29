@@ -874,3 +874,25 @@ test('N5: un examen de nivel en cada aparato sobrevive a la sincronizacion', asy
   assert.deepEqual(await B.store.get('progress', 'placement:history'), expected, 'B tambien');
   assert.deepEqual(server.rows.get(idOf('progress', 'placement:history')).value, expected, 'y el servidor');
 });
+
+// --------------------------------------------------------------------------
+// M6 (REVIEW-thermo-cuentas-ronda-3): creating and deleting a setting before
+// the debounced push left the id in the queue forever, so the Account screen
+// said "1 cambio esperando" with nothing to send.
+// --------------------------------------------------------------------------
+
+test('M6: crear y borrar antes de sincronizar no deja la cola colgada', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+
+  await A.store.set('settings', 'tmp', 'x');
+  await A.store.remove('settings', 'tmp');
+  assert.equal(await A.sync.pending(), 1, 'el borrado esta pendiente');
+
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal(await A.sync.pending(), 0, 'la cola queda vacia');
+  assert.equal(server.rows.has(idOf('settings', 'tmp')), false, 'no se sube una fila inutil');
+  const state = await A.store.get('meta', 'syncState');
+  assert.deepEqual(state.queue, []);
+  assert.deepEqual(state.deleted, {}, 'tampoco queda el borrado colgando');
+});
