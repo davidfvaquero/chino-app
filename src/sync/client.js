@@ -514,6 +514,19 @@ export function createSync({
   }
 
   /**
+   * Signs out: resets the sync bookkeeping inside `mutate` (so a push still in
+   * flight cannot save the previous account's stamps after this) and then
+   * forgets the session. The session module no longer knows about `syncState`
+   * (REVIEW-thermo-cuentas M1).
+   */
+  async function signOut() {
+    await mutate(async (state) => {
+      Object.assign(state, emptyState());
+    });
+    return session.signOut();
+  }
+
+  /**
    * Deletes every synced row this user owns on the server (RLS scopes it) and
    * signs out. Without the sign-out the next sync (a 5 s timer, coming back to
    * the app, the network returning, another device) uploaded everything again,
@@ -531,7 +544,7 @@ export function createSync({
     } catch (error) {
       return { ok: false, reason: 'offline', error };
     }
-    await session.signOut();
+    await signOut();
     return { ok: true };
   }
 
@@ -560,7 +573,7 @@ export function createSync({
     signInWithPassword: session.signInWithPassword,
     adoptSession: session.adopt,
     exchangeOAuthCode: session.exchangeCode,
-    signOut: session.signOut,
+    signOut,
     getSession,
     refreshSession: session.refresh,
     live: session.live,

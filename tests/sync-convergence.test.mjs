@@ -809,3 +809,22 @@ test('N2: dos pestañas escribiendo a la vez no pierden una clave de la cola', a
   assert.equal(server.rows.get(idOf('settings', 'x'))?.value, 1, 'x llega al servidor');
   assert.equal(server.rows.get(idOf('settings', 'y'))?.value, 1, 'y tambien y');
 });
+
+test('M1: cerrar sesion vacia sellos, borrados y cola del motor de sincronizacion', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+
+  await A.store.set('settings', 'theme', 'dark');
+  await A.store.set('progress', 'lesson-1', { done: true });
+  await A.store.remove('progress', 'old-lesson');
+  assert.ok((await A.sync.pending()) >= 2, 'hay cambios pendientes');
+
+  assert.equal((await A.sync.signOut()).ok, true);
+  assert.equal(await A.sync.getSession(), null, 'la sesion se ha ido');
+
+  const state = await A.store.get('meta', 'syncState');
+  assert.ok(state, 'el estado se vacia, no se borra fuera de la cadena');
+  assert.deepEqual(state.updatedAt, {}, 'sin sellos de la cuenta anterior');
+  assert.deepEqual(state.deleted, {}, 'sin borrados de la cuenta anterior');
+  assert.deepEqual(state.queue, [], 'sin claves pendientes');
+});

@@ -208,11 +208,9 @@ export function createSession({
     }
     await remove();
     // Signing out forgets the "continue without an account" choice too, so the
-    // entry gate is shown again on the next open.
+    // entry gate is shown again on the next open. The sync bookkeeping is NOT
+    // this module's business: `sync.signOut` resets it under its own lock.
     await store.remove('meta', GUEST_KEY);
-    // And forgets the sync bookkeeping, so the next account on this device does
-    // not inherit the previous user's stamps, tombstones or pending keys.
-    await store.remove('meta', 'syncState');
     return { ok: true };
   }
 
