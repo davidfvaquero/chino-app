@@ -11,7 +11,7 @@ comportamiento en Node. Esto es lo que **no** se cerró aquí y por qué.
 | N1 · el recibo pendiente perdía lo ya importado | `25663a1` | `tests/anki-collections.test.mjs` «a tab that dies mid-import keeps what earlier imports already counted» |
 | N2 · «conservar lo más nuevo» no servía para contadores | `8292642` | «rollback subtracts the imported counters and keeps another tab review» |
 | N3 · reintentar podía dar «demasiado grande» | `4786ef4` | «retrying after a failed import is not refused for bytes already counted» |
-| N4 · dos reglas de identidad | `5eee5a7` | `tests/anki.test.mjs` «one identity rule for both doors: the dictionary and the TSV agree» |
+| N4 · dos reglas de identidad | `4786ef4` (código, con N3) + `5eee5a7` (prueba) | `tests/anki.test.mjs` «one identity rule for both doors: the dictionary and the TSV agree» |
 | Hallazgo 8 (resto) · todo el paquete en memoria | `3da0a60` | «media is stored one file at a time, as each one is read» y «a media read that fails mid-way leaves nothing behind» |
 
 ## Verificación que necesita otro entorno
