@@ -50,7 +50,10 @@ export const REDIRECTS = {
  *  routes (REDIRECTS) stay in AREAS so the hub still accepts and redirects them. */
 const GROUPS = [
   { key: 'account', areas: ['stats', 'account', 'backup'] },
-  { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet', 'anki'] },
+  // Anki gets its own visible block: inside «tools» it was the fifth tile and
+  // folded behind <details>, so nobody found «Mazos de Anki» (David, 29-12).
+  { key: 'anki', areas: ['anki'] },
+  { key: 'tools', areas: ['paste', 'draw', 'pronounce', 'worksheet'] },
   { key: 'about', areas: ['settings'] },
 ];
 
