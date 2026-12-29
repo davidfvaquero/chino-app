@@ -161,6 +161,9 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
       );
     } else {
       container.dataset.state = 'signed-out';
+      // The linked methods belong to the account that was signed in: ask again next time.
+      linked = null;
+      passwordForm = false;
       const effective = applyAuthSettings(providers, settings);
       if (flow === 'forgot') {
         flowNode = createForgotPassword({
