@@ -5,46 +5,52 @@
   "topic": "Moving to a new home",
   "lines": [
     {
+      "hanzi": "你家在哪儿？",
+      "pinyin": "Nǐ jiā zài nǎr?",
       "speaker": "A",
-      "hanzi": "你有新家吗？",
-      "pinyin": "Nǐ yǒu xīn jiā ma?",
-      "english": "Do you have a new home?"
+      "english": "Where is your home?"
     },
     {
+      "hanzi": "我家在学校后面。",
+      "pinyin": "Wǒ jiā zài xuéxiào hòumian.",
       "speaker": "B",
-      "hanzi": "是的，我在北京买了房子。",
-      "pinyin": "Shì de, wǒ zài Běijīng mǎi le fángzi.",
-      "english": "Yes, I bought an apartment in Beijing."
+      "english": "Behind the school."
     },
     {
+      "hanzi": "你家大吗？",
+      "pinyin": "Nǐ jiā dà ma?",
       "speaker": "A",
-      "hanzi": "新家大吗？有几个房间？",
-      "pinyin": "Xīn jiā dà ma? Yǒu jǐ ge fángjiān?",
-      "english": "Is the new home big? How many rooms?"
+      "english": "Is it big?"
     },
     {
+      "hanzi": "不大。我家有三个人。",
+      "pinyin": "Bú dà. Wǒ jiā yǒu sān ge rén.",
       "speaker": "B",
-      "hanzi": "不大，两个房间。",
-      "pinyin": "Bù dà, liǎng ge fángjiān.",
-      "english": "Not big, two rooms."
+      "english": "Not big. Three people live there."
     },
     {
+      "hanzi": "你的猫在哪儿？",
+      "pinyin": "Nǐ de māo zài nǎr?",
       "speaker": "A",
-      "hanzi": "离公司远不远？怎么去？",
-      "pinyin": "Lí gōngsī yuǎn bù yuǎn? Zěnme qù?",
-      "english": "Is it far from the company? How do you get there?"
+      "english": "Where is your cat?"
     },
     {
+      "hanzi": "猫在家里。",
+      "pinyin": "Māo zài jiā lǐ.",
       "speaker": "B",
-      "hanzi": "不远。坐公共汽车二十分钟到。",
-      "pinyin": "Bù yuǎn. Zuò gōnggòng qìchē èrshí fēnzhōng dào.",
-      "english": "Not far. Take the bus, it takes twenty minutes."
+      "english": "At home."
     },
     {
+      "hanzi": "我想去你家。",
+      "pinyin": "Wǒ xiǎng qù nǐ jiā.",
       "speaker": "A",
-      "hanzi": "太好了！新家很好。",
-      "pinyin": "Tài hǎo le! Xīn jiā hěn hǎo.",
-      "english": "Great! New home is very good."
+      "english": "I'd like to go to your home."
+    },
+    {
+      "hanzi": "好，下午来。",
+      "pinyin": "Hǎo, xiàwǔ lái.",
+      "speaker": "B",
+      "english": "All right, come in the afternoon."
     }
   ]
 }

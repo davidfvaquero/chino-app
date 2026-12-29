@@ -5,46 +5,52 @@
   "topic": "Holidays & travel",
   "lines": [
     {
+      "hanzi": "明天你去哪儿？",
+      "pinyin": "Míngtiān nǐ qù nǎr?",
       "speaker": "A",
-      "hanzi": "明天你去哪儿玩？",
-      "pinyin": "Míngtiān nǐ qù nǎr wán?",
       "english": "Where are you going tomorrow?"
     },
     {
+      "hanzi": "我去北京。",
+      "pinyin": "Wǒ qù Běijīng.",
       "speaker": "B",
-      "hanzi": "我和朋友去北京旅游。",
-      "pinyin": "Wǒ hé péngyou qù Běijīng lǚyóu.",
-      "english": "My friend and I go to Beijing to travel."
+      "english": "To Beijing."
     },
     {
+      "hanzi": "北京好吗？",
+      "pinyin": "Běijīng hǎo ma?",
       "speaker": "A",
-      "hanzi": "坐飞机去吗？",
-      "pinyin": "Zuò fēijī qù ma?",
+      "english": "Is Beijing nice?"
+    },
+    {
+      "hanzi": "很好，人很多。",
+      "pinyin": "Hěn hǎo, rén hěn duō.",
+      "speaker": "B",
+      "english": "Very nice, and there are many people."
+    },
+    {
+      "hanzi": "你坐飞机去吗？",
+      "pinyin": "Nǐ zuò fēijī qù ma?",
+      "speaker": "A",
       "english": "Are you going by plane?"
     },
     {
+      "hanzi": "是，坐飞机。",
+      "pinyin": "Shì, zuò fēijī.",
       "speaker": "B",
-      "hanzi": "不，我们坐公共汽车去。便宜。",
-      "pinyin": "Bù, wǒmen zuò gōnggòng qìchē qù. Piányi.",
-      "english": "No, we take the bus. It's cheaper."
+      "english": "Yes, by plane."
     },
     {
+      "hanzi": "好，再见！",
+      "pinyin": "Hǎo, zàijiàn!",
       "speaker": "A",
-      "hanzi": "几点走？去多长时间？",
-      "pinyin": "Jǐ diǎn zǒu? Qù duō cháng shíjiān?",
-      "english": "What time do you leave? How long will you be away?"
+      "english": "Good, goodbye!"
     },
     {
+      "hanzi": "再见！",
+      "pinyin": "Zàijiàn!",
       "speaker": "B",
-      "hanzi": "八点走。去三天。",
-      "pinyin": "Bā diǎn zǒu. Qù sān tiān.",
-      "english": "Leave at eight. We will go for three days."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "希望你们玩得很高兴！",
-      "pinyin": "Xīwàng nǐmen wán de hěn gāoxìng!",
-      "english": "Hope you have a lot of fun!"
+      "english": "Goodbye!"
     }
   ]
 }

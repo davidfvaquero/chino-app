@@ -5,46 +5,52 @@
   "topic": "Mudarse a una casa nueva",
   "lines": [
     {
+      "hanzi": "你家在哪儿？",
+      "pinyin": "Nǐ jiā zài nǎr?",
       "speaker": "A",
-      "hanzi": "你有新家吗？",
-      "pinyin": "Nǐ yǒu xīn jiā ma?",
-      "english": "¿Tienes una casa nueva?"
+      "english": "¿Dónde está tu casa?"
     },
     {
+      "hanzi": "我家在学校后面。",
+      "pinyin": "Wǒ jiā zài xuéxiào hòumian.",
       "speaker": "B",
-      "hanzi": "是的，我在北京买了房子。",
-      "pinyin": "Shì de, wǒ zài Běijīng mǎi le fángzi.",
-      "english": "Sí, compré una casa en Pekín."
+      "english": "Detrás de la escuela."
     },
     {
+      "hanzi": "你家大吗？",
+      "pinyin": "Nǐ jiā dà ma?",
       "speaker": "A",
-      "hanzi": "新家大吗？有几个房间？",
-      "pinyin": "Xīn jiā dà ma? Yǒu jǐ ge fángjiān?",
-      "english": "¿Es grande la casa nueva? ¿Cuántas habitaciones tiene?"
+      "english": "¿Es grande?"
     },
     {
+      "hanzi": "不大。我家有三个人。",
+      "pinyin": "Bú dà. Wǒ jiā yǒu sān ge rén.",
       "speaker": "B",
-      "hanzi": "不大，两个房间。",
-      "pinyin": "Bù dà, liǎng ge fángjiān.",
-      "english": "No es grande, dos habitaciones."
+      "english": "No es grande. Vivimos tres personas."
     },
     {
+      "hanzi": "你的猫在哪儿？",
+      "pinyin": "Nǐ de māo zài nǎr?",
       "speaker": "A",
-      "hanzi": "离公司远不远？怎么去？",
-      "pinyin": "Lí gōngsī yuǎn bù yuǎn? Zěnme qù?",
-      "english": "¿Está lejos de la empresa? ¿Cómo vas?"
+      "english": "¿Dónde está tu gato?"
     },
     {
+      "hanzi": "猫在家里。",
+      "pinyin": "Māo zài jiā lǐ.",
       "speaker": "B",
-      "hanzi": "不远。坐公共汽车二十分钟到。",
-      "pinyin": "Bù yuǎn. Zuò gōnggòng qìchē èrshí fēnzhōng dào.",
-      "english": "No está lejos. En autobús, veinte minutos."
+      "english": "En casa."
     },
     {
+      "hanzi": "我想去你家。",
+      "pinyin": "Wǒ xiǎng qù nǐ jiā.",
       "speaker": "A",
-      "hanzi": "太好了！新家很好。",
-      "pinyin": "Tài hǎo le! Xīn jiā hěn hǎo.",
-      "english": "¡Qué bien! La casa nueva está muy bien."
+      "english": "Quiero ir a tu casa."
+    },
+    {
+      "hanzi": "好，下午来。",
+      "pinyin": "Hǎo, xiàwǔ lái.",
+      "speaker": "B",
+      "english": "Vale, ven por la tarde."
     }
   ]
 }

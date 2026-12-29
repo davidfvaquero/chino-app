@@ -5,40 +5,52 @@
   "topic": "Tarjetas de visita",
   "lines": [
     {
+      "hanzi": "你好，你叫什么名字？",
+      "pinyin": "Nǐ hǎo, nǐ jiào shénme míngzi?",
       "speaker": "A",
-      "hanzi": "这是我的名片。请收好。",
-      "pinyin": "Zhè shì wǒ de míngpiàn. Qǐng shōu hǎo.",
-      "english": "Esta es mi tarjeta de visita. Guárdala bien."
+      "english": "Hola, ¿cómo te llamas?"
     },
     {
+      "hanzi": "这是我的名字。",
+      "pinyin": "Zhè shì wǒ de míngzi.",
       "speaker": "B",
-      "hanzi": "谢谢。我也给你一张我的名片。",
-      "pinyin": "Xièxie. Wǒ yě gěi nǐ yī zhāng wǒ de míngpiàn.",
-      "english": "Gracias. Yo también te doy una de mis tarjetas de visita."
+      "english": "Este es mi nombre."
     },
     {
+      "hanzi": "你的名字很好。",
+      "pinyin": "Nǐ de míngzi hěn hǎo.",
       "speaker": "A",
-      "hanzi": "你的电话号码是多少？",
-      "pinyin": "Nǐ de diànhuà hàomǎ shì duōshao?",
-      "english": "¿Cuál es tu número de teléfono?"
+      "english": "Tu nombre es bonito."
     },
     {
+      "hanzi": "谢谢。你的名字呢？",
+      "pinyin": "Xièxie. Nǐ de míngzi ne?",
       "speaker": "B",
-      "hanzi": "我的手机是 一 三 八 零 零 零 零 一 二 三 四。",
-      "pinyin": "Wǒ de shǒujī shì yāo sān bā líng líng líng líng yāo èr sān sì.",
-      "english": "Mi teléfono es 138-0000-1234."
+      "english": "Gracias. ¿Y tu nombre?"
     },
     {
+      "hanzi": "这是我的名字。",
+      "pinyin": "Zhè shì wǒ de míngzi.",
       "speaker": "A",
-      "hanzi": "好。我们加个微信吧。",
-      "pinyin": "Hǎo. Wǒmen jiā ge Wēixìn ba.",
-      "english": "Bien. Vamos a añadirnos en WeChat."
+      "english": "Este es mi nombre."
     },
     {
+      "hanzi": "你的名字好。",
+      "pinyin": "Nǐ de míngzi hǎo.",
       "speaker": "B",
-      "hanzi": "好的。以后常联系。",
-      "pinyin": "Hǎo de. Yǐhòu cháng liánxì.",
-      "english": "Claro. Mantengamos el contacto."
+      "english": "Tu nombre también es bonito."
+    },
+    {
+      "hanzi": "谢谢！再见！",
+      "pinyin": "Xièxie! Zàijiàn!",
+      "speaker": "A",
+      "english": "¡Gracias! ¡Adiós!"
+    },
+    {
+      "hanzi": "再见！",
+      "pinyin": "Zàijiàn!",
+      "speaker": "B",
+      "english": "¡Adiós!"
     }
   ]
 }

@@ -5,52 +5,52 @@
   "topic": "En la escuela",
   "lines": [
     {
-      "speaker": "A",
       "hanzi": "你在哪个学校学习？",
-      "pinyin": "Nǐ zài nǎge xuéxiào xuéxí?",
+      "pinyin": "Nǐ zài nǎ ge xuéxiào xuéxí?",
+      "speaker": "A",
       "english": "¿En qué escuela estudias?"
     },
     {
+      "hanzi": "我在北京学习。",
+      "pinyin": "Wǒ zài Běijīng xuéxí.",
       "speaker": "B",
-      "hanzi": "我在北京大学学汉语。",
-      "pinyin": "Wǒ zài Běijīng Dàxué xué Hànyǔ.",
-      "english": "Estudio chino en la Universidad de Pekín."
+      "english": "Estudio en Beijing."
     },
     {
+      "hanzi": "你的学校大吗？",
+      "pinyin": "Nǐ de xuéxiào dà ma?",
       "speaker": "A",
-      "hanzi": "你的老师是谁？",
-      "pinyin": "Nǐ de lǎoshī shì shéi?",
-      "english": "¿Quién es tu profesor?"
+      "english": "¿Tu escuela es grande?"
     },
     {
+      "hanzi": "很大。",
+      "pinyin": "Hěn dà.",
       "speaker": "B",
-      "hanzi": "我老师姓王。她教我们说汉语。",
-      "pinyin": "Wǒ lǎoshī xìng Wáng. Tā jiāo wǒmen shuō Hànyǔ.",
-      "english": "Mi profesora se apellida Wang. Ella nos enseña a hablar chino."
+      "english": "Muy grande."
     },
     {
+      "hanzi": "你的老师好吗？",
+      "pinyin": "Nǐ de lǎoshī hǎo ma?",
       "speaker": "A",
-      "hanzi": "你每天几节课？",
-      "pinyin": "Nǐ měitiān jǐ jié kè?",
-      "english": "¿Cuántas clases tienes cada día?"
+      "english": "¿Tu profesor es bueno?"
     },
     {
+      "hanzi": "很好。我的老师是中国人。",
+      "pinyin": "Hěn hǎo. Wǒ de lǎoshī shì Zhōngguó rén.",
       "speaker": "B",
-      "hanzi": "每天四节课。上午两节，下午两节。",
-      "pinyin": "Měitiān sì jié kè. Shàngwǔ liǎng jié, xiàwǔ liǎng jié.",
-      "english": "Cuatro clases al día. Dos por la mañana y dos por la tarde."
+      "english": "Muy bueno. Mi profesor es chino."
     },
     {
+      "hanzi": "你学习什么？",
+      "pinyin": "Nǐ xuéxí shénme?",
       "speaker": "A",
-      "hanzi": "学校食堂饭好吃吗？",
-      "pinyin": "Xuéxiào shítáng fàn hǎochī ma?",
-      "english": "¿Está buena la comida del comedor de la escuela?"
+      "english": "¿Qué estudias?"
     },
     {
+      "hanzi": "我学习汉语。",
+      "pinyin": "Wǒ xuéxí Hànyǔ.",
       "speaker": "B",
-      "hanzi": "还可以。不太贵，也不太难吃。",
-      "pinyin": "Hái kěyǐ. Bú tài guì, yě bú tài nánchī.",
-      "english": "Está bien. No es muy caro, ni tampoco muy malo."
+      "english": "Estudio chino."
     }
   ]
 }

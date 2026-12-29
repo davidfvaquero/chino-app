@@ -5,46 +5,46 @@
   "topic": "Hobbies",
   "lines": [
     {
+      "hanzi": "你喜欢做什么？",
+      "pinyin": "Nǐ xǐhuan zuò shénme?",
       "speaker": "A",
-      "hanzi": "你平时喜欢做什么？",
-      "pinyin": "Nǐ píngshí xǐhuān zuò shénme?",
-      "english": "What do you usually like to do?"
+      "english": "What do you like to do?"
     },
     {
+      "hanzi": "我喜欢看书。",
+      "pinyin": "Wǒ xǐhuan kàn shū.",
       "speaker": "B",
-      "hanzi": "我喜欢看书、听音乐、还喜欢跑步。",
-      "pinyin": "Wǒ xǐhuān kànshū, tīng yīnyuè, hái xǐhuān pǎobù.",
-      "english": "I like reading, listening to music, and also running."
+      "english": "I like reading."
     },
     {
+      "hanzi": "你喜欢看电影吗？",
+      "pinyin": "Nǐ xǐhuan kàn diànyǐng ma?",
       "speaker": "A",
-      "hanzi": "你每天都跑步吗？",
-      "pinyin": "Nǐ měitiān dōu pǎobù ma?",
-      "english": "Do you run every day?"
+      "english": "Do you like watching films?"
     },
     {
+      "hanzi": "喜欢。你喜欢什么？",
+      "pinyin": "Xǐhuan. Nǐ xǐhuan shénme?",
       "speaker": "B",
-      "hanzi": "不，一周跑三次。周末有时候打篮球。",
-      "pinyin": "Bù, yī zhōu pǎo sān cì. Zhōumò yǒushíhou dǎ lánqiú.",
-      "english": "No, three times a week. Weekends sometimes play basketball."
+      "english": "Yes. What do you like?"
     },
     {
+      "hanzi": "我喜欢去商店买东西。",
+      "pinyin": "Wǒ xǐhuan qù shāngdiàn mǎi dōngxi.",
       "speaker": "A",
-      "hanzi": "你看什么书？",
-      "pinyin": "Nǐ kàn shénme shū?",
-      "english": "What kind of books do you read?"
+      "english": "I like going to the shop to buy things."
     },
     {
+      "hanzi": "那很好。明天我们去看电影吗？",
+      "pinyin": "Nà hěn hǎo. Míngtiān wǒmen qù kàn diànyǐng ma?",
       "speaker": "B",
-      "hanzi": "喜欢看历史书和中文故事书。",
-      "pinyin": "Xǐhuān kàn lìshǐ shū hé Zhōngwén gùshì shū.",
-      "english": "Like reading history books and Chinese story books."
+      "english": "That's nice. Shall we go to a film tomorrow?"
     },
     {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
       "speaker": "A",
-      "hanzi": "真有意思！我也想学中文。",
-      "pinyin": "Zhēn yǒuyìsi! Wǒ yě xiǎng xué Zhōngwén.",
-      "english": "Really interesting! I also want to learn Chinese."
+      "english": "All right."
     }
   ]
 }

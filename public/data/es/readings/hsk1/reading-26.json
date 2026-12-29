@@ -5,46 +5,52 @@
   "topic": "En un restaurante",
   "lines": [
     {
+      "hanzi": "你好，你吃什么？",
+      "pinyin": "Nǐ hǎo, nǐ chī shénme?",
       "speaker": "A",
-      "hanzi": "服务员，菜单给我们看一看。",
-      "pinyin": "Fúwùyuán, càidān gěi wǒmen kànkan.",
-      "english": "Camarero, enséñanos el menú."
+      "english": "Hola, ¿qué vas a comer?"
     },
     {
+      "hanzi": "我吃米饭和菜。",
+      "pinyin": "Wǒ chī mǐfàn hé cài.",
       "speaker": "B",
-      "hanzi": "好的，先生。这是菜单。请慢用。",
-      "pinyin": "Hǎo de, xiānsheng. Zhè shì càidān. Qǐng màn yòng.",
-      "english": "Claro, señor. Aquí tienes el menú. Tómate tu tiempo."
+      "english": "Arroz y verdura."
     },
     {
+      "hanzi": "你喝什么？",
+      "pinyin": "Nǐ hē shénme?",
       "speaker": "A",
-      "hanzi": "我们要两个菜：红烧肉、青菜。",
-      "pinyin": "Wǒmen yào liǎng ge cài: hóngshāoròu, qīngcài.",
-      "english": "Queremos dos platos: cerdo estofado y verduras."
+      "english": "¿Qué vas a beber?"
     },
     {
+      "hanzi": "我喝茶。",
+      "pinyin": "Wǒ hē chá.",
       "speaker": "B",
-      "hanzi": "要米饭吗？",
-      "pinyin": "Yào mǐfàn ma?",
-      "english": "¿Quieres arroz?"
+      "english": "Té."
     },
     {
+      "hanzi": "这个菜好吗？",
+      "pinyin": "Zhè ge cài hǎo ma?",
       "speaker": "A",
-      "hanzi": "要，两碗米饭。还要一瓶啤酒。",
-      "pinyin": "Yào, liǎng wǎn mǐfàn. Hái yào yī píng píjiǔ.",
-      "english": "Sí, dos cuencos de arroz. Y también una botella de cerveza."
+      "english": "¿Está bueno este plato?"
     },
     {
+      "hanzi": "很好，你吃一点儿。",
+      "pinyin": "Hěn hǎo, nǐ chī yìdiǎnr.",
       "speaker": "B",
-      "hanzi": "好，一共一百八十元。请稍等。",
-      "pinyin": "Hǎo, yīgòng yībǎi bāshí yuán. Qǐng shāoděng.",
-      "english": "De acuerdo, ciento ochenta yuanes en total. Espera un momento, por favor."
+      "english": "Muy bueno, come un poco."
     },
     {
+      "hanzi": "好，谢谢！",
+      "pinyin": "Hǎo, xièxie!",
       "speaker": "A",
-      "hanzi": "菜很好吃。下次还来这儿吃。",
-      "pinyin": "Cài hěn hǎochī. Xiàcì hái lái zhèr chī.",
-      "english": "La comida está muy rica. La próxima vez volveremos a comer aquí."
+      "english": "Vale, ¡gracias!"
+    },
+    {
+      "hanzi": "不客气。",
+      "pinyin": "Bú kèqi.",
+      "speaker": "B",
+      "english": "De nada."
     }
   ]
 }

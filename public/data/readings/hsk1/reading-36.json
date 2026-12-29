@@ -5,46 +5,52 @@
   "topic": "At the library",
   "lines": [
     {
+      "hanzi": "你看书吗？",
+      "pinyin": "Nǐ kàn shū ma?",
       "speaker": "A",
-      "hanzi": "我们去图书馆看书吧。",
-      "pinyin": "Wǒmen qù túshūguǎn kànshū ba.",
-      "english": "Let's go to the library to read books."
+      "english": "Do you read books?"
     },
     {
+      "hanzi": "看。",
+      "pinyin": "Kàn.",
       "speaker": "B",
-      "hanzi": "好啊。图书馆在哪儿？",
-      "pinyin": "Hǎo a. Túshūguǎn zài nǎr?",
-      "english": "OK. Where is the library?"
+      "english": "I do."
     },
     {
+      "hanzi": "你在哪儿看书？",
+      "pinyin": "Nǐ zài nǎr kàn shū?",
       "speaker": "A",
-      "hanzi": "在学校旁边。走路十分钟。",
-      "pinyin": "Zài xuéxiào pángbiān. Zǒulù shí fēnzhōng.",
-      "english": "Next to the school. Ten minutes walk."
+      "english": "Where do you read?"
     },
     {
+      "hanzi": "我在学校看书。",
+      "pinyin": "Wǒ zài xuéxiào kàn shū.",
       "speaker": "B",
-      "hanzi": "图书馆几点开门？",
-      "pinyin": "Túshūguǎn jǐ diǎn kāimén?",
-      "english": "What time does the library open?"
+      "english": "At school."
     },
     {
+      "hanzi": "你的书多吗？",
+      "pinyin": "Nǐ de shū duō ma?",
       "speaker": "A",
-      "hanzi": "早上八点钟开门，晚上九点钟关门。",
-      "pinyin": "Zǎoshang bā diǎn zhōng kāimén, wǎnshang jiǔ diǎn zhōng guānmén.",
-      "english": "Opens at 8 AM, closes at 9 PM."
+      "english": "Do you have many books?"
     },
     {
+      "hanzi": "很多。我有三十本书。",
+      "pinyin": "Hěn duō. Wǒ yǒu sānshí běn shū.",
       "speaker": "B",
-      "hanzi": "我借两本中文书。你呢？",
-      "pinyin": "Wǒ jiè liǎng běn Zhōngwén shū. Nǐ ne?",
-      "english": "I'll borrow two Chinese books. How about you?"
+      "english": "Yes, I have thirty books."
     },
     {
+      "hanzi": "好，明天我看书。",
+      "pinyin": "Hǎo, míngtiān wǒ kàn shū.",
       "speaker": "A",
-      "hanzi": "我也借一本。我们一起去。",
-      "pinyin": "Wǒ yě jiè yī běn. Wǒmen yīqǐ qù.",
-      "english": "I'll borrow one too. Let's go together."
+      "english": "Good, I'll read tomorrow."
+    },
+    {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
+      "speaker": "B",
+      "english": "All right."
     }
   ]
 }

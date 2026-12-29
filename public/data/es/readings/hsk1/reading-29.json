@@ -5,46 +5,52 @@
   "topic": "Buscar trabajo",
   "lines": [
     {
+      "hanzi": "你工作吗？",
+      "pinyin": "Nǐ gōngzuò ma?",
       "speaker": "A",
-      "hanzi": "你在找工作吗？",
-      "pinyin": "Nǐ zài zhǎo gōngzuò ma?",
-      "english": "¿Estás buscando trabajo?"
+      "english": "¿Trabajas?"
     },
     {
+      "hanzi": "我工作。",
+      "pinyin": "Wǒ gōngzuò.",
       "speaker": "B",
-      "hanzi": "是的，我想在大公司工作。",
-      "pinyin": "Shì de, wǒ xiǎng zài dà gōngsī gōngzuò.",
-      "english": "Sí, quiero trabajar en una empresa grande."
+      "english": "Sí, trabajo."
     },
     {
+      "hanzi": "你在哪儿工作？",
+      "pinyin": "Nǐ zài nǎr gōngzuò?",
       "speaker": "A",
-      "hanzi": "你会说汉语吗？",
-      "pinyin": "Nǐ huì shuō Hànyǔ ma?",
-      "english": "¿Sabes hablar chino?"
+      "english": "¿Dónde trabajas?"
     },
     {
+      "hanzi": "我在学校工作。",
+      "pinyin": "Wǒ zài xuéxiào gōngzuò.",
       "speaker": "B",
-      "hanzi": "我会说一点儿。我正在学习。",
-      "pinyin": "Wǒ huì shuō yìdiǎnr. Wǒ zhèngzài xuéxí.",
-      "english": "Sé hablar un poco. Estoy estudiando."
+      "english": "En una escuela."
     },
     {
+      "hanzi": "你是老师吗？",
+      "pinyin": "Nǐ shì lǎoshī ma?",
       "speaker": "A",
-      "hanzi": "你会用电脑吗？",
-      "pinyin": "Nǐ huì yòng diànnǎo ma?",
-      "english": "¿Sabes usar el ordenador?"
+      "english": "¿Eres profesor?"
     },
     {
+      "hanzi": "是，我是老师。",
+      "pinyin": "Shì, wǒ shì lǎoshī.",
       "speaker": "B",
-      "hanzi": "会，我会用电脑。我也会写汉字。",
-      "pinyin": "Huì, wǒ huì yòng diànnǎo. Wǒ yě huì xiě Hànzì.",
-      "english": "Sí, sé usar el ordenador. También sé escribir caracteres chinos."
+      "english": "Sí, soy profesor."
     },
     {
+      "hanzi": "你的工作好吗？",
+      "pinyin": "Nǐ de gōngzuò hǎo ma?",
       "speaker": "A",
-      "hanzi": "很好！希望你找到好工作。",
-      "pinyin": "Hěn hǎo! Xīwàng nǐ zhǎodào hǎo gōngzuò.",
-      "english": "¡Muy bien! Espero que encuentres un buen trabajo."
+      "english": "¿Está bien tu trabajo?"
+    },
+    {
+      "hanzi": "很好，我很高兴。",
+      "pinyin": "Hěn hǎo, wǒ hěn gāoxìng.",
+      "speaker": "B",
+      "english": "Muy bien, estoy muy contento."
     }
   ]
 }

@@ -5,46 +5,40 @@
   "topic": "A message",
   "lines": [
     {
+      "hanzi": "喂，你看我的电话了吗？",
+      "pinyin": "Wèi, nǐ kàn wǒ de diàn huà le ma?",
       "speaker": "A",
-      "hanzi": "你看手机了吗？有一条消息。",
-      "pinyin": "Nǐ kàn shǒujī le ma? Yǒu yī tiáo xiāoxi.",
-      "english": "Did you check your phone? There's a message."
+      "english": "Hello, did you see my phone message?"
     },
     {
+      "hanzi": "看了。",
+      "pinyin": "Kàn le.",
       "speaker": "B",
-      "hanzi": "谁发的？",
-      "pinyin": "Shéi fā de?",
-      "english": "Who sent it?"
+      "english": "I did."
     },
     {
+      "hanzi": "有我的名字吗？",
+      "pinyin": "Yǒu wǒ de míngzi ma?",
       "speaker": "A",
-      "hanzi": "是李华。他说明天不来上班。",
-      "pinyin": "Shì Lǐ Huá. Tā shuō míngtiān bù lái shàngbān.",
-      "english": "It's from Li Hua. He says he's not coming to work tomorrow."
+      "english": "Does it have my name?"
     },
     {
+      "hanzi": "有，有你的名字。",
+      "pinyin": "Yǒu, yǒu nǐ de míngzi.",
       "speaker": "B",
-      "hanzi": "为什么？他生病了吗？",
-      "pinyin": "Wèishénme? Tā shēngbìng le ma?",
-      "english": "Why? Is he sick?"
+      "english": "Yes, your name is there."
     },
     {
+      "hanzi": "好，谢谢你！",
+      "pinyin": "Hǎo, xièxie nǐ!",
       "speaker": "A",
-      "hanzi": "没说。只说有事请假。",
-      "pinyin": "Méi shuō. Zhǐ shuō yǒu shì qǐngjià.",
-      "english": "Didn't say. Just said he has something and requests leave."
+      "english": "Good, thank you!"
     },
     {
+      "hanzi": "不客气。",
+      "pinyin": "Bú kèqi.",
       "speaker": "B",
-      "hanzi": "那我回个消息问问吧。",
-      "pinyin": "Nà wǒ huí ge xiāoxi wènwen ba.",
-      "english": "Then I'll reply with a message to ask."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "好，告诉我他怎么说。",
-      "pinyin": "Hǎo, gàosu wǒ tā zěnme shuō.",
-      "english": "OK, tell me what he says."
+      "english": "You're welcome."
     }
   ]
 }

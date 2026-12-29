@@ -5,46 +5,58 @@
   "topic": "Estudiar chino",
   "lines": [
     {
+      "hanzi": "你学习汉语吗？",
+      "pinyin": "Nǐ xuéxí Hànyǔ ma?",
       "speaker": "A",
-      "hanzi": "你学汉语多久了？",
-      "pinyin": "Nǐ xué Hànyǔ duōjiǔ le?",
-      "english": "¿Cuánto tiempo llevas estudiando chino?"
+      "english": "¿Estudias chino?"
     },
     {
+      "hanzi": "学习。我学习汉语。",
+      "pinyin": "Xuéxí. Wǒ xuéxí Hànyǔ.",
       "speaker": "B",
-      "hanzi": "一年了。你呢？",
-      "pinyin": "Yī nián le. Nǐ ne?",
-      "english": "Un año. ¿Y tú?"
+      "english": "Sí, estudio chino."
     },
     {
+      "hanzi": "你读汉语书吗？",
+      "pinyin": "Nǐ dú Hànyǔ shū ma?",
       "speaker": "A",
-      "hanzi": "我才三个月。汉语很难，对不对？",
-      "pinyin": "Wǒ cái sān gè yuè. Hànyǔ hěn nán, duì bu duì?",
-      "english": "Solo tres meses. El chino es difícil, ¿verdad?"
+      "english": "¿Lees libros en chino?"
     },
     {
+      "hanzi": "我读汉语书，写汉字。",
+      "pinyin": "Wǒ dú Hànyǔ shū, xiě Hàn zì.",
       "speaker": "B",
-      "hanzi": "开始难，后来容易。你每天学几个小时？",
-      "pinyin": "Kāishǐ nán, hòulái róngyì. Nǐ měitiān xué jǐ gè xiǎoshí?",
-      "english": "Al principio es difícil, luego es más fácil. ¿Cuántas horas estudias cada día?"
+      "english": "Leo libros en chino y escribo caracteres."
     },
     {
+      "hanzi": "汉语好吗？",
+      "pinyin": "Hànyǔ hǎo ma?",
       "speaker": "A",
-      "hanzi": "一个小时。我听录音、写汉字。",
-      "pinyin": "Yī gè xiǎoshí. Wǒ tīng lùyīn, xiě Hànzì.",
-      "english": "Una hora. Escucho grabaciones y escribo caracteres."
+      "english": "¿Es bonito el chino?"
     },
     {
+      "hanzi": "汉语很好。",
+      "pinyin": "Hànyǔ hěn hǎo.",
       "speaker": "B",
-      "hanzi": "很好的方法。多说、多听、多练习。",
-      "pinyin": "Hěn hǎo de fāngfǎ. Duō shuō, duō tīng, duō liànxí.",
-      "english": "Es un buen método. Habla más, escucha más, practica más."
+      "english": "El chino es muy bonito."
     },
     {
+      "hanzi": "你听汉语吗？",
+      "pinyin": "Nǐ tīng Hànyǔ ma?",
       "speaker": "A",
-      "hanzi": "谢谢你的建议。我们一起练习说汉语吧。",
-      "pinyin": "Xièxie nǐ de jiànyì. Wǒmen yīqǐ liànxí shuō Hànyǔ ba.",
-      "english": "Gracias por el consejo. Practiquemos hablar chino juntos."
+      "english": "¿Escuchas chino?"
+    },
+    {
+      "hanzi": "我听，我说。",
+      "pinyin": "Wǒ tīng, wǒ shuō.",
+      "speaker": "B",
+      "english": "Escucho y hablo."
+    },
+    {
+      "hanzi": "好，我们说汉语。",
+      "pinyin": "Hǎo, wǒmen shuō Hànyǔ.",
+      "speaker": "A",
+      "english": "Bien, hablamos chino."
     }
   ]
 }

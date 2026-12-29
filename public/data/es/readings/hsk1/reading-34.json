@@ -5,46 +5,46 @@
   "topic": "Mensajes de texto",
   "lines": [
     {
+      "hanzi": "这是你的电话吗？",
+      "pinyin": "Zhè shì nǐ de diàn huà ma?",
       "speaker": "A",
-      "hanzi": "这是你的手机吗？",
-      "pinyin": "Zhè shì nǐ de shǒujī ma?",
-      "english": "¿Es este tu teléfono?"
+      "english": "¿Este es tu teléfono?"
     },
     {
+      "hanzi": "是，这是我的电话。",
+      "pinyin": "Shì, zhè shì wǒ de diàn huà.",
       "speaker": "B",
-      "hanzi": "是的，我的手机是新的。",
-      "pinyin": "Shì de, wǒ de shǒujī shì xīn de.",
-      "english": "Sí, mi teléfono es nuevo."
+      "english": "Sí, este es mi teléfono."
     },
     {
+      "hanzi": "你的电话很好。",
+      "pinyin": "Nǐ de diàn huà hěn hǎo.",
       "speaker": "A",
-      "hanzi": "你每天打电话吗？",
-      "pinyin": "Nǐ měitiān dǎ diànhuà ma?",
-      "english": "¿Llamas por teléfono todos los días?"
+      "english": "Tu teléfono es muy bueno."
     },
     {
+      "hanzi": "谢谢。",
+      "pinyin": "Xièxie.",
       "speaker": "B",
-      "hanzi": "我不是每天都打电话。",
-      "pinyin": "Wǒ bú shì měitiān dōu dǎ diànhuà.",
-      "english": "No llamo por teléfono todos los días."
+      "english": "Gracias."
     },
     {
+      "hanzi": "你的电话大吗？",
+      "pinyin": "Nǐ de diàn huà dà ma?",
       "speaker": "A",
-      "hanzi": "手机里有报纸吗？",
-      "pinyin": "Shǒujī lǐ yǒu bàozhǐ ma?",
-      "english": "¿Hay periódicos en tu teléfono?"
+      "english": "¿Es grande tu teléfono?"
     },
     {
+      "hanzi": "不大，很小。",
+      "pinyin": "Bú dà, hěn xiǎo.",
       "speaker": "B",
-      "hanzi": "有很多。我也看汉字。",
-      "pinyin": "Yǒu hěn duō. Wǒ yě kàn Hànzì.",
-      "english": "Hay muchos. También leo caracteres chinos."
+      "english": "No, es muy pequeño."
     },
     {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
       "speaker": "A",
-      "hanzi": "手机很好用。",
-      "pinyin": "Shǒujī hěn hǎo yòng.",
-      "english": "El teléfono es fácil de usar."
+      "english": "Bien."
     }
   ]
 }

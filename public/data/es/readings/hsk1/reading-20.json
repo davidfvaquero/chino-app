@@ -5,52 +5,46 @@
   "topic": "Una fiesta",
   "lines": [
     {
+      "hanzi": "今天我很高兴。你来我家吃饭吗？",
+      "pinyin": "Jīntiān wǒ hěn gāoxìng. Nǐ lái wǒ jiā chī fàn ma?",
       "speaker": "A",
-      "hanzi": "生日快乐！这是给你的礼物。",
-      "pinyin": "Shēngrì kuàilè! Zhè shì gěi nǐ de lǐwù.",
-      "english": "¡Feliz cumpleaños! Este es un regalo para ti."
+      "english": "Hoy estoy muy contento. ¿Vienes a comer a mi casa?"
     },
     {
+      "hanzi": "好，我很高兴。",
+      "pinyin": "Hǎo, wǒ hěn gāoxìng.",
       "speaker": "B",
-      "hanzi": "哇，谢谢！我打开看看。",
-      "pinyin": "Wa, xièxie! Wǒ dǎkāi kànkan.",
-      "english": "¡Guau, gracias! Déjame abrirlo y ver."
+      "english": "Sí, estoy muy contento."
     },
     {
+      "hanzi": "你吃什么？我有米饭、菜和水果。",
+      "pinyin": "Nǐ chī shénme? Wǒ yǒu mǐfàn, cài hé shuǐguǒ.",
       "speaker": "A",
-      "hanzi": "是一本中文书。适合初学者。",
-      "pinyin": "Shì yī běn Zhōngwén shū. Shìhé chūxuézhě.",
-      "english": "Es un libro de chino. Adecuado para principiantes."
+      "english": "¿Qué vas a comer? Hay arroz, verdura y fruta."
     },
     {
+      "hanzi": "很好，我吃米饭。",
+      "pinyin": "Hěn hǎo, wǒ chī mǐfàn.",
       "speaker": "B",
-      "hanzi": "太完美了！我正想学中文呢。",
-      "pinyin": "Tài wánměi le! Wǒ zhèng xiǎng xué Zhōngwén ne.",
-      "english": "¡Demasiado perfecto! Justo quería aprender chino."
+      "english": "Muy bien, comeré arroz."
     },
     {
+      "hanzi": "你喝茶吗？",
+      "pinyin": "Nǐ hē chá ma?",
       "speaker": "A",
-      "hanzi": "来，切蛋糕吧。大家一起唱歌。",
-      "pinyin": "Lái, qiē dàngāo ba. Dàjiā yīqǐ chànggē.",
-      "english": "Vamos, cortemos la tarta. Todos a cantar juntos."
+      "english": "¿Bebes té?"
     },
     {
+      "hanzi": "我喝水。",
+      "pinyin": "Wǒ hē shuǐ.",
       "speaker": "B",
-      "hanzi": "好！许愿、吹蜡烛、吃蛋糕！",
-      "pinyin": "Hǎo! Xǔyuàn, chuī làzhú, chī dàngāo!",
-      "english": "¡Vale! Pide un deseo, sopla las velas, ¡come tarta!"
+      "english": "Agua."
     },
     {
+      "hanzi": "好，我们吃饭。",
+      "pinyin": "Hǎo, wǒmen chī fàn.",
       "speaker": "A",
-      "hanzi": "蛋糕很好吃。这是谁做的？",
-      "pinyin": "Dàngāo hěn hǎochī. Zhè shì shéi zuò de?",
-      "english": "La tarta está muy rica. ¿Quién la hizo?"
-    },
-    {
-      "speaker": "B",
-      "hanzi": "我妈妈做的。她做饭最好吃。",
-      "pinyin": "Wǒ māma zuò de. Tā zuòfàn zuì hǎochī.",
-      "english": "La hizo mi madre. Ella cocina lo mejor."
+      "english": "Bien, comamos."
     }
   ]
 }

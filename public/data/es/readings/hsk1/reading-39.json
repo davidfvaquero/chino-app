@@ -5,46 +5,46 @@
   "topic": "El fin de semana",
   "lines": [
     {
-      "speaker": "A",
       "hanzi": "这个星期天你做什么？",
-      "pinyin": "Zhège xīngqītiān nǐ zuò shénme?",
+      "pinyin": "Zhè ge xīngqī tiān nǐ zuò shénme?",
+      "speaker": "A",
       "english": "¿Qué haces este domingo?"
     },
     {
+      "hanzi": "我在家睡觉。",
+      "pinyin": "Wǒ zài jiā shuì jiào.",
       "speaker": "B",
-      "hanzi": "我想去公园跑步。你呢？",
-      "pinyin": "Wǒ xiǎng qù gōngyuán pǎobù. Nǐ ne?",
-      "english": "Quiero ir al parque a correr. ¿Y tú?"
+      "english": "Duermo en casa."
     },
     {
+      "hanzi": "下午呢？",
+      "pinyin": "Xiàwǔ ne?",
       "speaker": "A",
-      "hanzi": "我和朋友去爬山。天气很好。",
-      "pinyin": "Wǒ hé péngyou qù páshān. Tiānqì hěn hǎo.",
-      "english": "Voy a hacer senderismo con amigos. Hace muy buen tiempo."
+      "english": "¿Y por la tarde?"
     },
     {
+      "hanzi": "下午我去商店买东西。",
+      "pinyin": "Xiàwǔ wǒ qù shāngdiàn mǎi dōngxi.",
       "speaker": "B",
-      "hanzi": "好主意！几点出发？",
-      "pinyin": "Hǎo zhǔyì! Jǐ diǎn chūfā?",
-      "english": "¡Buena idea! ¿A qué hora sales?"
+      "english": "Por la tarde voy a la tienda a comprar cosas."
     },
     {
+      "hanzi": "明天呢？",
+      "pinyin": "Míngtiān ne?",
       "speaker": "A",
-      "hanzi": "早上八点。你要一起去吗？",
-      "pinyin": "Zǎoshang bā diǎn. Nǐ yào yīqǐ qù ma?",
-      "english": "A las ocho de la mañana. ¿Quieres venir?"
+      "english": "¿Y mañana?"
     },
     {
+      "hanzi": "明天我工作。",
+      "pinyin": "Míngtiān wǒ gōngzuò.",
       "speaker": "B",
-      "hanzi": "我不能去。我下午要复习汉语。",
-      "pinyin": "Wǒ bù néng qù. Wǒ xiàwǔ yào fùxí Hànyǔ.",
-      "english": "No puedo ir. Esta tarde tengo que repasar chino."
+      "english": "Mañana trabajo."
     },
     {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
       "speaker": "A",
-      "hanzi": "没关系。下次我们再去吧。",
-      "pinyin": "Méi guānxi. Xiàcì wǒmen zài qù ba.",
-      "english": "No pasa nada. Iremos en otra ocasión."
+      "english": "Vale."
     }
   ]
 }

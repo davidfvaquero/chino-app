@@ -5,46 +5,46 @@
   "topic": "Echar un vistazo en una tienda",
   "lines": [
     {
+      "hanzi": "这个商店很大。",
+      "pinyin": "Zhè ge shāngdiàn hěn dà.",
       "speaker": "A",
-      "hanzi": "这家店很好。我们进去看一看吧。",
-      "pinyin": "Zhè jiā diàn hěn hǎo. Wǒmen jìnqù kànkan ba.",
-      "english": "Esta tienda está muy bien. Entremos a echar un vistazo."
+      "english": "Esta tienda es grande."
     },
     {
+      "hanzi": "是的，东西很多。",
+      "pinyin": "Shì de, dōngxi hěn duō.",
       "speaker": "B",
-      "hanzi": "好啊。你看那个红色的包多少钱？",
-      "pinyin": "Hǎo a. Nǐ kàn nàge hóngsè de bāo duōshao qián?",
-      "english": "Vale. ¿Cuánto cuesta ese bolso rojo?"
+      "english": "Sí, hay muchas cosas."
     },
     {
+      "hanzi": "那个多少钱？",
+      "pinyin": "Nà ge duōshao qián?",
       "speaker": "A",
-      "hanzi": "一百二十元。你想买吗？",
-      "pinyin": "Yībǎi èrshí yuán. Nǐ xiǎng mǎi ma?",
-      "english": "Ciento veinte yuanes. ¿Quieres comprarlo?"
+      "english": "¿Cuánto cuesta eso?"
     },
     {
+      "hanzi": "二十块。",
+      "pinyin": "Èrshí kuài.",
       "speaker": "B",
-      "hanzi": "有点贵。那个蓝色的呢？",
-      "pinyin": "Yǒudiǎn guì. Nàge lánsè de ne?",
-      "english": "Es un poco caro. ¿Y ese azul?"
+      "english": "Veinte yuanes."
     },
     {
+      "hanzi": "这个呢？",
+      "pinyin": "Zhè ge ne?",
       "speaker": "A",
-      "hanzi": "八十元。颜色也不错。",
-      "pinyin": "Bāshí yuán. Yánsè yě bùcuò.",
-      "english": "Ochenta yuanes. El color también está bien."
+      "english": "¿Y esto?"
     },
     {
+      "hanzi": "这个十块。",
+      "pinyin": "Zhè ge shí kuài.",
       "speaker": "B",
-      "hanzi": "可以。我买那个蓝色的包。",
-      "pinyin": "Kěyǐ. Wǒ mǎi nàge lánsè de bāo.",
-      "english": "Vale. Me llevo ese bolso azul."
+      "english": "Esto cuesta diez yuanes."
     },
     {
+      "hanzi": "好，我买这个。谢谢！",
+      "pinyin": "Hǎo, wǒ mǎi zhè ge. Xièxie!",
       "speaker": "A",
-      "hanzi": "我帮你拿着。我们去喝茶吧。",
-      "pinyin": "Wǒ bāng nǐ názhe. Wǒmen qù hē chá ba.",
-      "english": "Te lo llevo yo. Vamos a tomar té."
+      "english": "Bien, me llevo esto. ¡Gracias!"
     }
   ]
 }

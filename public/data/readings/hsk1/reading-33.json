@@ -5,46 +5,52 @@
   "topic": "Cooking at home",
   "lines": [
     {
+      "hanzi": "你会做米饭吗？",
+      "pinyin": "Nǐ huì zuò mǐfàn ma?",
       "speaker": "A",
-      "hanzi": "你会做饭吗？",
-      "pinyin": "Nǐ huì zuòfàn ma?",
-      "english": "Can you cook?"
+      "english": "Can you cook rice?"
     },
     {
+      "hanzi": "会。",
+      "pinyin": "Huì.",
       "speaker": "B",
-      "hanzi": "会。我喜欢做菜。",
-      "pinyin": "Huì. Wǒ xǐhuan zuòcài.",
-      "english": "Yes. I like cooking."
+      "english": "Yes, I can."
     },
     {
+      "hanzi": "你做什么？",
+      "pinyin": "Nǐ zuò shénme?",
       "speaker": "A",
-      "hanzi": "晚饭做什么？",
-      "pinyin": "Wǎnfàn zuò shénme?",
-      "english": "What are you making for dinner?"
+      "english": "What are you making?"
     },
     {
+      "hanzi": "我做米饭和菜。",
+      "pinyin": "Wǒ zuò mǐfàn hé cài.",
       "speaker": "B",
-      "hanzi": "做鱼，还要做米饭。",
-      "pinyin": "Zuò yú, hái yào zuò mǐfàn.",
-      "english": "Cook fish, and make rice too."
+      "english": "Rice and vegetables."
     },
     {
+      "hanzi": "这个菜好吗？",
+      "pinyin": "Zhè ge cài hǎo ma?",
       "speaker": "A",
-      "hanzi": "要不要买菜？",
-      "pinyin": "Yào bù yào mǎi cài?",
-      "english": "Should we buy vegetables?"
+      "english": "Is this dish good?"
     },
     {
+      "hanzi": "好，你吃一点儿。",
+      "pinyin": "Hǎo, nǐ chī yìdiǎnr.",
       "speaker": "B",
-      "hanzi": "家里有菜，不用买。",
-      "pinyin": "Jiālǐ yǒu cài, bù yòng mǎi.",
-      "english": "We have vegetables at home, so no need to buy."
+      "english": "It's good, have a little."
     },
     {
+      "hanzi": "谢谢！",
+      "pinyin": "Xièxie!",
       "speaker": "A",
-      "hanzi": "那我来帮你做饭。",
-      "pinyin": "Nà wǒ lái bāng nǐ zuòfàn.",
-      "english": "Then I'll come and help you cook."
+      "english": "Thank you!"
+    },
+    {
+      "hanzi": "不客气。",
+      "pinyin": "Bú kèqi.",
+      "speaker": "B",
+      "english": "You're welcome."
     }
   ]
 }

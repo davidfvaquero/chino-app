@@ -5,64 +5,52 @@
   "topic": "Mi familia",
   "lines": [
     {
+      "hanzi": "你家有几个人？",
+      "pinyin": "Nǐ jiā yǒu jǐ ge rén?",
       "speaker": "A",
-      "hanzi": "你家有几口人？",
-      "pinyin": "Nǐ jiā yǒu jǐ kǒu rén?",
       "english": "¿Cuántas personas hay en tu familia?"
     },
     {
+      "hanzi": "我家有五个人：爸爸、妈妈、儿子、女儿和我。",
+      "pinyin": "Wǒ jiā yǒu wǔ ge rén: bàba, māma, érzi, nǚ'ér hé wǒ.",
       "speaker": "B",
-      "hanzi": "我家有五口人：爸爸、妈妈、哥哥、妹妹和我。",
-      "pinyin": "Wǒ jiā yǒu wǔ kǒu rén: bàba, māma, gēge, mèimei hé wǒ.",
-      "english": "En mi familia hay cinco personas: papá, mamá, mi hermano mayor, mi hermana menor y yo."
+      "english": "Cinco: papá, mamá, mi hijo, mi hija y yo."
     },
     {
+      "hanzi": "你爸爸做什么工作？",
+      "pinyin": "Nǐ bàba zuò shénme gōngzuò?",
       "speaker": "A",
-      "hanzi": "你哥哥多大？他在做什么工作？",
-      "pinyin": "Nǐ gēge duō dà? Tā zài zuò shénme gōngzuò?",
-      "english": "¿Cuántos años tiene tu hermano mayor? ¿En qué trabaja?"
+      "english": "¿En qué trabaja tu padre?"
     },
     {
+      "hanzi": "我爸爸是医生。",
+      "pinyin": "Wǒ bàba shì yīshēng.",
       "speaker": "B",
-      "hanzi": "他二十五岁。他是医生，在医院工作。",
-      "pinyin": "Tā èrshíwǔ suì. Tā shì yīshēng, zài yīyuàn gōngzuò.",
-      "english": "Tiene veinticinco años. Es médico y trabaja en un hospital."
+      "english": "Mi padre es médico."
     },
     {
+      "hanzi": "你妈妈呢？",
+      "pinyin": "Nǐ māma ne?",
       "speaker": "A",
-      "hanzi": "你妹妹呢？她多大了？",
-      "pinyin": "Nǐ mèimei ne? Tā duō dà le?",
-      "english": "¿Y tu hermana menor? ¿Cuántos años tiene?"
+      "english": "¿Y tu madre?"
     },
     {
+      "hanzi": "我妈妈是老师，在学校工作。",
+      "pinyin": "Wǒ māma shì lǎoshī, zài xuéxiào gōngzuò.",
       "speaker": "B",
-      "hanzi": "她十八岁。她是学生，在大学学习汉语。",
-      "pinyin": "Tā shíbā suì. Tā shì xuésheng, zài dàxué xuéxí Hànyǔ.",
-      "english": "Tiene dieciocho. Es estudiante y estudia chino en la universidad."
+      "english": "Mi madre es profesora; trabaja en una escuela."
     },
     {
+      "hanzi": "你女儿几岁了？",
+      "pinyin": "Nǐ nǚ'ér jǐ suì le?",
       "speaker": "A",
-      "hanzi": "你爸爸妈妈呢？",
-      "pinyin": "Nǐ bàba māma ne?",
-      "english": "¿Y tus papás?"
+      "english": "¿Cuántos años tiene tu hija?"
     },
     {
+      "hanzi": "她五岁了。我家在北京。",
+      "pinyin": "Tā wǔ suì le. Wǒ jiā zài Běijīng.",
       "speaker": "B",
-      "hanzi": "爸爸是老师，妈妈在家做饭。他们都很好。",
-      "pinyin": "Bàba shì lǎoshī, māma zài jiā zuòfàn. Tāmen dōu hěn hǎo.",
-      "english": "Papá es maestro y mamá cocina en casa. Los dos están muy bien."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "你很爱你的家人吗？",
-      "pinyin": "Nǐ hěn ài nǐ de jiārén ma?",
-      "english": "¿Quieres mucho a tu familia?"
-    },
-    {
-      "speaker": "B",
-      "hanzi": "是的，我非常爱他们。我们一起吃饭、看电视。",
-      "pinyin": "Shì de, wǒ fēicháng ài tāmen. Wǒmen yìqǐ chīfàn, kàn diànshì.",
-      "english": "Sí, los quiero mucho. Comemos y vemos la tele juntos."
+      "english": "Tiene cinco años. Vivimos en Beijing."
     }
   ]
 }

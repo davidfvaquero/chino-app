@@ -5,46 +5,52 @@
   "topic": "Looking for a job",
   "lines": [
     {
+      "hanzi": "你工作吗？",
+      "pinyin": "Nǐ gōngzuò ma?",
       "speaker": "A",
-      "hanzi": "你在找工作吗？",
-      "pinyin": "Nǐ zài zhǎo gōngzuò ma?",
-      "english": "Are you looking for a job?"
+      "english": "Do you work?"
     },
     {
+      "hanzi": "我工作。",
+      "pinyin": "Wǒ gōngzuò.",
       "speaker": "B",
-      "hanzi": "是的，我想在大公司工作。",
-      "pinyin": "Shì de, wǒ xiǎng zài dà gōngsī gōngzuò.",
-      "english": "Yes, I want to work at a big company."
+      "english": "Yes, I work."
     },
     {
+      "hanzi": "你在哪儿工作？",
+      "pinyin": "Nǐ zài nǎr gōngzuò?",
       "speaker": "A",
-      "hanzi": "你会说汉语吗？",
-      "pinyin": "Nǐ huì shuō Hànyǔ ma?",
-      "english": "Can you speak Chinese?"
+      "english": "Where do you work?"
     },
     {
+      "hanzi": "我在学校工作。",
+      "pinyin": "Wǒ zài xuéxiào gōngzuò.",
       "speaker": "B",
-      "hanzi": "我会说一点儿。我正在学习。",
-      "pinyin": "Wǒ huì shuō yìdiǎnr. Wǒ zhèngzài xuéxí.",
-      "english": "I can speak a little. I am studying."
+      "english": "At a school."
     },
     {
+      "hanzi": "你是老师吗？",
+      "pinyin": "Nǐ shì lǎoshī ma?",
       "speaker": "A",
-      "hanzi": "你会用电脑吗？",
-      "pinyin": "Nǐ huì yòng diànnǎo ma?",
-      "english": "Can you use a computer?"
+      "english": "Are you a teacher?"
     },
     {
+      "hanzi": "是，我是老师。",
+      "pinyin": "Shì, wǒ shì lǎoshī.",
       "speaker": "B",
-      "hanzi": "会，我会用电脑。我也会写汉字。",
-      "pinyin": "Huì, wǒ huì yòng diànnǎo. Wǒ yě huì xiě Hànzì.",
-      "english": "Yes, I can use a computer. I can also write Chinese characters."
+      "english": "Yes, I'm a teacher."
     },
     {
+      "hanzi": "你的工作好吗？",
+      "pinyin": "Nǐ de gōngzuò hǎo ma?",
       "speaker": "A",
-      "hanzi": "很好！希望你找到好工作。",
-      "pinyin": "Hěn hǎo! Xīwàng nǐ zhǎodào hǎo gōngzuò.",
-      "english": "Very good! Hope you find a good job."
+      "english": "Is your job good?"
+    },
+    {
+      "hanzi": "很好，我很高兴。",
+      "pinyin": "Hěn hǎo, wǒ hěn gāoxìng.",
+      "speaker": "B",
+      "english": "It's very good; I'm very happy."
     }
   ]
 }

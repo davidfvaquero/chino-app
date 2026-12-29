@@ -5,46 +5,40 @@
   "topic": "On the phone",
   "lines": [
     {
+      "hanzi": "喂，你好。老师在家吗？",
+      "pinyin": "Wèi, nǐ hǎo. Lǎoshī zài jiā ma?",
       "speaker": "A",
-      "hanzi": "喂，请问王明在吗？",
-      "pinyin": "Wéi, qǐngwèn Wáng Míng zài ma?",
-      "english": "Hello, may I ask if Wang Ming is there?"
+      "english": "Hello? Is the teacher at home?"
     },
     {
+      "hanzi": "他不在。",
+      "pinyin": "Tā bú zài.",
       "speaker": "B",
-      "hanzi": "他是我同事。他在开会，稍等一下。",
-      "pinyin": "Tā shì wǒ tóngshì. Tā zài kāihuì, shāo děng yīxià.",
-      "english": "He's my colleague. He's in a meeting, wait a moment."
+      "english": "He is not."
     },
     {
+      "hanzi": "他在哪儿？",
+      "pinyin": "Tā zài nǎr?",
       "speaker": "A",
-      "hanzi": "好的，我不挂。麻烦告诉他李华找他。",
-      "pinyin": "Hǎo de, wǒ bù guà. Máfan gàosu tā Lǐ Huá zhǎo tā.",
-      "english": "OK, I'll hold. Please tell him Li Hua is looking for him."
+      "english": "Where is he?"
     },
     {
+      "hanzi": "他在医院。",
+      "pinyin": "Tā zài yīyuàn.",
       "speaker": "B",
-      "hanzi": "没问题。您留个电话号码吗？",
-      "pinyin": "Méi wèntí. Nín liú ge diànhuà hàomǎ ma?",
-      "english": "No problem. Would you leave a phone number?"
+      "english": "He is at the hospital."
     },
     {
+      "hanzi": "好，我下午去医院。",
+      "pinyin": "Hǎo, wǒ xiàwǔ qù yīyuàn.",
       "speaker": "A",
-      "hanzi": "我是 138-0000-1234。",
-      "pinyin": "Wǒ shì 138-0000-1234.",
-      "english": "I'm 138-0000-1234."
+      "english": "All right, I'll go to the hospital this afternoon."
     },
     {
+      "hanzi": "好。再见！",
+      "pinyin": "Hǎo. Zàijiàn!",
       "speaker": "B",
-      "hanzi": "记下了。会让他尽快回电话。",
-      "pinyin": "Jì xià le. Huì ràng tā jǐnkuài huí diànhuà.",
-      "english": "Noted. Will have him call back ASAP."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "谢谢，再见。",
-      "pinyin": "Xièxie, zàijiàn.",
-      "english": "Thanks, goodbye."
+      "english": "Good. Goodbye!"
     }
   ]
 }

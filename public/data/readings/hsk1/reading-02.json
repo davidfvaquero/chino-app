@@ -5,52 +5,52 @@
   "topic": "Family",
   "lines": [
     {
+      "hanzi": "你家有几个人？",
+      "pinyin": "Nǐ jiā yǒu jǐ ge rén?",
       "speaker": "A",
-      "hanzi": "你家有几口人？",
-      "pinyin": "Nǐ jiā yǒu jǐ kǒu rén?",
       "english": "How many people are in your family?"
     },
     {
+      "hanzi": "我家有四个人：爸爸、妈妈、儿子和我。",
+      "pinyin": "Wǒ jiā yǒu sì ge rén: bàba, māma, érzi hé wǒ.",
       "speaker": "B",
-      "hanzi": "我家有四口人：爸爸、妈妈、哥哥和我。",
-      "pinyin": "Wǒ jiā yǒu sì kǒu rén: bàba, māma, gēge hé wǒ.",
-      "english": "There are four people in my family: dad, mom, older brother, and me."
+      "english": "There are four of us: dad, mum, my son and me."
     },
     {
+      "hanzi": "你有狗吗？",
+      "pinyin": "Nǐ yǒu gǒu ma?",
       "speaker": "A",
-      "hanzi": "你哥哥多大？",
-      "pinyin": "Nǐ gēge duō dà?",
-      "english": "How old is your older brother?"
+      "english": "Do you have a dog?"
     },
     {
+      "hanzi": "没有狗，我有猫。我的猫很漂亮。",
+      "pinyin": "Méiyǒu gǒu, wǒ yǒu māo. Wǒ de māo hěn piàoliang.",
       "speaker": "B",
-      "hanzi": "他二十岁。他在北京上大学。",
-      "pinyin": "Tā èrshí suì. Tā zài Běijīng shàng dàxué.",
-      "english": "He is twenty years old. He studies at university in Beijing."
+      "english": "No dog, but I have a cat. My cat is very pretty."
     },
     {
+      "hanzi": "你家大吗？",
+      "pinyin": "Nǐ jiā dà ma?",
       "speaker": "A",
-      "hanzi": "你爸爸妈妈做什么工作？",
-      "pinyin": "Nǐ bàba māma zuò shénme gōngzuò?",
-      "english": "What work do your dad and mom do?"
+      "english": "Is your home big?"
     },
     {
+      "hanzi": "不大，很小，很好。",
+      "pinyin": "Bú dà, hěn xiǎo, hěn hǎo.",
       "speaker": "B",
-      "hanzi": "爸爸是医生，妈妈是老师。",
-      "pinyin": "Bàba shì yīshēng, māma shì lǎoshī.",
-      "english": "Dad is a doctor, mom is a teacher."
+      "english": "Not big: very small, very nice."
     },
     {
+      "hanzi": "我想去你家。",
+      "pinyin": "Wǒ xiǎng qù nǐ jiā.",
       "speaker": "A",
-      "hanzi": "你爱你的家人吗？",
-      "pinyin": "Nǐ ài nǐ de jiārén ma?",
-      "english": "Do you love your family?"
+      "english": "I would like to go to your home."
     },
     {
+      "hanzi": "好的，现在去。",
+      "pinyin": "Hǎo de, xiànzài qù.",
       "speaker": "B",
-      "hanzi": "是的，我很爱他们。",
-      "pinyin": "Shì de, wǒ hěn ài tāmen.",
-      "english": "Yes, I love them very much."
+      "english": "All right, let's go now."
     }
   ]
 }

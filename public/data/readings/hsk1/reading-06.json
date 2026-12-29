@@ -5,52 +5,52 @@
   "topic": "My day",
   "lines": [
     {
+      "hanzi": "你今天几点睡觉？",
+      "pinyin": "Nǐ jīntiān jǐ diǎn shuì jiào?",
       "speaker": "A",
-      "hanzi": "你每天几点起床？",
-      "pinyin": "Nǐ měitiān jǐ diǎn qǐchuáng?",
-      "english": "What time do you wake up every day?"
+      "english": "What time are you going to bed today?"
     },
     {
+      "hanzi": "我昨天十二点睡觉。",
+      "pinyin": "Wǒ zuótiān shí'èr diǎn shuì jiào.",
       "speaker": "B",
-      "hanzi": "我七点起床，先喝水。",
-      "pinyin": "Wǒ qī diǎn qǐchuáng, xiān hē shuǐ.",
-      "english": "I wake up at 7, drink water first."
+      "english": "Yesterday I went to bed at twelve."
     },
     {
+      "hanzi": "你今天几点去学校？",
+      "pinyin": "Nǐ jīntiān jǐ diǎn qù xuéxiào?",
       "speaker": "A",
-      "hanzi": "早饭吃什么？",
-      "pinyin": "Zǎofàn chī shénme?",
-      "english": "What do you eat for breakfast?"
+      "english": "What time are you going to school today?"
     },
     {
+      "hanzi": "我上午八点去学校。",
+      "pinyin": "Wǒ shàngwǔ bā diǎn qù xuéxiào.",
       "speaker": "B",
-      "hanzi": "吃面包，喝牛奶。七点半上班。",
-      "pinyin": "Chī miànbāo, hē niúnǎi. Qī diǎn bàn shàngbān.",
-      "english": "Eat bread, drink milk. Start work at 7:30."
+      "english": "I go to school at eight in the morning."
     },
     {
+      "hanzi": "下午你做什么？",
+      "pinyin": "Xiàwǔ nǐ zuò shénme?",
       "speaker": "A",
-      "hanzi": "中午在公司吃饭吗？",
-      "pinyin": "Zhōngwǔ zài gōngsī chīfàn ma?",
-      "english": "Do you eat lunch at the company?"
+      "english": "What are you doing in the afternoon?"
     },
     {
+      "hanzi": "下午我学习汉语。",
+      "pinyin": "Xiàwǔ wǒ xuéxí Hànyǔ.",
       "speaker": "B",
-      "hanzi": "是的，十二点吃米饭。下午休息一点。",
-      "pinyin": "Shì de, shí'èr diǎn chī mǐfàn. Xiàwǔ xiūxi yīdiǎn.",
-      "english": "Yes, eat rice at 12. Rest a bit in the afternoon."
+      "english": "In the afternoon I study Chinese."
     },
     {
+      "hanzi": "明天呢？",
+      "pinyin": "Míngtiān ne?",
       "speaker": "A",
-      "hanzi": "几点下班？晚上做什么？",
-      "pinyin": "Jǐ diǎn xiàbān? Wǎnshàng zuò shénme?",
-      "english": "What time off work? What do you do in the evening?"
+      "english": "And tomorrow?"
     },
     {
+      "hanzi": "明天我去看电影。",
+      "pinyin": "Míngtiān wǒ qù kàn diànyǐng.",
       "speaker": "B",
-      "hanzi": "六点下班。回家做饭，看书，十点睡觉。",
-      "pinyin": "Liù diǎn xiàbān. Huíjiā zuòfàn, kànshū, shí diǎn shuìjiào.",
-      "english": "Off at 6. Go home cook, read, sleep at 10."
+      "english": "Tomorrow I'm going to see a film."
     }
   ]
 }

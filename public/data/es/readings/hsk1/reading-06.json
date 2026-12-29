@@ -5,52 +5,52 @@
   "topic": "Mi día",
   "lines": [
     {
+      "hanzi": "你今天几点睡觉？",
+      "pinyin": "Nǐ jīntiān jǐ diǎn shuì jiào?",
       "speaker": "A",
-      "hanzi": "你每天几点起床？",
-      "pinyin": "Nǐ měitiān jǐ diǎn qǐchuáng?",
-      "english": "¿A qué hora te levantas cada día?"
+      "english": "¿A qué hora te acuestas hoy?"
     },
     {
+      "hanzi": "我昨天十二点睡觉。",
+      "pinyin": "Wǒ zuótiān shí'èr diǎn shuì jiào.",
       "speaker": "B",
-      "hanzi": "我七点起床，先喝水。",
-      "pinyin": "Wǒ qī diǎn qǐchuáng, xiān hē shuǐ.",
-      "english": "Me levanto a las siete y primero bebo agua."
+      "english": "Ayer me acosté a las doce."
     },
     {
+      "hanzi": "你今天几点去学校？",
+      "pinyin": "Nǐ jīntiān jǐ diǎn qù xuéxiào?",
       "speaker": "A",
-      "hanzi": "早饭吃什么？",
-      "pinyin": "Zǎofàn chī shénme?",
-      "english": "¿Qué desayunas?"
+      "english": "¿A qué hora vas hoy a la escuela?"
     },
     {
+      "hanzi": "我上午八点去学校。",
+      "pinyin": "Wǒ shàngwǔ bā diǎn qù xuéxiào.",
       "speaker": "B",
-      "hanzi": "吃面包，喝牛奶。七点半上班。",
-      "pinyin": "Chī miànbāo, hē niúnǎi. Qī diǎn bàn shàngbān.",
-      "english": "Como pan y bebo leche. Empiezo a trabajar a las siete y media."
+      "english": "Voy a la escuela a las ocho de la mañana."
     },
     {
+      "hanzi": "下午你做什么？",
+      "pinyin": "Xiàwǔ nǐ zuò shénme?",
       "speaker": "A",
-      "hanzi": "中午在公司吃饭吗？",
-      "pinyin": "Zhōngwǔ zài gōngsī chīfàn ma?",
-      "english": "¿Comes en la empresa al mediodía?"
+      "english": "¿Qué haces por la tarde?"
     },
     {
+      "hanzi": "下午我学习汉语。",
+      "pinyin": "Xiàwǔ wǒ xuéxí Hànyǔ.",
       "speaker": "B",
-      "hanzi": "是的，十二点吃米饭。下午休息一点。",
-      "pinyin": "Shì de, shí'èr diǎn chī mǐfàn. Xiàwǔ xiūxi yīdiǎn.",
-      "english": "Sí, como arroz a las doce. Por la tarde descanso un poco."
+      "english": "Por la tarde estudio chino."
     },
     {
+      "hanzi": "明天呢？",
+      "pinyin": "Míngtiān ne?",
       "speaker": "A",
-      "hanzi": "几点下班？晚上做什么？",
-      "pinyin": "Jǐ diǎn xiàbān? Wǎnshàng zuò shénme?",
-      "english": "¿A qué hora sales del trabajo? ¿Qué haces por la noche?"
+      "english": "¿Y mañana?"
     },
     {
+      "hanzi": "明天我去看电影。",
+      "pinyin": "Míngtiān wǒ qù kàn diànyǐng.",
       "speaker": "B",
-      "hanzi": "六点下班。回家做饭，看书，十点睡觉。",
-      "pinyin": "Liù diǎn xiàbān. Huíjiā zuòfàn, kànshū, shí diǎn shuìjiào.",
-      "english": "Salgo a las seis. Vuelvo a casa, cocino, leo y me acuesto a las diez."
+      "english": "Mañana voy a ver una película."
     }
   ]
 }

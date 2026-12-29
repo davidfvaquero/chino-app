@@ -5,52 +5,40 @@
   "topic": "At the hotel",
   "lines": [
     {
+      "hanzi": "你好，我想住一天。",
+      "pinyin": "Nǐ hǎo, wǒ xiǎng zhù yì tiān.",
       "speaker": "A",
-      "hanzi": "你好，我有预订。",
-      "pinyin": "Nǐ hǎo, wǒ yǒu yùdìng.",
-      "english": "Hello, I have a reservation."
+      "english": "Hello, I'd like to stay one night."
     },
     {
+      "hanzi": "好，八十块。",
+      "pinyin": "Hǎo, bāshí kuài.",
       "speaker": "B",
-      "hanzi": "请问您的名字？",
-      "pinyin": "Qǐngwèn nín de míngzi?",
-      "english": "May I ask your name?"
+      "english": "All right, eighty yuan."
     },
     {
+      "hanzi": "有饭店吗？",
+      "pinyin": "Yǒu fàndiàn ma?",
       "speaker": "A",
-      "hanzi": "我叫王明。单人间，住两晚。",
-      "pinyin": "Wǒ jiào Wáng Míng. Dānrénjiān, zhù liǎng wǎn.",
-      "english": "My name is Wang Ming. Single room, staying two nights."
+      "english": "Is there a restaurant?"
     },
     {
+      "hanzi": "有，饭店在前面。",
+      "pinyin": "Yǒu, fàndiàn zài qiánmiàn.",
       "speaker": "B",
-      "hanzi": "好的，王先生。这是您的钥匙，305房间。",
-      "pinyin": "Hǎo de, Wáng xiānsheng. Zhè shì nín de yàoshi, 305 fángjiān.",
-      "english": "OK, Mr. Wang. Here is your key, room 305."
+      "english": "Yes, the restaurant is ahead."
     },
     {
+      "hanzi": "好，谢谢！",
+      "pinyin": "Hǎo, xièxie!",
       "speaker": "A",
-      "hanzi": "早餐几点开始？",
-      "pinyin": "Zǎocān jǐ diǎn kāishǐ?",
-      "english": "What time does breakfast start?"
+      "english": "Good, thank you!"
     },
     {
+      "hanzi": "不客气。再见！",
+      "pinyin": "Bú kèqi. Zàijiàn!",
       "speaker": "B",
-      "hanzi": "早上七点到九点半。在一楼餐厅。",
-      "pinyin": "Zǎoshang qī diǎn dào jiǔ diǎn bàn. Zài yī lóu cāntīng.",
-      "english": "7:00 to 9:30 AM. In the first floor restaurant."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "谢谢。WiFi密码是什么？",
-      "pinyin": "Xièxie. WiFi mìmǎ shì shénme?",
-      "english": "Thanks. What is the WiFi password?"
-    },
-    {
-      "speaker": "B",
-      "hanzi": "密码写在桌子上的卡片上。祝您住得愉快！",
-      "pinyin": "Mìmǎ xiě zài zhuōzi shàng de kǎipiàn shàng. Zhù nín zhù de yúkuài!",
-      "english": "The password is on the card on the desk. Hope you have a pleasant stay!"
+      "english": "You're welcome. Goodbye!"
     }
   ]
 }

@@ -5,46 +5,40 @@
   "topic": "Por teléfono",
   "lines": [
     {
+      "hanzi": "喂，你好。老师在家吗？",
+      "pinyin": "Wèi, nǐ hǎo. Lǎoshī zài jiā ma?",
       "speaker": "A",
-      "hanzi": "喂，请问王明在吗？",
-      "pinyin": "Wéi, qǐngwèn Wáng Míng zài ma?",
-      "english": "Hola, ¿está Wang Ming, por favor?"
+      "english": "¿Hola? ¿Está el profesor en casa?"
     },
     {
+      "hanzi": "他不在。",
+      "pinyin": "Tā bú zài.",
       "speaker": "B",
-      "hanzi": "他是我同事。他在开会，稍等一下。",
-      "pinyin": "Tā shì wǒ tóngshì. Tā zài kāihuì, shāo děng yīxià.",
-      "english": "Es mi compañero. Está en una reunión, espere un momento."
+      "english": "No está."
     },
     {
+      "hanzi": "他在哪儿？",
+      "pinyin": "Tā zài nǎr?",
       "speaker": "A",
-      "hanzi": "好的，我不挂。麻烦告诉他李华找他。",
-      "pinyin": "Hǎo de, wǒ bù guà. Máfan gàosu tā Lǐ Huá zhǎo tā.",
-      "english": "Vale, no cuelgo. Por favor dígale que Li Hua le busca."
+      "english": "¿Dónde está?"
     },
     {
+      "hanzi": "他在医院。",
+      "pinyin": "Tā zài yīyuàn.",
       "speaker": "B",
-      "hanzi": "没问题。您留个电话号码吗？",
-      "pinyin": "Méi wèntí. Nín liú ge diànhuà hàomǎ ma?",
-      "english": "Sin problema. ¿Deja un número de teléfono?"
+      "english": "Está en el hospital."
     },
     {
+      "hanzi": "好，我下午去医院。",
+      "pinyin": "Hǎo, wǒ xiàwǔ qù yīyuàn.",
       "speaker": "A",
-      "hanzi": "我是 138-0000-1234。",
-      "pinyin": "Wǒ shì 138-0000-1234.",
-      "english": "Soy el 138-0000-1234."
+      "english": "Vale, iré al hospital esta tarde."
     },
     {
+      "hanzi": "好。再见！",
+      "pinyin": "Hǎo. Zàijiàn!",
       "speaker": "B",
-      "hanzi": "记下了。会让他尽快回电话。",
-      "pinyin": "Jì xià le. Huì ràng tā jǐnkuài huí diànhuà.",
-      "english": "Apuntado. Haré que le devuelva la llamada cuanto antes."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "谢谢，再见。",
-      "pinyin": "Xièxie, zàijiàn.",
-      "english": "Gracias, adiós."
+      "english": "Vale. ¡Adiós!"
     }
   ]
 }

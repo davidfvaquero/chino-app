@@ -5,52 +5,52 @@
   "topic": "Shopping & numbers",
   "lines": [
     {
-      "speaker": "A",
       "hanzi": "你好，这个多少钱？",
-      "pinyin": "Nǐ hǎo, zhège duōshao qián?",
+      "pinyin": "Nǐ hǎo, zhè ge duōshao qián?",
+      "speaker": "A",
       "english": "Hello, how much is this?"
     },
     {
+      "hanzi": "三十块。",
+      "pinyin": "Sānshí kuài.",
       "speaker": "B",
-      "hanzi": "这个十块钱。那个二十块。",
-      "pinyin": "Zhège shí kuài qián. Nàge èrshí kuài.",
-      "english": "This is 10 yuan. That one is 20 yuan."
+      "english": "Thirty yuan."
     },
     {
+      "hanzi": "太多了。",
+      "pinyin": "Tài duō le.",
       "speaker": "A",
-      "hanzi": "太贵了。便宜一点可以吗？",
-      "pinyin": "Tài guì le. Piányi yīdiǎn kěyǐ ma?",
-      "english": "Too expensive. Can it be a little cheaper?"
+      "english": "That's too much."
     },
     {
+      "hanzi": "这个很好。",
+      "pinyin": "Zhè ge hěn hǎo.",
       "speaker": "B",
-      "hanzi": "这个八块，那个十五块。",
-      "pinyin": "Zhège bā kuài, nàge shíwǔ kuài.",
-      "english": "This one 8 yuan, that one 15 yuan."
+      "english": "This one is very good."
     },
     {
+      "hanzi": "那个多少钱？",
+      "pinyin": "Nà ge duōshao qián?",
       "speaker": "A",
-      "hanzi": "好，我买这个和那个。一共多少？",
-      "pinyin": "Hǎo, wǒ mǎi zhège hé nàge. Yīgòng duōshao?",
-      "english": "OK, I'll buy this and that. How much in total?"
+      "english": "How much is that one?"
     },
     {
+      "hanzi": "那个二十块。",
+      "pinyin": "Nà ge èrshí kuài.",
       "speaker": "B",
-      "hanzi": "一共二十三块钱。",
-      "pinyin": "Yīgòng èrshísān kuài qián.",
-      "english": "23 yuan in total."
+      "english": "That one is twenty yuan."
     },
     {
+      "hanzi": "我买这个。谢谢！",
+      "pinyin": "Wǒ mǎi zhè ge. Xièxie!",
       "speaker": "A",
-      "hanzi": "给你三十块。找七块。",
-      "pinyin": "Gěi nǐ sānshí kuài. Zhǎo qī kuài.",
-      "english": "Here's 30 yuan. Change 7 yuan."
+      "english": "I'll buy this one. Thank you!"
     },
     {
+      "hanzi": "再见！",
+      "pinyin": "Zàijiàn!",
       "speaker": "B",
-      "hanzi": "谢谢，欢迎下次再来！",
-      "pinyin": "Xièxie, huānyíng xiàcì zài lái!",
-      "english": "Thank you, welcome back next time!"
+      "english": "Goodbye!"
     }
   ]
 }

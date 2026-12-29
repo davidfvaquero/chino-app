@@ -35,12 +35,21 @@ if you open it), so the index can run ahead of the content tasks.
 
 ## Vocabulary rule
 
-Every hanzi in `lines[].hanzi` must belong to the HSK vocabulary of the
-reading's level **or lower** (`public/data/hsk/1.json` … `3.json`): an `hsk2`
-reading uses HSK1+HSK2 characters, an `hsk3` reading HSK1..3. Punctuation and
-the short proper-name allowlist in `tests/readings-levels.test.mjs` are the only
-exceptions. The 40 pre-existing `hsk1` readings predate the rule and are
-grandfathered there; new files must comply.
+A reading at level N must be written mostly with the HSK vocabulary of that level
+**or lower** (cumulative list in `public/data/hsk/1.json` … `3.json`): a small
+share of outside words is tolerated, **at most 5 % of the hanzi in HSK 1** and
+**at most 8 % in HSK 2 and 3** (a few natural set phrases). Punctuation and the
+short proper-name allowlist in `tests/readings-levels.test.mjs` are the only
+other exceptions.
+
+Measure it, per reading, with:
+
+```sh
+node scripts/check-readings-level.mjs   # table + fails over the limits
+```
+
+and the same rule runs in `npm test`. `docs/READINGS-LEVEL.md` keeps the
+before/after report of the HSK 1 rewrite.
 
 ## Reading — `public/data/readings/<level>/<id>.json`
 

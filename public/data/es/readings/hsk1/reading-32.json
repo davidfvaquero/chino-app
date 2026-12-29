@@ -1,50 +1,50 @@
 {
   "id": "reading-32",
-  "title": "运动",
+  "title": "看电视",
   "type": "dialogue",
-  "topic": "Deportes",
+  "topic": "Ver la tele",
   "lines": [
     {
+      "hanzi": "你喜欢看电视吗？",
+      "pinyin": "Nǐ xǐhuan kàn diànshì ma?",
       "speaker": "A",
-      "hanzi": "你喜欢运动吗？",
-      "pinyin": "Nǐ xǐhuan yùndòng ma?",
-      "english": "¿Te gustan los deportes?"
+      "english": "¿Te gusta ver la tele?"
     },
     {
+      "hanzi": "喜欢。",
+      "pinyin": "Xǐhuan.",
       "speaker": "B",
-      "hanzi": "喜欢。我每天跑步。",
-      "pinyin": "Xǐhuan. Wǒ měitiān pǎobù.",
-      "english": "Sí. Corro todos los días."
+      "english": "Sí."
     },
     {
+      "hanzi": "你看什么？",
+      "pinyin": "Nǐ kàn shénme?",
       "speaker": "A",
-      "hanzi": "你也会游泳吗？",
-      "pinyin": "Nǐ yě huì yóuyǒng ma?",
-      "english": "¿También sabes nadar?"
+      "english": "¿Qué ves?"
     },
     {
+      "hanzi": "我看电影。",
+      "pinyin": "Wǒ kàn diànyǐng.",
       "speaker": "B",
-      "hanzi": "会游泳，但是不太去。",
-      "pinyin": "Huì yóuyǒng, dànshì bù tài qù.",
-      "english": "Sé nadar, pero no voy muy a menudo."
+      "english": "Veo películas."
     },
     {
+      "hanzi": "明天我们看电视吗？",
+      "pinyin": "Míngtiān wǒmen kàn diànshì ma?",
       "speaker": "A",
-      "hanzi": "星期天打篮球吗？",
-      "pinyin": "Xīngqītiān dǎ lánqiú ma?",
-      "english": "¿Juegas al baloncesto el domingo?"
+      "english": "¿Vemos la tele mañana?"
     },
     {
+      "hanzi": "好，明天下午。",
+      "pinyin": "Hǎo, míngtiān xiàwǔ.",
       "speaker": "B",
-      "hanzi": "不打篮球。星期天踢足球。",
-      "pinyin": "Bù dǎ lánqiú. Xīngqītiān tīzúqiú.",
-      "english": "No juego al baloncesto. El domingo juego al fútbol."
+      "english": "Vale, mañana por la tarde."
     },
     {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
       "speaker": "A",
-      "hanzi": "运动对身体很好。",
-      "pinyin": "Yùndòng duì shēntǐ hěn hǎo.",
-      "english": "El ejercicio es muy bueno para el cuerpo."
+      "english": "Bien."
     }
   ]
 }

@@ -5,52 +5,46 @@
   "topic": "Weather & days",
   "lines": [
     {
-      "speaker": "A",
       "hanzi": "今天天气怎么样？",
       "pinyin": "Jīntiān tiānqì zěnmeyàng?",
+      "speaker": "A",
       "english": "How is the weather today?"
     },
     {
+      "hanzi": "今天天气很好，不冷，不热。",
+      "pinyin": "Jīntiān tiānqì hěn hǎo, bù lěng, bú rè.",
       "speaker": "B",
-      "hanzi": "今天晴天，很热。",
-      "pinyin": "Jīntiān qíngtiān, hěn rè.",
-      "english": "Today is sunny, very hot."
+      "english": "The weather is nice today: not cold, not hot."
     },
     {
+      "hanzi": "明天天气怎么样？",
+      "pinyin": "Míngtiān tiānqì zěnmeyàng?",
       "speaker": "A",
-      "hanzi": "明天下雨吗？",
-      "pinyin": "Míngtiān xiàyǔ ma?",
-      "english": "Will it rain tomorrow?"
+      "english": "How will the weather be tomorrow?"
     },
     {
+      "hanzi": "明天很热。",
+      "pinyin": "Míngtiān hěn rè.",
       "speaker": "B",
-      "hanzi": "不下雨，是多云。",
-      "pinyin": "Bù xiàyǔ, shì duōyún.",
-      "english": "No rain, it will be cloudy."
+      "english": "Tomorrow it will be very hot."
     },
     {
+      "hanzi": "我们上午去学校吗？",
+      "pinyin": "Wǒmen shàngwǔ qù xuéxiào ma?",
       "speaker": "A",
-      "hanzi": "后天冷不冷？",
-      "pinyin": "Hòutiān lěng bu lěng?",
-      "english": "Will the day after tomorrow be cold?"
+      "english": "Shall we go to school in the morning?"
     },
     {
+      "hanzi": "下午去，上午太热。",
+      "pinyin": "Xiàwǔ qù, shàngwǔ tài rè.",
       "speaker": "B",
-      "hanzi": "后天不冷，很舒服。",
-      "pinyin": "Hòutiān bù lěng, hěn shūfu.",
-      "english": "The day after tomorrow won't be cold, very comfortable."
+      "english": "Let's go in the afternoon; the morning is too hot."
     },
     {
+      "hanzi": "好。",
+      "pinyin": "Hǎo.",
       "speaker": "A",
-      "hanzi": "那我们后天去公园吧。",
-      "pinyin": "Nà wǒmen hòutiān qù gōngyuán ba.",
-      "english": "Then let's go to the park the day after tomorrow."
-    },
-    {
-      "speaker": "B",
-      "hanzi": "好主意！星期六见。",
-      "pinyin": "Hǎo zhǔyì! Xīngqīliù jiàn.",
-      "english": "Good idea! See you Saturday."
+      "english": "All right."
     }
   ]
 }

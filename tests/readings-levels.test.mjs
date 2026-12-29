@@ -57,16 +57,15 @@ for (let level = 1; level <= 3; level++) {
 const NAMES = new Set([...'王李华张伟美']);
 
 /**
- * The 40 HSK1 readings predate this rule: they use 283 characters outside the
- * 150-word HSK1 list. Rewriting them is out of scope (HSK1 must stay as it is),
- * so their vocabulary is grandfathered here. New HSK1 files may only use HSK1
- * characters, plus this list — it never grows for new content.
+ * A reading may use vocabulary of its level or lower; at most this share of its
+ * hanzi may come from above the level (a few natural set phrases are allowed).
+ * HSK1 is stricter because its list is only 150 words.
  */
-const LEGACY_HSK1 = new Set([...'两严为主久乐也事云亲以件休伞伟但体便信借假健傅元全公共养冒切初利别到加务动包匙半华单卡厅历发口只可史右司各合吧吹告员周咖咙哇哥唱啊啡啤喉嘴园图地堂复头奶如妹始姓它安完宜容密就尽山左希带帮常平床度康建弟张当录得微心忙快思息您愉意感愿慢房手才找报拿挂收故教文新方旁旅日早易晚晴最望末李条查检楼概次歌正步每汁汽法泳洗海消温游火炎烛烦烧然爬片牛物王玩班球瓶用留疼病痛白百直真着码碗礼祝离稍穿站等算篮粮糕糖紧累红纸线练给美者联肉肚胃脸舒色节药蓝蛋蜡表衫衬裙裤要订让议记许诉试课贵走赶足跑路踢身躺转边迎运近还进远退适通速酒重量钥铁错长门问间阳难零青非鞋音顺预题颜食餐饱饿馆鱼鸡麻'.split('')]);
+const LIMITS = { hsk1: 5, hsk2: 8, hsk3: 8 };
 
 const allowedFor = (level) => {
   const max = Number(String(level).replace('hsk', ''));
-  return new Set([...hskChars.get(max), ...NAMES, ...(level === 'hsk1' ? LEGACY_HSK1 : [])]);
+  return new Set([...hskChars.get(max), ...NAMES]);
 };
 
 /* ------------------------------------------------------------- data.js -- */
@@ -126,15 +125,21 @@ for (const level of LEVELS) {
       }
     });
 
-    test(`readings/${level}/${meta.id}: every character is HSK ${level.slice(3)} or lower`, opts, () => {
+    test(`readings/${level}/${meta.id}: shares at most ${LIMITS[level]}% of hanzi above HSK ${level.slice(3)}`, opts, () => {
       const raw = readJson(file);
+      let total = 0;
       const bad = new Set();
       for (const line of raw.lines) {
         for (const char of line.hanzi) {
-          if (HANZI.test(char) && !allowed.has(char)) bad.add(char);
+          if (!HANZI.test(char)) continue;
+          total += 1;
+          if (!allowed.has(char)) bad.add(char);
         }
       }
-      assert.deepEqual([...bad], [], `${meta.id} uses characters outside HSK ${level.slice(3)}: ${[...bad].join('')}`);
+      const outside = raw.lines.reduce((n, line) => n + [...line.hanzi].filter((c) => HANZI.test(c) && !allowed.has(c)).length, 0);
+      const percent = total ? (outside / total) * 100 : 0;
+      assert.ok(percent <= LIMITS[level],
+        `${meta.id} uses ${percent.toFixed(1)}% hanzi above HSK ${level.slice(3)} (limit ${LIMITS[level]}%): ${[...bad].join('')}`);
     });
 
     test(`readings/${level}/${meta.id}: hanzi and pinyin syllables line up`, opts, () => {

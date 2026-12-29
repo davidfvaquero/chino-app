@@ -5,52 +5,40 @@
   "topic": "En el hotel",
   "lines": [
     {
+      "hanzi": "你好，我想住一天。",
+      "pinyin": "Nǐ hǎo, wǒ xiǎng zhù yì tiān.",
       "speaker": "A",
-      "hanzi": "你好，我有预订。",
-      "pinyin": "Nǐ hǎo, wǒ yǒu yùdìng.",
-      "english": "Hola, tengo una reserva."
+      "english": "Hola, quiero quedarme una noche."
     },
     {
+      "hanzi": "好，八十块。",
+      "pinyin": "Hǎo, bāshí kuài.",
       "speaker": "B",
-      "hanzi": "请问您的名字？",
-      "pinyin": "Qǐngwèn nín de míngzi?",
-      "english": "¿Me dice su nombre, por favor?"
+      "english": "Vale, ochenta yuanes."
     },
     {
+      "hanzi": "有饭店吗？",
+      "pinyin": "Yǒu fàndiàn ma?",
       "speaker": "A",
-      "hanzi": "我叫王明。单人间，住两晚。",
-      "pinyin": "Wǒ jiào Wáng Míng. Dānrénjiān, zhù liǎng wǎn.",
-      "english": "Me llamo Wang Ming. Habitación individual, me quedo dos noches."
+      "english": "¿Hay restaurante?"
     },
     {
+      "hanzi": "有，饭店在前面。",
+      "pinyin": "Yǒu, fàndiàn zài qiánmiàn.",
       "speaker": "B",
-      "hanzi": "好的，王先生。这是您的钥匙，305房间。",
-      "pinyin": "Hǎo de, Wáng xiānsheng. Zhè shì nín de yàoshi, 305 fángjiān.",
-      "english": "De acuerdo, Sr. Wang. Aquí tiene su llave, habitación 305."
+      "english": "Sí, el restaurante está delante."
     },
     {
+      "hanzi": "好，谢谢！",
+      "pinyin": "Hǎo, xièxie!",
       "speaker": "A",
-      "hanzi": "早餐几点开始？",
-      "pinyin": "Zǎocān jǐ diǎn kāishǐ?",
-      "english": "¿A qué hora empieza el desayuno?"
+      "english": "Bien, ¡gracias!"
     },
     {
+      "hanzi": "不客气。再见！",
+      "pinyin": "Bú kèqi. Zàijiàn!",
       "speaker": "B",
-      "hanzi": "早上七点到九点半。在一楼餐厅。",
-      "pinyin": "Zǎoshang qī diǎn dào jiǔ diǎn bàn. Zài yī lóu cāntīng.",
-      "english": "De 7:00 a 9:30 de la mañana. En el restaurante de la primera planta."
-    },
-    {
-      "speaker": "A",
-      "hanzi": "谢谢。WiFi密码是什么？",
-      "pinyin": "Xièxie. WiFi mìmǎ shì shénme?",
-      "english": "Gracias. ¿Cuál es la contraseña del WiFi?"
-    },
-    {
-      "speaker": "B",
-      "hanzi": "密码写在桌子上的卡片上。祝您住得愉快！",
-      "pinyin": "Mìmǎ xiě zài zhuōzi shàng de kǎipiàn shàng. Zhù nín zhù de yúkuài!",
-      "english": "La contraseña está en la tarjeta sobre el escritorio. ¡Que tenga una buena estancia!"
+      "english": "De nada. ¡Adiós!"
     }
   ]
 }
