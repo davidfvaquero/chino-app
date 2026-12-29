@@ -926,3 +926,28 @@ test('M7: un pull en curso no sella nada despues de cerrar sesion', async () => 
   assert.deepEqual(state.queue, []);
   assert.equal(await A.sync.getSession(), null);
 });
+
+// --------------------------------------------------------------------------
+// M8 (REVIEW-thermo-cuentas-ronda-3): push() reports its refused rows instead
+// of leaving a module flag for syncNow to read.
+// --------------------------------------------------------------------------
+
+test('M8: push() devuelve cuantos rechazo el servidor y la fila sigue en cola', async () => {
+  const server = createServer();
+  const A = await ready(server, 'A', 1000);
+  const B = await ready(server, 'B', 9000);
+
+  await A.store.set('settings', 'theme', 'light'); // A stamp 1000
+  await B.store.set('settings', 'theme', 'dark'); // B stamp 9000
+  assert.equal((await B.sync.syncNow()).ok, true, 'el servidor tiene dark@9000');
+
+  const result = await A.sync.push();
+  assert.equal(result.ok, true);
+  assert.equal(result.refused, 1, 'el servidor conservo su fila mas nueva');
+  assert.ok((await A.sync.pending()) >= 1, 'la fila rechazada sigue pendiente');
+  assert.equal(server.rows.get(idOf('settings', 'theme')).value, 'dark');
+
+  // Y syncNow sigue gastando otra pasada hasta que A y servidor coinciden.
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal(await A.store.get('settings', 'theme'), server.rows.get(idOf('settings', 'theme')).value, 'A y servidor coinciden');
+});

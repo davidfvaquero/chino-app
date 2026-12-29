@@ -168,14 +168,13 @@ export function createSync({
 
   // ---- sync -------------------------------------------------------------
 
-  /** Rows the last push left queued because the server kept a newer one (N1). */
-  let refusedLastPush = 0;
-
   /**
    * Uploads ONLY the keys with an unsynced local change (plus the keys this
    * device never uploaded: first sign-in, or studied while signed out). Sending
    * the whole state on every sync ate mobile data and the free Supabase plan
-   * (REVIEW-thermo-cuentas 8). Never throws.
+   * (REVIEW-thermo-cuentas 8). Never throws. Returns `refused`: rows the server
+   * kept a newer copy of, so `syncNow` can run another pull+push pass
+   * (REVIEW-thermo-cuentas-ronda-3 M8).
    */
   async function push() {
     if (!configured()) return NOT_CONFIGURED;
@@ -183,7 +182,7 @@ export function createSync({
     if (!current?.access_token) return { ok: false, reason: 'not-signed-in' };
 
     let pushed = 0;
-    refusedLastPush = 0;
+    let refused = 0;
     // 1. Prepare the batch inside the state chain (fast, no network). The stamp
     //    sent per id is remembered so a write that lands while the request is in
     //    flight is not dequeued (REVIEW-2 I17).
@@ -241,7 +240,7 @@ export function createSync({
       //    merges it and the next push sends the merged winner. Re-stamping and
       //    re-sending the same local value here used to overwrite the other
       //    device's points/reviews without merging (REVIEW-thermo-cuentas N1).
-      const refused = await mutate(async (state) => {
+      const refusedNow = await mutate(async (state) => {
         if (!Array.isArray(saved)) {
           // No representation (a proxy that drops it): assume everything landed.
           state.queue = state.queue.filter((id) => !prepared.sent.has(id));
@@ -276,11 +275,11 @@ export function createSync({
         return left;
       });
       pushed += prepared.rows.length;
-      refusedLastPush = refused;
+      refused = refusedNow;
     }
 
     await mutate(async (state) => { state.lastSync = now(); });
-    return { ok: true, pushed };
+    return { ok: true, pushed, refused };
   }
 
   /**
@@ -459,7 +458,7 @@ export function createSync({
         // A row the server refused stays queued: pulling again merges the row
         // it kept and the next push sends the merged winner (N1). `again` is a
         // request that arrived while this run was going.
-        if (!again && !refusedLastPush) break;
+        if (!again && !pushed.refused) break;
       }
       return result;
     })().finally(() => { inFlight = null; });

@@ -235,7 +235,7 @@ test('push uploads every local record of the synced stores and clears the queue'
   assert.equal(await sync.pending(), 1);
 
   const result = await sync.push();
-  assert.deepEqual(result, { ok: true, pushed: 2 });
+  assert.deepEqual(result, { ok: true, pushed: 2, refused: 0 });
 
   const call = fetchImpl.calls.find((c) => c.url.includes('/rest/v1/sync_blobs'));
   assert.equal(call.options.method, 'POST');
