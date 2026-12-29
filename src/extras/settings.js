@@ -28,6 +28,7 @@ const FONT_SCALE_OPTIONS = [
 ];
 
 const DAILY_GOAL_OPTIONS = [10, 20, 30, 50];
+const NEW_PER_DAY_OPTIONS = [5, 10, 15, 20, 30, 50];
 
 export async function render(container, ctx) {
   let unsubLocale = null;
@@ -60,6 +61,10 @@ export async function render(container, ctx) {
 
     // Daily goal
     main.append(renderDailyGoalSection(settings.dailyGoal));
+
+    // Review: daily cap of new cards + lesson words into review
+    main.append(renderNewPerDaySection(settings.newPerDay));
+    main.append(renderReviewFromLessonsSection(settings.reviewFromLessons));
 
     // HSK version (level labels and vocabulary list)
     main.append(renderHskVersionSection(settings.hskVersion));
@@ -177,6 +182,42 @@ export async function render(container, ctx) {
     ));
 
     section.append(select);
+    return section;
+  }
+
+  function renderNewPerDaySection(current) {
+    const section = h('section', { class: 'card' });
+    section.append(h('h2', { text: t('settings.newPerDay.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.newPerDay.hint') }));
+
+    const select = h('select', {
+      class: 'field',
+      'data-setting': 'newPerDay',
+      value: String(current),
+      onchange: async (e) => {
+        await setSetting('newPerDay', Number(e.target.value));
+      },
+    }, ...NEW_PER_DAY_OPTIONS.map((val) =>
+      h('option', { value: String(val), selected: val === current }, t('settings.newPerDay.option', { count: val }))
+    ));
+
+    section.append(select);
+    return section;
+  }
+
+  function renderReviewFromLessonsSection(current) {
+    const section = h('section', { class: 'card' });
+    section.append(h('h2', { id: 'settings-reviewFromLessons-title', text: t('settings.reviewFromLessons.title') }));
+    section.append(h('p', { class: 'settings-hint', text: t('settings.reviewFromLessons.hint') }));
+    section.append(h('button', {
+      type: 'button',
+      class: 'chip',
+      'data-action': 'settings-reviewFromLessons',
+      'aria-pressed': String(current),
+      'aria-labelledby': 'settings-reviewFromLessons-title',
+      text: `${t('settings.reviewFromLessons.title')}: ${t(current ? 'settings.reviewFromLessons.on' : 'settings.reviewFromLessons.off')}`,
+      onclick: () => setSetting('reviewFromLessons', !current),
+    }));
     return section;
   }
 

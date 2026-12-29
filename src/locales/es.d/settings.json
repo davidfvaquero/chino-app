@@ -34,6 +34,17 @@
       "hint": "Número de tarjetas de repaso que quieres al día.",
       "option": "{count} tarjetas"
     },
+    "newPerDay": {
+      "title": "Tarjetas nuevas al día",
+      "hint": "Cuántas tarjetas nuevas como máximo salen en el repaso cada día. Las demás esperan a otro día.",
+      "option": "{count} tarjetas"
+    },
+    "reviewFromLessons": {
+      "title": "Palabras de la lección al repaso",
+      "hint": "Al terminar una lección, sus palabras nuevas se añaden solas al repaso.",
+      "on": "Sí",
+      "off": "No"
+    },
     "hskVersion": {
       "title": "Versión de HSK",
       "hint": "Qué lista usan las etiquetas de nivel y la pantalla de vocabulario HSK. Las lecciones siguen el HSK 2.0.",

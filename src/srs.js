@@ -18,11 +18,26 @@
  *     ease:          number   SM-2 ease factor, never below 1.3
  *     reps:          number   consecutive successful reviews
  *     lapses:        number   how many times it was failed (answered "again")
- *     interval:      number   days until the next review
+ *     interval:      number   days until the next review (fractional during learning steps)
  *     due:           number   epoch ms when it is due next
+ *     learning:      boolean  true while in the learning/relearning steps (minutes);
+ *                             false once the card is on the day-based SM-2 ladder
+ *     firstReviewedAt: number|null  epoch ms of the first answer (used for the daily new-card cap)
  *     lastReviewed:  number|null
  *     lastRating:    string|null
  *   }
+ *
+ * Scheduling (learning steps + review ladder):
+ *   - a brand-new card (never answered) shows four different real intervals:
+ *     again = 1 min, hard = 10 min (both stay in learning), good = 1 day,
+ *     easy = 4 days (both graduate to the SM-2 ladder).
+ *   - "again"/"hard" on any card send it back to learning due in 1/10 minutes,
+ *     so the session can show it again after a few cards; it only leaves
+ *     learning when answered "good" or "easy", and then follows the normal
+ *     ladder (1 day -> 6 days -> previous * ease...).
+ *   - cards saved before `learning`/`firstReviewedAt` existed keep working:
+ *     a legacy never-answered card is treated as new, anything already
+ *     answered keeps its stored schedule (safe read-only migration).
  *
  * addToReview() also accepts `{ id?, hanzi|simp, pinyin, english|defs, source, sourceDetail, ... }`
  * with `hanzi`/`english` as the canonical names — every entry shape works.
@@ -48,6 +63,11 @@ export const FAIL_BELOW = 3;
 const QUALITY = { again: 0, hard: 3, good: 4, easy: 5 };
 /** Extra interval malus/bonus applied once the card is in the review phase. */
 const INTERVAL_MODIFIER = { hard: 0.8, good: 1, easy: 1.3 };
+/** Learning steps, in minutes: a failed card comes back in the same session. */
+export const LEARN_STEPS = { again: 1, hard: 10 };
+/** First interval (days) when a learning card graduates on good/easy. */
+export const GRADUATE_DAYS = { good: 1, easy: 4 };
+const MINUTE_MS = 60_000;
 
 const asArray = (value) =>
   Array.isArray(value) ? value.filter(Boolean) : value === undefined || value === null || value === '' ? [] : [value];
@@ -60,6 +80,27 @@ export function cardId(entry) {
   return `x${entry?.hanzi ?? entry?.simp ?? ''}|${entry?.pinyinNumeric ?? entry?.pinyin ?? ''}`;
 }
 
+/**
+ * True for a card that has never been answered. Legacy records (saved before
+ * `firstReviewedAt` existed) are recognised by having no `lastReviewed` and no
+ * reviews, so old new-cards keep counting as new.
+ */
+export function isNewCard(card) {
+  if (!card) return false;
+  return card.firstReviewedAt == null && card.lastReviewed == null && (card.reviews ?? 0) === 0;
+}
+
+/**
+ * True while a card is in the learning / relearning steps (due in minutes).
+ * Legacy records without the `learning` field: only never-answered cards count
+ * as learning; anything already answered keeps its stored schedule untouched.
+ */
+export function isLearningCard(card) {
+  if (!card) return false;
+  if (typeof card.learning === 'boolean') return card.learning;
+  return card.lastReviewed == null && (card.reps ?? 0) === 0;
+}
+
 /** Scheduling state for a card first seen at `now`, before any answer. */
 export function newCardState(now = Date.now()) {
   return {
@@ -68,16 +109,21 @@ export function newCardState(now = Date.now()) {
     lapses: 0,
     interval: 0,
     due: now,
+    learning: true,
     lastReviewed: null,
     lastRating: null,
   };
 }
 
 /**
- * Pure SM-2 step: card in, `{...card, ...nextState}` out. No I/O.
+ * Pure scheduling step: card in, `{...card, ...nextState}` out. No I/O.
  *
- *  - again (quality 0): a lapse. reps reset to 0, lapses +1, due in 1 day.
- *  - hard/good/easy (3/4/5): interval ladder 1 -> 6 -> round(previous * ease * modifier).
+ *  - again (quality 0): a failure. Due in 1 minute (learning step); a card
+ *    already out of learning counts a lapse and resets reps.
+ *  - hard (quality 3): due in 10 minutes (learning step). Ease drops and the
+ *    card must be answered good/easy before it returns to the ladder.
+ *  - good (quality 4) / easy (quality 5): graduate from learning with 1 day /
+ *    4 days, else climb the SM-2 ladder 1 -> 6 -> round(previous * ease * modifier).
  *  - ease follows the SM-2 update and never drops below MIN_EASE (1.3).
  *
  * Ratings are restricted to RATINGS; anything else throws.
@@ -91,20 +137,38 @@ export function grade(card, rating, now = Date.now()) {
   const ease = clampEase((base.ease ?? DEFAULT_EASE) + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
   let reps = base.reps ?? 0;
   let lapses = base.lapses ?? 0;
+  const wasNew = isNewCard(base);
+  const wasLearning = isLearningCard(base);
   let interval;
+  let due;
+  let learning;
 
-  if (quality < FAIL_BELOW) {
-    reps = 0;
-    lapses += 1;
-    interval = 1;
+  if (rating === 'again' || rating === 'hard') {
+    // Failed: back to the learning steps, due in minutes so the session can
+    // show the card again after a few others.
+    learning = true;
+    const minutes = LEARN_STEPS[rating];
+    interval = minutes / 1440;
+    due = now + minutes * MINUTE_MS;
+    if (rating === 'again') {
+      reps = 0;
+      if (!wasNew) lapses += 1;
+    }
   } else {
-    reps += 1;
-    if (reps === 1) interval = 1;
-    else if (reps === 2) interval = 6;
-    else interval = Math.max(1, Math.round((base.interval ?? 0) * (base.ease ?? DEFAULT_EASE) * INTERVAL_MODIFIER[rating]));
+    learning = false;
+    if (wasLearning) {
+      reps = 1;
+      interval = GRADUATE_DAYS[rating];
+    } else {
+      reps += 1;
+      if (reps === 1) interval = 1;
+      else if (reps === 2) interval = 6;
+      else interval = Math.max(1, Math.round((base.interval ?? 0) * (base.ease ?? DEFAULT_EASE) * INTERVAL_MODIFIER[rating]));
+    }
+    due = now + interval * DAY_MS;
   }
 
-  return { ...base, ease, reps, lapses, interval, due: now + interval * DAY_MS, lastReviewed: now, lastRating: rating };
+  return { ...base, ease, reps, lapses, interval, due, learning, lastReviewed: now, lastRating: rating };
 }
 
 /** When the card would be due next if answered `rating` at `now`. */
@@ -130,6 +194,7 @@ export function makeCard(entry = {}, now = Date.now()) {
     source: entry.source ?? 'dict',
     sourceDetail: entry.sourceDetail ?? null,
     addedAt: now,
+    firstReviewedAt: null,
     reviews: 0,
     ...newCardState(now),
   };
@@ -249,6 +314,8 @@ export function createDeck(store = storage) {
     const card = await store.get('srs', id);
     if (!card) throw new Error(`srs: unknown card "${id}"`);
     const next = { ...grade(card, rating, now), reviews: (card.reviews ?? 0) + 1 };
+    // First answer of a never-seen card: remember when, for the daily new cap.
+    if (isNewCard(card)) next.firstReviewedAt = now;
     await store.set('srs', id, next);
     return next;
   };

@@ -23,7 +23,8 @@ import { h, reset } from '../dom.js';
 import storage from '../storage.js';
 import { addToReview } from '../srs.js';
 import { pinyinHtml } from '../tone.js';
-import { pinyinToggle } from '../settings.js';
+import { pinyinToggle, getSettings } from '../settings.js';
+import { notice } from '../notice.js';
 import { hanziCell } from '../hanzi.js';
 import {
   gradeExercise,
@@ -50,6 +51,30 @@ export function orderPool(tokens, answer, rng = Math.random) {
   const pool = Array.isArray(tokens) ? shuffle(tokens, rng) : [];
   if (pool.length > 1 && pool.join('') === answer) pool.push(pool.shift());
   return pool;
+}
+
+/**
+ * Adds every vocabulary word of a finished lesson to the review deck through
+ * srs.addToReview(). Idempotent: words already in the deck are not created
+ * again and are not counted. Returns how many cards were newly created.
+ */
+export async function addLessonToReview(lesson, { add = addToReview, now = Date.now() } = {}) {
+  const words = Array.isArray(lesson?.vocabulary) ? lesson.vocabulary : [];
+  let created = 0;
+  for (const word of words) {
+    const result = await add(
+      {
+        hanzi: word.hanzi,
+        pinyin: word.pinyin,
+        english: word.english,
+        source: 'lesson',
+        sourceDetail: lesson.id ?? null,
+      },
+      { now },
+    );
+    if (result?.created) created += 1;
+  }
+  return created;
 }
 
 const STYLE_ID = 'lessons-layout-style';
@@ -631,6 +656,18 @@ async function renderLesson(container, ctx, lessonId, level) {
           detail: { level: index.level, lessonId: lesson.id, score: summary.correct, total: exercises.length },
         }),
       );
+      // Finishing a lesson puts its new words in the review deck (idempotent,
+      // can be turned off in Settings). A failed deck write must never block
+      // the end of the lesson (REVIEW-3 I4).
+      try {
+        const { reviewFromLessons } = await getSettings();
+        if (reviewFromLessons !== false) {
+          const added = await addLessonToReview(lesson);
+          if (added > 0) notice('learn.lessons.addedToReview', { count: added });
+        }
+      } catch (err) {
+        console.warn('lesson: add vocabulary to review failed', err);
+      }
     };
     const actions = h('div', { class: 'lesson-result-actions' });
     if (missed.length) {

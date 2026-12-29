@@ -28,6 +28,7 @@
       "reviewMissed": "Review what I missed",
       "repeatLesson": "Repeat lesson",
       "finish": "Finish",
+      "addedToReview": "Added {count} words to review",
       "completeTitle": "Lesson complete",
       "completeSubtitle": "Well done!",
       "completeSeal": "完成"

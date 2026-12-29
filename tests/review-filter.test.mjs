@@ -199,8 +199,9 @@ test('module keeps the screen contract', () => {
 
 test('previewIntervals and intervalText still work (regression)', () => {
   const card = { id: 'x你|ni', hanzi: '你', pinyin: 'nǐ', english: ['you'], ...newCardState(T0) };
-  assert.deepEqual(previewIntervals(card, T0), { again: 1, hard: 1, good: 1, easy: 1 });
+  assert.deepEqual(previewIntervals(card, T0), { again: 1 / 1440, hard: 10 / 1440, good: 1, easy: 4 });
   assert.deepEqual(intervalText(1), { key: 'review.interval.days', params: { n: 1 } });
+  assert.deepEqual(intervalText(1 / 1440), { key: 'review.interval.minutes', params: { n: 1 } });
   assert.deepEqual(intervalText(30), { key: 'review.interval.months', params: { n: 1 } });
   assert.deepEqual(intervalText(365), { key: 'review.interval.years', params: { n: 1 } });
 });

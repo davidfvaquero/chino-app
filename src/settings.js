@@ -15,6 +15,10 @@
  * Pinyin: boolean (default true = shown). Off sets <html data-pinyin="off">,
  *   which hides every .py element (see styles.css).
  * Daily goal: integer (default 20)
+ * New cards per day: integer (default 15), the daily cap of never-seen cards
+ *   the review session introduces; the rest wait for the following days.
+ * Lesson words to review: boolean (default true). When true, finishing a
+ *   lesson adds its vocabulary to the review deck (addToReview, idempotent).
  * Reading level: 'hsk1' | 'hsk2' | 'hsk3' (default 'hsk1'), the last level
  *   opened on the Read screen
  * HSK version: '2.0' | '3.0' (default '3.0', the official syllabus). Chooses
@@ -37,6 +41,8 @@ export const DEFAULTS = {
   toneColors: true,
   pinyin: true,
   dailyGoal: 20,
+  newPerDay: 15,
+  reviewFromLessons: true,
   readingLevel: 'hsk1',
   hskVersion: '3.0',
 };
@@ -47,6 +53,8 @@ const ALLOWED = {
   toneColors: [true, false],
   pinyin: [true, false],
   dailyGoal: [10, 20, 30, 50],
+  newPerDay: [5, 10, 15, 20, 30, 50],
+  reviewFromLessons: [true, false],
   readingLevel: ['hsk1', 'hsk2', 'hsk3'],
   hskVersion: ['2.0', '3.0'],
 };
@@ -71,7 +79,7 @@ let mqlListener = null;
 function validate(key, value) {
   const allowed = ALLOWED[key];
   if (!allowed) return false;
-  if (key === 'dailyGoal') return Number.isInteger(value) && allowed.includes(value);
+  if (key === 'dailyGoal' || key === 'newPerDay') return Number.isInteger(value) && allowed.includes(value);
   return allowed.includes(value);
 }
 

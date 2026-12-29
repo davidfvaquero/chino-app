@@ -34,6 +34,17 @@
       "hint": "Target number of review cards per day.",
       "option": "{count} cards"
     },
+    "newPerDay": {
+      "title": "New cards per day",
+      "hint": "How many new cards the review can show each day at most. The rest wait for another day.",
+      "option": "{count} cards"
+    },
+    "reviewFromLessons": {
+      "title": "Lesson words to review",
+      "hint": "When you finish a lesson, its new words are added to the review automatically.",
+      "on": "On",
+      "off": "Off"
+    },
     "hskVersion": {
       "title": "HSK version",
       "hint": "Which word list the level labels and the HSK vocabulary screen use. Lessons still follow HSK 2.0.",

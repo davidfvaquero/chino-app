@@ -76,12 +76,28 @@ const settingsModule = await import('../src/settings.js');
 const { getSettings, setSetting, applySettings, DEFAULTS } = settingsModule;
 
 test('DEFAULTS exports expected keys and values', () => {
-  assert.deepEqual(Object.keys(DEFAULTS).sort(), ['dailyGoal', 'fontScale', 'hskVersion', 'pinyin', 'readingLevel', 'theme', 'toneColors']);
+  assert.deepEqual(Object.keys(DEFAULTS).sort(), ['dailyGoal', 'fontScale', 'hskVersion', 'newPerDay', 'pinyin', 'readingLevel', 'reviewFromLessons', 'theme', 'toneColors']);
   assert.equal(DEFAULTS.theme, 'auto');
   assert.equal(DEFAULTS.fontScale, 1);
   assert.equal(DEFAULTS.toneColors, true);
   assert.equal(DEFAULTS.pinyin, true);
   assert.equal(DEFAULTS.dailyGoal, 20);
+  assert.equal(DEFAULTS.newPerDay, 15, 'daily cap of new cards defaults to 15');
+  assert.equal(DEFAULTS.reviewFromLessons, true, 'lesson words go to review by default');
+});
+
+test('setSetting validates newPerDay (integers from the list) and reviewFromLessons (boolean)', async () => {
+  await assert.rejects(() => setSetting('newPerDay', 7), /Invalid value/);
+  await assert.rejects(() => setSetting('newPerDay', '15'), /Invalid value/);
+  await assert.rejects(() => setSetting('newPerDay', 15.5), /Invalid value/);
+  await setSetting('newPerDay', 5);
+  await setSetting('newPerDay', 15);
+  await setSetting('newPerDay', 30);
+  await setSetting('newPerDay', 15);
+  await assert.rejects(() => setSetting('reviewFromLessons', 'no'), /Invalid value/);
+  await setSetting('reviewFromLessons', false);
+  assert.equal((await getSettings()).reviewFromLessons, false);
+  await setSetting('reviewFromLessons', true);
 });
 
 test('getSettings returns defaults when storage is empty', async () => {

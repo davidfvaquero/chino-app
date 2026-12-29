@@ -32,7 +32,9 @@
  */
 import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
-import { getDueCards, answerAndNotify, grade, countDueBySource, RATINGS, DEFAULT_EASE } from '../srs.js';
+import { getDueCards, answerAndNotify, grade, countDueBySource, listCards, RATINGS, DEFAULT_EASE, DAY_MS } from '../srs.js';
+import { buildQueue, applyAnswer, countNewToday, DEFAULT_NEW_PER_DAY } from '../review-queue.js';
+import { getSettings } from '../settings.js';
 import { speak } from '../audio.js';
 import { notice } from '../notice.js';
 import { pinyinHtml, toneOf } from '../tone.js';
@@ -68,17 +70,25 @@ const KEY = {
 const modeKey = (mode) => `reviewMode.mode.${mode}`;
 const hintKey = (mode) => `${KEY.hint}.${mode}`;
 
-/** Pure: how many days each rating would push the card out.
- * `{again, hard, good, easy}` — the numbers printed on the buttons. */
+/** Pure: how many days each rating would push the card out (fractional while
+ * it is on a learning step of minutes). `{again, hard, good, easy}` — the
+ * numbers printed on the buttons. */
 export function previewIntervals(card, now = Date.now()) {
   const out = {};
-  for (const rating of RATINGS) out[rating] = grade(card, rating, now).interval;
+  for (const rating of RATINGS) out[rating] = (grade(card, rating, now).due - now) / DAY_MS;
   return out;
 }
 
-/** Pure: text key + params for an interval in days ("1d", "2mo", "1y"). */
+/** Pure: text key + params for an interval in days ("1 min", "2 h", "1 d", "2 mo", "1 y"). */
 export function intervalText(days) {
-  const n = Math.max(1, Math.round(Number(days) || 1));
+  const value = Number(days);
+  if (!Number.isFinite(value) || value <= 0) return { key: 'review.interval.days', params: { n: 1 } };
+  if (value < 1) {
+    const minutes = Math.max(1, Math.round(value * 1440));
+    if (minutes < 60) return { key: 'review.interval.minutes', params: { n: minutes } };
+    return { key: 'review.interval.hours', params: { n: Math.max(1, Math.round(minutes / 60)) } };
+  }
+  const n = Math.round(value);
   if (n >= 365) return { key: 'review.interval.years', params: { n: Math.round(n / 365) } };
   if (n >= 30) return { key: 'review.interval.months', params: { n: Math.round(n / 30) } };
   return { key: 'review.interval.days', params: { n } };
@@ -187,6 +197,7 @@ export function render(container, ctx = {}) {
     queue: [], index: 0, done: 0, flipped: false, busy: false, ready: false, alive: true,
     filter: null, counts: {}, saved: null,
     mode: DEFAULT_REVIEW_MODE, checked: false, input: '', answer: null,
+    settings: {}, newToday: 0, newLimit: DEFAULT_NEW_PER_DAY, skippedNew: 0,
   };
   const go = (path) =>
     typeof ctx.navigate === 'function' ? ctx.navigate(path) : (location.hash = `#/${path}`);
@@ -198,6 +209,11 @@ export function render(container, ctx = {}) {
     state.counts = await getSourceCounts();
     state.saved = await loadFilter();
     state.mode = await loadMode();
+    try {
+      state.settings = await getSettings();
+    } catch {
+      state.settings = {};
+    }
     if (!state.alive) return;
     // Nothing due anywhere: skip the picker, show the plain empty state.
     if (!Object.values(state.counts).some((c) => c > 0)) state.filter = { source: 'all' };
@@ -216,16 +232,25 @@ export function render(container, ctx = {}) {
     state.answer = null;
     paint();
 
-    let cards;
+    const now = Date.now();
+    let cards = [];
+    let all = [];
     try {
-      cards = await getDueCards(queryFor(state.filter));
+      [cards, all] = await Promise.all([getDueCards(queryFor(state.filter, now)), listCards()]);
     } catch (err) {
       console.error('review: cannot read the deck', err);
-      cards = [];
     }
 
     if (!state.alive) return;
-    state.queue = state.mode === 'mistakes' ? filterMistakes(cards) : cards;
+    // Daily cap of new cards (settings.newPerDay, default 15): review cards
+    // first, then at most (limit - introduced today) never-seen cards.
+    const newLimit = Number(state.settings?.newPerDay ?? DEFAULT_NEW_PER_DAY);
+    const newToday = countNewToday(all, now);
+    const built = buildQueue({ cards, now, newLimit, newToday });
+    state.newLimit = newLimit;
+    state.newToday = newToday;
+    state.skippedNew = built.skippedNew;
+    state.queue = state.mode === 'mistakes' ? filterMistakes(built.queue) : built.queue;
     state.ready = true;
     paint();
   }
@@ -312,7 +337,7 @@ export function render(container, ctx = {}) {
 
     // P2-6: the mode chips are noise when nothing is due, so only show them
     // while there is a card to review.
-    const card = state.queue[state.index];
+    const card = state.queue[0];
     if (card) {
       root.append(paintModeBar());
       return paintCard(card);
@@ -444,7 +469,7 @@ export function render(container, ctx = {}) {
       : null;
     const defs = meaningEs ?? card.defs ?? card.english ?? [];
     const pinyin = card.pinyin ?? '';
-    const remaining = state.queue.length - state.index;
+    const remaining = state.queue.length;
     const reverse = state.mode === 'reverse';
     const typing = state.mode === 'pinyin';
 
@@ -492,17 +517,24 @@ export function render(container, ctx = {}) {
   async function rate(card, rating) {
     if (state.busy) return;
     state.busy = true;
+    const now = Date.now();
     let updated = null;
     try {
-      updated = await answerAndNotify(card.id, rating, Math.max(0, state.queue.length - (state.index + 1)));
+      updated = await answerAndNotify(card.id, rating, Math.max(0, state.queue.length - 1), now);
     } catch (err) {
       console.error('review: cannot save the answer', err);
       state.busy = false;
       return; // do not advance when the answer failed to save
     }
     if (!state.alive) return;
+    // Pure queue step: a new card counts against today's cap, and a failed
+    // one ("again"/"hard") goes back into the queue 5-10 cards later.
+    const step = applyAnswer(state.queue, rating, now);
+    state.newToday += step.introducedNew;
     state.done += 1;
-    state.index += 1;
+    state.queue = step.requeued
+      ? step.queue.map((item) => (item.id === updated.id ? updated : item))
+      : step.queue;
     state.flipped = false;
     state.checked = false;
     state.input = '';
@@ -545,6 +577,12 @@ export function render(container, ctx = {}) {
         { class: 'card empty review-empty', ...(empty ? {} : { 'data-done': '' }) },
         h('h2', { class: 'review-empty-title', text: empty ? t(`${emptyKey}.title`) : t('review.done.title') }),
         h('p', { class: 'review-empty-body', text: empty ? t(`${emptyKey}.body`) : t('review.done.body', { count: state.done }) }),
+        state.skippedNew > 0
+          ? h('p', {
+              class: 'hint review-new-cap',
+              text: t('review.newLimitNote', { count: state.newLimit, left: state.skippedNew }),
+            })
+          : null,
         actions,
       ),
     );

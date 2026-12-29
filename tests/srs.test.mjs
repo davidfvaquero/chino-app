@@ -51,19 +51,28 @@ test('intervals grow monotonically and easy outpaces good', () => {
   assert.ok(easy.interval >= good.interval);
 });
 
-test('a failure (again) resets repetitions and bumps lapses', () => {
+test('a failure (again) sends the card back to learning, due in the same session', () => {
   let state = newCardState(T0);
   state = schedule(state, 'good', T0);
   state = schedule(state, 'good', T0);
   state = schedule(state, 'good', T0);
   assert.equal(state.reps, 3);
   assert.ok(state.interval > 1);
+  assert.equal(state.learning, false);
 
   const failed = schedule(state, 'again', T0);
   assert.equal(failed.reps, 0, 'repetitions reset');
   assert.equal(failed.lapses, state.lapses + 1, 'lapse counted');
-  assert.equal(failed.interval, 1, 'back to a 1-day interval');
-  assert.equal(failed.due, T0 + DAY_MS);
+  assert.equal(failed.learning, true, 'back in relearning');
+  assert.equal(failed.due, T0 + 60_000, 'again comes back in 1 minute, not tomorrow');
+  assert.ok(failed.interval < 1, 'learning step is minutes, not days');
+
+  // It only leaves relearning when answered right, and then follows the ladder.
+  const passed = schedule(failed, 'good', T0 + 60_000);
+  assert.equal(passed.learning, false);
+  assert.equal(passed.reps, 1);
+  assert.equal(passed.interval, 1, 'graduated to 1 day');
+  assert.equal(passed.due, T0 + 60_000 + DAY_MS);
 });
 
 test('ease never drops below the SM-2 floor', () => {
@@ -73,14 +82,21 @@ test('ease never drops below the SM-2 floor', () => {
   assert.ok(state.ease >= 1.3);
 });
 
-test('hard lowers ease but still advances the card', () => {
+test('hard lowers ease and comes back in the same session before advancing', () => {
   let state = newCardState(T0);
   state = schedule(state, 'good', T0);
   state = schedule(state, 'good', T0);
+  assert.equal(state.learning, false);
   const afterHard = schedule(state, 'hard', T0);
-  assert.equal(afterHard.reps, 3);
+  assert.equal(afterHard.learning, true, 'hard goes back to relearning');
+  assert.equal(afterHard.due, T0 + 10 * 60_000, 'hard comes back in 10 minutes');
   assert.ok(afterHard.ease < DEFAULT_EASE);
-  assert.ok(afterHard.interval >= 1);
+  assert.equal(afterHard.lapses, 0, 'hard is not a lapse');
+
+  const passed = schedule(afterHard, 'good', T0 + 10 * 60_000);
+  assert.equal(passed.learning, false);
+  assert.equal(passed.reps, 1);
+  assert.equal(passed.interval, 1, 'then the normal SRS ladder resumes');
 });
 
 test('an unknown rating is rejected', () => {

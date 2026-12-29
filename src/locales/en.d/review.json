@@ -12,10 +12,13 @@
       "easy": "Easy"
     },
     "interval": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
       "days": "{n}d",
       "months": "{n}mo",
       "years": "{n}y"
     },
+    "newLimitNote": "Daily limit: {count} new cards. {left} more left for the next days.",
     "empty": {
       "title": "Nothing due",
       "body": "No cards are waiting for you right now. Add words from the dictionary and they will show up here.",

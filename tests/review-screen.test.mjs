@@ -28,7 +28,7 @@ test('module keeps the screen contract', () => {
   assert.equal(typeof render, 'function');
 });
 
-test('a brand new card shows the same 1-day interval for every rating', () => {
+test('a brand new card shows four different real intervals: 1 min / 10 min / 1 d / 4 d', () => {
   const card = {
     id: 'x你|ni',
     hanzi: '你',
@@ -36,7 +36,20 @@ test('a brand new card shows the same 1-day interval for every rating', () => {
     english: ['you'],
     ...newCardState(T0),
   };
-  assert.deepEqual(previewIntervals(card, T0), { again: 1, hard: 1, good: 1, easy: 1 });
+  assert.deepEqual(previewIntervals(card, T0), {
+    again: 1 / 1440,
+    hard: 10 / 1440,
+    good: 1,
+    easy: 4,
+  });
+  const texts = Object.keys(previewIntervals(card, T0)).map((rating) => {
+    const { key, params } = intervalText(previewIntervals(card, T0)[rating]);
+    return `${params.n}:${key}`;
+  });
+  assert.deepEqual(texts, ['1:review.interval.minutes', '10:review.interval.minutes', '1:review.interval.days', '4:review.interval.days']);
+  for (const rating of ['again', 'hard', 'good', 'easy']) {
+    assert.equal(grade(card, rating, T0).due, T0 + previewIntervals(card, T0)[rating] * DAY_MS, `${rating} schedule matches its preview`);
+  }
 });
 
 test('a mature card previews Again < Hard < Good < Easy', () => {
@@ -57,7 +70,10 @@ test('previewIntervals does not mutate the card', () => {
   assert.deepEqual(card, before);
 });
 
-test('intervalText picks days / months / years and never goes below 1', () => {
+test('intervalText picks minutes / hours / days / months / years and never goes below 1', () => {
+  assert.deepEqual(intervalText(1 / 1440), { key: 'review.interval.minutes', params: { n: 1 } });
+  assert.deepEqual(intervalText(10 / 1440), { key: 'review.interval.minutes', params: { n: 10 } });
+  assert.deepEqual(intervalText(2 / 24), { key: 'review.interval.hours', params: { n: 2 } });
   assert.deepEqual(intervalText(1), { key: 'review.interval.days', params: { n: 1 } });
   assert.deepEqual(intervalText(29), { key: 'review.interval.days', params: { n: 29 } });
   assert.deepEqual(intervalText(30), { key: 'review.interval.months', params: { n: 1 } });

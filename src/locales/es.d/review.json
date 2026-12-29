@@ -12,10 +12,13 @@
       "easy": "Fácil"
     },
     "interval": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
       "days": "{n} d",
       "months": "{n} mes",
       "years": "{n} a"
     },
+    "newLimitNote": "Tope diario: {count} tarjetas nuevas. Quedan {left} para los próximos días.",
     "empty": {
       "title": "Nada pendiente",
       "body": "Ahora mismo no hay tarjetas en espera. Añade palabras desde el diccionario y aparecerán aquí.",

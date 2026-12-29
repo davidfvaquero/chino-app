@@ -28,6 +28,7 @@
       "reviewMissed": "Repasar lo que fallé",
       "repeatLesson": "Repetir lección",
       "finish": "Terminar",
+      "addedToReview": "Has añadido {count} palabras al repaso",
       "completeTitle": "Lección completada",
       "completeSubtitle": "¡Bien hecho!",
       "completeSeal": "完成"
