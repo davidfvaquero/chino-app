@@ -2,6 +2,7 @@
   "login": {
     "title": "Entrar",
     "tagline": "Aprende mandarín, cinco minutos al día.",
+    "checking": "Comprobando cómo entrar…",
     "or": "o",
     "providerGoogle": "Continuar con Google",
     "guest": "Continuar sin cuenta",

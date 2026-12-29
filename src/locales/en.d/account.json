@@ -6,6 +6,7 @@
     "privacyTitle": "Privacy",
     "privacy": "Your study data (review cards, progress, achievements and settings) is saved on this device only. If you sign in, it is also copied to your own private row on the sync server, protected so only you can read it. No analytics, no ads, no third parties. You can delete the server copy at any time.",
     "signedOut": "Not signed in",
+    "checking": "Checking sign-in options…",
     "signInTitle": "Sign in or create an account",
     "modeLabel": "Choose sign in or create account",
     "signIn": "Sign in",

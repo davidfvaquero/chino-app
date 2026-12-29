@@ -2,6 +2,7 @@
   "login": {
     "title": "Sign in",
     "tagline": "Learn Mandarin, five minutes a day.",
+    "checking": "Checking sign-in options…",
     "or": "or",
     "providerGoogle": "Continue with Google",
     "guest": "Continue without an account",

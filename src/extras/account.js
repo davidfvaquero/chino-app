@@ -4,8 +4,11 @@
  * Optional cross-device sync (src/sync/*). Sync is OFF by default: with an
  * empty src/sync/config.js the screen shows only "Sync is not configured" and
  * never makes a network request. With a configured Supabase project it offers
- * Google sign-in (the email + password form only while its provider is on,
- * which is not the case without SMTP: REVIEW-thermo-cuentas N4), "Sync now",
+ * Google sign-in and, only when the SERVER reports the Email provider on
+ * (`GET /auth/v1/settings`, src/auth/providers-settings.js), the email +
+ * password form. Email off is the recommended setup (REVIEW-thermo-cuentas N4,
+ * docs/SYNC.md); if the server cannot be asked the static list decides. It also
+ * shows "Sync now",
  * the last sync time, deleting the server copy and a clear privacy notice.
  *
  * The password is only sent to Supabase once and then discarded: it is never
@@ -23,6 +26,7 @@ import { sync } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import { PROVIDERS, hasPasswordForm, signInOptions } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
+import { authSettings as defaultAuthSettings, applyAuthSettings } from '../auth/providers-settings.js';
 
 export const titleKey = 'account.title';
 
@@ -40,6 +44,8 @@ const CSS = `
 .account-message { margin: 0; color: var(--fg-soft); font-size: 0.9rem; }
 .account-server-down { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
   background: var(--danger-wash); color: var(--danger); font-size: 0.9rem; }
+.account-skeleton { display: flex; flex-direction: column; gap: 0.5rem; }
+.account-skeleton-bar { height: 48px; border-radius: var(--radius); background: var(--edge); opacity: 0.35; }
 `;
 
 function ensureStyles(doc) {
@@ -55,9 +61,14 @@ function formatWhen(ts) {
   return ts ? new Date(ts).toLocaleString() : t('account.never');
 }
 
-export function render(container, { providers = PROVIDERS } = {}) {
+export function render(container, { providers = PROVIDERS, authSettings = defaultAuthSettings } = {}) {
   ensureStyles(document);
   let unsubscribe = null;
+  let disposed = false;
+  // The server's answer: null until it arrives; { email, google } once it did.
+  let settings = null;
+  let settingsReady = false;
+  let paintToken = 0;
   let message = '';
   let confirmingDelete = false;
   let email = '';
@@ -70,6 +81,9 @@ export function render(container, { providers = PROVIDERS } = {}) {
 
   async function paint() {
     reset(container);
+    // Two paints can overlap (the settings answer lands while the session is
+    // being read): only the newest one may append, or the screen doubles.
+    const token = ++paintToken;
     const section = h('section', { class: 'account' });
 
     if (!isConfigured(SYNC_CONFIG)) {
@@ -83,6 +97,7 @@ export function render(container, { providers = PROVIDERS } = {}) {
     }
 
     const session = await sync.getSession();
+    if (disposed || token !== paintToken) return;
     if (session?.access_token) {
       container.dataset.state = 'signed-in';
       section.append(
@@ -122,16 +137,31 @@ export function render(container, { providers = PROVIDERS } = {}) {
       );
     } else {
       container.dataset.state = 'signed-out';
-      // Same Google button as the entry screen, then the email form below with «o».
-      section.append(...signInOptions(providers, {
-        config: SYNC_CONFIG,
-        returnTo: '#/extras/account',
-        withForm: hasPasswordForm(providers),
-      }));
-      // The email + password form only when its provider is on (N4).
-      if (hasPasswordForm(providers)) section.append(signInCard());
+      const effective = applyAuthSettings(providers, settings);
+      if (!settingsReady) {
+        // The email form must not flash before the server says if Email is on.
+        section.append(
+          h('p', { class: 'account-hint', role: 'status', text: t('account.checking') }),
+          h(
+            'div',
+            { class: 'account-skeleton', 'aria-hidden': 'true' },
+            h('div', { class: 'account-skeleton-bar' }),
+            h('div', { class: 'account-skeleton-bar' }),
+          ),
+        );
+      } else {
+        // Same Google button as the entry screen, then the email form below with «o».
+        section.append(...signInOptions(effective, {
+          config: SYNC_CONFIG,
+          returnTo: '#/extras/account',
+          withForm: hasPasswordForm(effective),
+        }));
+        // The email + password form only when the server has its provider on (N4).
+        if (hasPasswordForm(effective)) section.append(signInCard());
+      }
     }
 
+    if (disposed || token !== paintToken) return;
     if (message) section.append(h('p', { class: 'account-message', role: 'status', text: message }));
     section.append(card('account.privacyTitle', hint('account.privacy')));
     container.append(section);
@@ -189,10 +219,21 @@ export function render(container, { providers = PROVIDERS } = {}) {
     await paint();
   }
 
+  /** Asks the server which providers it has, once per session (silent failure). */
+  async function decide() {
+    const answer = await authSettings.get().catch(() => null);
+    if (disposed) return;
+    settings = answer;
+    settingsReady = true;
+    await paint();
+  }
+
   unsubscribe = subscribe(() => paint());
   paint();
+  decide();
 
   return () => {
+    disposed = true;
     if (unsubscribe) unsubscribe();
   };
 }

@@ -4,15 +4,19 @@
  * A provider is a plain object:
  *   { id, kind: 'form' | 'oauth', enabled, labelKey }
  *
- * `password` is the email + password form. It is DISABLED while the project has
- * no SMTP: with "Confirm email" off, Supabase treats a password signup's
- * address as confirmed, so whoever registers somebody else's email first would
- * capture that person's later Google sign-in (REVIEW-thermo-cuentas N4). Turn
- * it on (and "Confirm email" on, with SMTP) before offering it again.
+ * `password` is the email + password form. The list below is only the DEFAULT:
+ * the screens narrow it with what the server reports (`GET /auth/v1/settings`,
+ * src/auth/providers-settings.js). With Email off in the dashboard the form is
+ * not drawn at all (REVIEW-thermo-cuentas N4; docs/SYNC.md recommends leaving
+ * Email off). With Email on, and "Confirm email" off, Supabase treats a
+ * password signup's address as confirmed, so whoever registers somebody else's
+ * email first would capture that person's later Google sign-in: that is why the
+ * recommended setup is Google only, and why the dashboard switch, not this
+ * file, is what really closes it.
  * `google` is ENABLED (Google Cloud + Supabase configured by the project
  * owner, docs/SYNC.md "Activar Google"): the entry screen paints its button
- * above the email form. Flip `enabled` back to false to hide it without
- * touching the screen.
+ * above the email form, unless the server reports Google off. `enabled: false`
+ * here still hides a provider when the server cannot be asked.
  *
  * The OAuth button itself is drawn here too (`signInOptions`), so the entry
  * screen and #/extras/account paint one and the same component: icon + label,
@@ -23,7 +27,7 @@ import { t } from '../i18n.js';
 import { h } from '../dom.js';
 
 export const PROVIDERS = [
-  { id: 'password', kind: 'form', enabled: false },
+  { id: 'password', kind: 'form', enabled: true },
   { id: 'google', kind: 'oauth', enabled: true, labelKey: 'login.providerGoogle' },
 ];
 

@@ -6,9 +6,13 @@
  * src/sync/config.js (local-only build) the gate is skipped and the app opens
  * as always, with no request.
  *
- * The provider buttons come from src/sync/providers.js: `google` is enabled and
- * `password` is off (no SMTP yet, REVIEW-thermo-cuentas N4), so the screen
- * paints the Google button and the guest link, without the email form.
+ * The provider buttons come from src/sync/providers.js, narrowed by what the
+ * SERVER reports (`GET /auth/v1/settings`, src/auth/providers-settings.js,
+ * asked once per browser session). With the Email provider off — the
+ * recommended setup, docs/SYNC.md — the email form and its "if you forget your
+ * password" note are not drawn at all: Google and the guest link only. With
+ * Google off, the Google button disappears. If the server cannot be asked,
+ * the static list decides (today: both), exactly as before.
  *
  * Guest choice = meta `guest` (private store, never synced). It survives
  * reloads; signing out clears it, so the gate comes back.
@@ -25,6 +29,7 @@ import {
   signInOptions,
 } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
+import { authSettings as defaultAuthSettings, applyAuthSettings } from '../auth/providers-settings.js';
 
 export const titleKey = 'login.title';
 
@@ -44,6 +49,10 @@ body[data-auth] .screen { padding-bottom: var(--pad); }
   font-weight: 600; cursor: pointer; }
 .login-guest:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .login-guest-hint { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); }
+.login-checking { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); }
+.login-skeleton { display: flex; flex-direction: column; gap: 0.5rem; }
+.login-skeleton-bar { height: 48px; border-radius: var(--radius); background: var(--edge); opacity: 0.35; }
+.login-skeleton-bar.login-skeleton-short { height: 44px; }
 .login-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius);
   background: var(--danger-wash); color: var(--danger); font-size: var(--fs-sm); }
 .login-error:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -109,15 +118,36 @@ export function render(container, ctx = {}) {
     syncClient = sync,
     providers = PROVIDERS,
     config = SYNC_CONFIG,
+    authSettings = defaultAuthSettings,
     onDone = () => {},
   } = ctx;
   ensureStyles();
   let unsubscribe = null;
+  let disposed = false;
+  // null = the server has not answered yet; after decide() it is the answer
+  // ({email, google}) or null when there was none (static list decides).
+  let settings = null;
+  let decided = false;
+
+  /** Height for the provider block while the server is being asked: the email
+   *  form must never appear (or flash) before the answer arrives. */
+  function optionsSkeleton() {
+    return [
+      h('p', { class: 'login-checking', role: 'status', text: t('login.checking') }),
+      h(
+        'div',
+        { class: 'login-skeleton', 'aria-hidden': 'true' },
+        h('div', { class: 'login-skeleton-bar' }),
+        h('div', { class: 'login-skeleton-bar login-skeleton-short' }),
+      ),
+    ];
+  }
 
   function paint() {
     reset(container);
-    // No email + password form while the `password` provider is off (N4).
-    const form = hasPasswordForm(providers)
+    const effective = applyAuthSettings(providers, settings);
+    // No email + password form when the server has the Email provider off (N4).
+    const form = decided && hasPasswordForm(effective)
       ? createPasswordForm({
         legend: 'account.signInTitle',
         idPrefix: 'login',
@@ -134,13 +164,21 @@ export function render(container, ctx = {}) {
 
     const section = h(
       'section',
-      { class: 'login', 'aria-labelledby': 'login-title' },
+      {
+        class: 'login',
+        'aria-labelledby': 'login-title',
+        'aria-busy': decided ? null : 'true',
+      },
       h('div', { class: 'login-mark', 'aria-hidden': 'true', text: '中' }),
       h('h1', { id: 'login-title', class: 'login-title', text: t('app.title') }),
       h('p', { class: 'login-tagline', text: t('login.tagline') }),
     );
 
-    section.append(...signInOptions(providers, { config, returnTo: '#/home', withForm: Boolean(form) }));
+    if (decided) {
+      section.append(...signInOptions(effective, { config, returnTo: '#/home', withForm: Boolean(form) }));
+    } else {
+      section.append(...optionsSkeleton());
+    }
     if (form) section.append(form.node);
 
     section.append(
@@ -160,9 +198,20 @@ export function render(container, ctx = {}) {
     container.focus?.({ preventScroll: true });
   }
 
+  /** One question to the server, in the background; the skeleton covers it. */
+  async function decide() {
+    const answer = await authSettings.get().catch(() => null);
+    if (disposed) return;
+    settings = answer;
+    decided = true;
+    paint();
+  }
+
   unsubscribe = subscribe(() => paint());
   paint();
+  decide();
   return () => {
+    disposed = true;
     if (unsubscribe) unsubscribe();
   };
 }

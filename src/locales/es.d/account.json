@@ -6,6 +6,7 @@
     "privacyTitle": "Privacidad",
     "privacy": "Tus datos de estudio (tarjetas de repaso, progreso, logros y ajustes) se guardan solo en este dispositivo. Si inicias sesión, también se copian a tu propia fila privada en el servidor de sincronización, protegida para que solo tú puedas leerla. Sin analíticas, sin anuncios, sin terceros. Puedes borrar la copia del servidor cuando quieras.",
     "signedOut": "Sesión no iniciada",
+    "checking": "Comprobando cómo entrar…",
     "signInTitle": "Entrar o crear una cuenta",
     "modeLabel": "Elige entrar o crear cuenta",
     "signIn": "Entrar",
