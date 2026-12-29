@@ -66,6 +66,43 @@ const assertNoEnglish = (label, text) => {
   assert.equal(hits.length, 0, `${label}: «${text}» parece inglés (${hits.join(', ')})`);
 };
 
+// Frequent Spanish function words that are NOT everyday English words. Shared
+// words («no», «a», «o», «y», «e», «me», «son», «tan», «pie», «red»…) stay out
+// so a correct English gloss never trips the detector.
+const SPANISH_WORDS = new Set([
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'que', 'en', 'es',
+  'para', 'con', 'por', 'se', 'su', 'sus', 'al', 'como', 'más', 'pero', 'le', 'les', 'lo',
+  'este', 'esta', 'estos', 'estas', 'ese', 'esa', 'esos', 'esas', 'esto', 'eso', 'porque',
+  'cuando', 'muy', 'sin', 'sobre', 'también', 'hasta', 'hay', 'donde', 'quien', 'quienes',
+  'desde', 'todo', 'toda', 'todos', 'todas', 'durante', 'uno', 'ni', 'contra', 'otro',
+  'otra', 'otros', 'otras', 'él', 'ella', 'ellos', 'ellas', 'nosotros', 'nosotras', 'yo',
+  'tú', 'mi', 'mis', 'tu', 'tus', 'nuestro', 'nuestra', 'nuestros', 'nuestras', 'aquí',
+  'allí', 'así', 'cómo', 'qué', 'quién', 'dónde', 'cuándo', 'cuál', 'sí', 'mucho', 'mucha',
+  'muchos', 'muchas', 'poco', 'poca', 'bien', 'mal', 'ser', 'estar', 'tener', 'hacer',
+  'decir', 'ver', 'dar', 'saber', 'querer', 'poder', 'deber', 'venir', 'comer', 'beber',
+  'hablar', 'llamar', 'trabajar', 'vivir',
+]);
+const spanishHits = (value) => (String(value ?? '').toLowerCase().match(/[a-záéíóúüñ]+/giu) ?? [])
+  .filter((word) => SPANISH_WORDS.has(word));
+
+/** One question's visible text must be in the active language only. */
+const assertNoMix = (locale, label, value) => {
+  if (locale === 'es') {
+    assertNoEnglish(label, value);
+    return;
+  }
+  const hits = spanishHits(value);
+  assert.equal(hits.length, 0, `${label}: «${value}» parece español (${hits.join(', ')})`);
+};
+
+/** Every translation text a question shows, checked in `locale`. */
+function assertQuestionLanguage(locale, label, question) {
+  for (const option of translationOptions(question)) assertNoMix(locale, `${label} ${question.id}`, option);
+  if (question.type === 'order') assertNoMix(locale, `${label} ${question.id} enunciado`, question.prompt);
+  if (question.word) assertNoMix(locale, `${label} ${question.id} palabra`, question.word.english);
+  if (question.sentence) assertNoMix(locale, `${label} ${question.id} frase`, question.sentence.english);
+}
+
 test('las glosas en español no tienen inglés, ni paréntesis técnicos, ni hanzi', () => {
   let words = 0;
   let usable = 0;
@@ -97,52 +134,55 @@ test('la opción de significado que ve el usuario es una sola glosa corta', () =
   }
 });
 
-test('el caso 这是假发 sale en español', () => {
-  const sentence = sentencesOf('es').find((row) => row.zh === '这是假发。');
-  assert.ok(sentence, 'falta la frase 这是假发。 en public/data/es/sentences');
-  assertNoEnglish('这是假发。', sentence.en);
-  assert.match(sentence.en, /peluca/iu);
+test('el caso 这是假发 sale en español y en inglés', () => {
+  const es = sentencesOf('es').find((row) => row.zh === '这是假发。');
+  assert.ok(es, 'falta la frase 这是假发。 en public/data/es/sentences');
+  assertNoEnglish('这是假发。', es.en);
+  assert.match(es.en, /(^|\s)es una peluca\.$/iu);
   assert.equal(sentencesOf('en').find((row) => row.zh === '这是假发。').en, 'This is a wig.');
 });
 
-test('el examen de nivel en español no enseña inglés en ninguna pregunta', () => {
-  const input = { hskByLevel: hskByLevel('es'), sentences: sentencesOf('es') };
-  let questions = 0;
-  for (const seed of [1, 7, 'nihao-42', 20261229]) {
-    const exam = createPlacement({ ...input, seed });
-    const answers = [];
-    for (let i = 0; i < exam.size; i += 1) {
-      const question = nextQuestion(exam, answers);
-      if (!question) break;
-      questions += 1;
-      for (const option of translationOptions(question)) assertNoEnglish(`${seed} ${question.id}`, option);
-      if (question.type === 'order') assertNoEnglish(`${seed} ${question.id} enunciado`, question.prompt);
-      if (question.word) assertNoEnglish(`${seed} ${question.id} palabra`, question.word.english);
-      if (question.sentence) assertNoEnglish(`${seed} ${question.id} frase`, question.sentence.english);
-      answers.push(recordAnswer(question, i % 3 === 0 ? null : i % 2 === 0 ? question.answer : 'mal'));
-    }
-  }
-  assert.ok(questions >= 100, `solo ${questions} preguntas revisadas`);
+test('el detector de español reconoce texto español', () => {
+  assert.deepEqual(spanishHits('Esto es una peluca.'), ['esto', 'es', 'una']);
+  assert.deepEqual(spanishHits('This is a wig.'), []);
 });
 
-test('el examen de práctica en español no enseña inglés en ninguna pregunta', () => {
+test('el examen de nivel no mezcla idiomas en español ni en inglés', () => {
   let questions = 0;
-  for (const level of [1, 2, 3]) {
-    const words = hskByLevel('es')[level].items.map(normalizeWord).filter(isWord);
-    assert.ok(words.length > 100, `HSK ${level} necesita palabras con glosa en español`);
-    for (const seed of ['1', 'abc', '20261229']) {
-      const exam = buildExam({ level, seed, words, sentences: examSentences('es'), size: 20, rng: makeRng(seed) });
-      assert.equal(exam.size, 20, `HSK ${level} con semilla ${seed} necesita 20 preguntas`);
-      for (const question of exam.questions) {
+  for (const locale of ['es', 'en']) {
+    const input = { hskByLevel: hskByLevel(locale), sentences: sentencesOf(locale) };
+    for (const seed of [1, 7, 'nihao-42', 20261229]) {
+      const exam = createPlacement({ ...input, seed });
+      const answers = [];
+      for (let i = 0; i < exam.size; i += 1) {
+        const question = nextQuestion(exam, answers);
+        if (!question) break;
         questions += 1;
-        for (const option of translationOptions(question)) assertNoEnglish(`HSK ${level} ${seed} ${question.id}`, option);
-        if (question.type === 'order') assertNoEnglish(`HSK ${level} ${seed} ${question.id} enunciado`, question.prompt);
-        if (question.word) assertNoEnglish(`HSK ${level} ${seed} ${question.id} palabra`, question.word.english);
-        if (question.sentence) assertNoEnglish(`HSK ${level} ${seed} ${question.id} frase`, question.sentence.english);
+        assertQuestionLanguage(locale, `${locale} ${seed}`, question);
+        answers.push(recordAnswer(question, i % 3 === 0 ? null : i % 2 === 0 ? question.answer : 'mal'));
       }
     }
   }
-  assert.ok(questions >= 150, `solo ${questions} preguntas revisadas`);
+  assert.ok(questions >= 200, `solo ${questions} preguntas revisadas`);
+});
+
+test('el examen de práctica no mezcla idiomas en español ni en inglés', () => {
+  let questions = 0;
+  for (const locale of ['es', 'en']) {
+    for (const level of [1, 2, 3]) {
+      const words = hskByLevel(locale)[level].items.map(normalizeWord).filter(isWord);
+      assert.ok(words.length > 100, `HSK ${level} (${locale}) necesita palabras con glosa`);
+      for (const seed of ['1', 'abc', '20261229']) {
+        const exam = buildExam({ level, seed, words, sentences: examSentences(locale), size: 20, rng: makeRng(seed) });
+        assert.equal(exam.size, 20, `HSK ${level} (${locale}) con semilla ${seed} necesita 20 preguntas`);
+        for (const question of exam.questions) {
+          questions += 1;
+          assertQuestionLanguage(locale, `${locale} HSK ${level} ${seed}`, question);
+        }
+      }
+    }
+  }
+  assert.ok(questions >= 300, `solo ${questions} preguntas revisadas`);
 });
 
 test('度过 (HSK 5) ya no ofrece glosas inglesas técnicas', () => {
