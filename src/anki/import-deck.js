@@ -26,9 +26,10 @@
  *   importDeck(result, { name, now, store, media, onProgress }) -> summary
  */
 import storage from '../storage.js';
-import { sm2FromCard, mediaMime } from './package.js';
+import { sm2FromCard, mediaMime, stripAnki } from './package.js';
 import { renderNote, extractMedia, plainText } from './template.js';
 import { createMediaStore } from './media-store.js';
+import { tonelessKey } from '../pinyin.js';
 
 /** Stable, readable id: deck name slug + time, never colliding with a word card. */
 export function collectionIdFor(name, now = Date.now()) {
@@ -58,13 +59,21 @@ function deckNameOf(card, decks) {
 /**
  * Pure: every review card the package produces (no storage, no media bytes).
  * `mediaUrl` is not used: image sources stay as `data-media` names.
+ *
+ * Options:
+ *   deckIds: Set/array of deck ids to import (default: all decks)
+ *   mapping:  { [modelId]: { convert: true, fields: { hanzi, pinyin, meaning, example } } }
+ *             Converts those note types into word cards of the app (they keep
+ *             their `anki` metadata so re-import and export still match them).
  */
-export function buildImport(result, { collectionId, name = '', now = Date.now() } = {}) {
+export function buildImport(result, { collectionId, name = '', now = Date.now(), deckIds, mapping } = {}) {
   const notes = new Map((result?.notes ?? []).map((note) => [note.id, note]));
   const models = new Map((result?.models ?? []).map((model) => [model.id, model]));
   const decks = result?.decks ?? [];
+  const allowedDecks = deckIds ? new Set(Array.from(deckIds).map(Number)) : null;
   const cards = [];
   for (const card of result?.cards ?? []) {
+    if (allowedDecks && !allowedDecks.has(Number(card.did))) continue;
     const note = notes.get(card.nid);
     const model = models.get(note?.mid);
     if (!note || !model) continue;
@@ -76,12 +85,13 @@ export function buildImport(result, { collectionId, name = '', now = Date.now() 
       deckName,
     };
     const sides = model.kind === 'cloze' ? clozeSides(model, note, card, adapted) : [card.ord ?? 0];
+    const modelMapping = mapping?.[model.id] ?? mapping?.[String(model.id)];
     for (const ord of sides) {
       const front = renderNote({ model: adapted, note: noteForRender, card: { ord }, side: 'front' });
       const back = renderNote({ model: adapted, note: noteForRender, card: { ord }, side: 'back' });
       const planned = sm2FromCard(card, { crt: result.crt ?? 0 });
       const media = [...new Set([...extractMedia(front.html), ...extractMedia(back.html), ...front.sounds, ...back.sounds])];
-      cards.push({
+      let record = {
         id: `anki:${collectionId}:${note.guid}:${ord}`,
         kind: 'anki',
         source: 'anki',
@@ -113,6 +123,12 @@ export function buildImport(result, { collectionId, name = '', now = Date.now() 
           ord,
           modelId: model.id,
           clozeOrd: model.kind === 'cloze' ? ord + 1 : null,
+          cardId: card.id,
+          noteId: note.id,
+          noteMod: note.mod ?? 0,
+          cardMod: card.mod ?? 0,
+          deckId: card.did,
+          noteTags: note.tags ?? [],
         },
         ankiOrder: Number(card.due ?? 0),
         deckName,
@@ -123,7 +139,12 @@ export function buildImport(result, { collectionId, name = '', now = Date.now() 
         ankiTypes: front.typeFields,
         ankiAnswers: answersOf(adapted, note, front.typeFields),
         media,
-      });
+      };
+      if (modelMapping?.convert) {
+        const converted = convertToWordCard(record, model, note, modelMapping, { name: name || collectionId });
+        record = converted;
+      }
+      cards.push(record);
     }
   }
   const collection = {
@@ -131,10 +152,25 @@ export function buildImport(result, { collectionId, name = '', now = Date.now() 
     name: name || collectionId,
     importedAt: now,
     format: result?.format ?? null,
+    crt: result?.crt ?? 0,
     deckNames: decks.map((deck) => deck.name),
+    decks: decks.map((deck) => ({ id: deck.id, name: deck.name, path: deck.path, parent: deck.parent })),
     models: Object.fromEntries(
-      (result?.models ?? []).map((model) => [model.id, { name: model.name, kind: model.kind, css: model.css ?? '' }]),
+      (result?.models ?? []).map((model) => [
+        model.id,
+        {
+          id: model.id,
+          name: model.name,
+          kind: model.kind,
+          fields: model.fields ?? [],
+          templates: model.templates ?? [],
+          css: model.css ?? '',
+          tags: model.tags ?? [],
+        },
+      ]),
     ),
+    notes: result?.notes ?? [],
+    revlog: result?.revlog ?? [],
     counts: {
       notes: result?.stats?.notes ?? result?.notes?.length ?? 0,
       cards: cards.length,
@@ -146,6 +182,49 @@ export function buildImport(result, { collectionId, name = '', now = Date.now() 
     },
   };
   return { collection, cards };
+}
+
+/** Field value by name, as plain text (Anki HTML stripped). */
+function fieldText(model, note, fieldName) {
+  if (!fieldName) return '';
+  const index = (model.fields ?? []).findIndex((field) => field.name === fieldName);
+  if (index < 0) return '';
+  return stripAnki(String(note.fields?.[index] ?? '')).text.trim();
+}
+
+/**
+ * Turns an Anki card into a word card of the app using a field mapping
+ * (hanzi / pinyin / meaning / example). The card keeps `anki` metadata and
+ * its media, so the review screen plays its audio through the media store.
+ */
+export function convertToWordCard(record, model, note, modelMapping, { name = '' } = {}) {
+  const fields = modelMapping?.fields ?? {};
+  const hanzi = fieldText(model, note, fields.hanzi) || stripAnki(String(note.fields?.[0] ?? '')).text.trim();
+  const pinyin = fieldText(model, note, fields.pinyin);
+  const meaning = fieldText(model, note, fields.meaning);
+  const example = fieldText(model, note, fields.example);
+  const trad = fieldText(model, note, fields.traditional) || hanzi;
+  const english = meaning ? meaning.split(/\s*[;；]\s*/).filter(Boolean) : [];
+  const word = {
+    ...record,
+    kind: null,
+    hanzi,
+    simp: hanzi,
+    trad,
+    pinyin,
+    pinyinNumeric: tonelessKey(pinyin),
+    english,
+    defs: english,
+    meaningEs: [],
+    example,
+    sourceDetail: name,
+    anki: { ...record.anki, mapped: { ...fields }, converted: true },
+  };
+  delete word.ankiFront;
+  delete word.ankiBack;
+  delete word.ankiTypes;
+  delete word.ankiAnswers;
+  return word;
 }
 
 /**

@@ -49,7 +49,7 @@ export const MIN_EASE = 1.3;
 export const ANKI_ERROR_CODES = [
   'not-a-zip', 'zip64', 'too-large', 'bad-entry', 'bad-protobuf', 'inflate-failed',
   'inflate-unsupported', 'unsupported-version', 'no-collection', 'empty-db',
-  'sqlite-failed', 'media-failed', 'zstd-failed',
+  'sqlite-failed', 'media-failed', 'zstd-failed', 'cancelled',
 ];
 
 const COLLECTIONS = [
@@ -318,9 +318,10 @@ async function readMediaMap(archive, format, bytesForEntry) {
     if (!entry.name) continue;
     const entryName = String(entry.legacyIndex ?? index);
     if (!archive.has(entryName)) continue;
+    const zipEntry = archive.entry?.(entryName);
     media[entry.name] = {
       entry: entryName,
-      size: Number(entry.size ?? 0),
+      size: Number(entry.size ?? 0) || Number(zipEntry?.size ?? 0),
       mime: mediaMime(entry.name),
       compressed: zstd,
       sha1: entry.sha1 ? Array.from(entry.sha1, (byte) => byte.toString(16).padStart(2, '0')).join('') : null,
@@ -335,7 +336,9 @@ async function readMediaMap(archive, format, bytesForEntry) {
  * Returns `{ok:true, ...}` or `{ok:false, error:{code,message}}` — never throws
  * for bad input.
  */
-export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = false } = {}) {
+export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = false, isCancelled } = {}) {
+  const cancelled = () => (typeof isCancelled === 'function' ? Boolean(isCancelled()) : false);
+  if (cancelled()) return failure('cancelled', 'the read was cancelled');
   let archive;
   try {
     archive = await openZip(input, { maxBytes });
@@ -343,6 +346,7 @@ export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = fals
     if (error instanceof ZipError) return failure(error.code, error.message);
     return failure('not-a-zip', error.message ?? String(error));
   }
+  if (cancelled()) return failure('cancelled', 'the read was cancelled');
 
   // 1. Version: the newest collection entry wins.
   let collection = null;
@@ -405,6 +409,11 @@ export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = fals
     const media = await readMediaMap(archive, collection.format, mediaBytes ? readMediaBytes : null);
     /** Bytes of one media file, by its original file name. */
     const readMedia = async (name) => {
+      if (cancelled()) {
+        const error = new Error('the read was cancelled');
+        error.code = 'cancelled';
+        throw error;
+      }
       const info = media[name];
       if (!info) throw new Error(`anki: media "${name}" is not in the package`);
       return readMediaBytes(info.entry);
@@ -414,6 +423,7 @@ export async function readAnkiPackage(input, { maxBytes, base, mediaBytes = fals
       ok: true,
       format: collection.format,
       schemaVersion: collection.schemaVersion,
+      tables,
       crt: col.crt,
       crtMs: col.crt * 1000,
       conf: col.conf,

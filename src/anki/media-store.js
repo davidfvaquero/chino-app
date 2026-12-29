@@ -106,7 +106,25 @@ export function idbBackend(factory) {
     get: (store, key) => run(store, 'readonly', (objectStore) => objectStore.get(key)),
     put: (store, key, value) => run(store, 'readwrite', (objectStore) => objectStore.put(value, key)),
     delete: (store, key) => run(store, 'readwrite', (objectStore) => objectStore.delete(key)),
-    list: (store) => run(store, 'readonly', (objectStore) => objectStore.getAll()),
+    list: (store) => {
+      // [{ key, value }] like memoryBackend: getAll() alone returns values only.
+      return (async () => {
+        const database = await db();
+        return new Promise((resolve, reject) => {
+          const tx = database.transaction(store, 'readonly');
+          const objectStore = tx.objectStore(store);
+          const keysReq = objectStore.getAllKeys();
+          const valuesReq = objectStore.getAll();
+          tx.oncomplete = () => {
+            const keys = keysReq.result ?? [];
+            const values = valuesReq.result ?? [];
+            resolve(keys.map((key, index) => ({ key, value: values[index] })));
+          };
+          tx.onerror = () => reject(tx.error ?? keysReq.error ?? valuesReq.error);
+          tx.onabort = () => reject(tx.error ?? new Error('anki: media transaction aborted'));
+        });
+      })();
+    },
     byCollection: (store, collectionId) =>
       run(store, 'readonly', (objectStore) => objectStore.index('collection').getAll(collectionId)),
   };

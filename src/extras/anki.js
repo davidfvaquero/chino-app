@@ -1,12 +1,21 @@
 /**
- * Anki screen — #/extras/anki. Export the review deck as an Anki text file,
- * import one back (preview + confirm, no duplicates by hanzi), and a 4-step
- * beginner note. Logic lives in src/anki.js; this file is UI only.
+ * Anki screen — #/extras/anki.
  *
- * Contract: `titleKey` + `render(container, ctx)`. Every string via t('anki.*')
- * from src/locales/en.d/anki.json (es in es.d/anki.json).
+ * Sections:
+ *   1. Import a package (.apkg / .colpkg): file picker read in slices, preview
+ *      (decks tree, states, note types with fields/templates, warnings, FSRS,
+ *      optional field mapping to app word cards), progress bar and cancel.
+ *   2. My Anki collections: imported date, cards, media space, undo, update
+ *      from a new package, persistent storage and space warning.
+ *   3. Export to .apkg (legacy collection.anki2 + media, keeps planning,
+ *      history and original note types).
+ *   4. The classic TSV export/import sections and the beginner note.
+ *
+ * Logic lives in src/anki/*.js; this file is UI only. The Anki engine (and its
+ * vendored SQLite / zstd) is imported dynamically on file read / export, so
+ * other screens never download it. Every string via t('anki.*').
  */
-import { t } from '../i18n.js';
+import { t, getLocale } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { getSettings } from '../settings.js';
 import {
@@ -19,6 +28,7 @@ import {
   importCards,
   undoImport,
 } from '../anki.js';
+import { persist as persistMedia } from '../anki/media-store.js';
 
 export const titleKey = 'anki.title';
 
@@ -29,8 +39,33 @@ const CSS = `
 .anki-count, .anki-hint { margin: 0.25rem 0; font-size: 0.875rem; color: var(--ink-soft); }
 .anki-preview { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .anki-preview p { margin: 0 0 0.5rem; }
+.anki-preview h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.anki-preview ul { margin: 0.25rem 0; padding-left: 1.25rem; }
 .anki-status { min-height: 1.25rem; margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--ink-soft); }
 .anki-status.error { color: var(--danger); }
+.anki-status.warn { color: var(--warning, var(--danger)); }
+.anki-progress { margin: 0.5rem 0; display: grid; gap: 0.25rem; }
+.anki-progress[hidden] { display: none; }
+.anki-deck-tree { list-style: none; margin: 0; padding-left: 0; }
+.anki-deck-tree ul { list-style: none; margin: 0; padding-left: 1.25rem; }
+.anki-deck-tree label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.anki-deck-tree input[type="checkbox"], .anki-mode input[type="radio"] { width: 20px; height: 20px; accent-color: var(--accent); }
+.anki-deck-meta { color: var(--ink-soft); font-size: 0.8125rem; }
+.anki-model { margin: 0.5rem 0; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.anki-model:first-child { border-top: 0; }
+.anki-mode { display: grid; gap: 0.25rem; margin: 0.25rem 0; }
+.anki-mode label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.anki-map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
+.anki-map-grid label { display: grid; gap: 0.25rem; font-size: 0.875rem; }
+.anki-map-grid select { min-height: 44px; padding: 0 0.5rem; border: 1.5px solid var(--edge); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; }
+.anki-template-preview { margin: 0.25rem 0; font-size: 0.8125rem; }
+.anki-template-preview pre { margin: 0.25rem 0 0; padding: 0.5rem; background: var(--inset); border-radius: var(--r-sm); overflow-x: auto; font-size: 0.75rem; max-height: 8rem; }
+.anki-warnings { margin: 0.5rem 0; padding: 0.5rem; border-left: 3px solid var(--warning, var(--danger)); background: var(--inset); border-radius: var(--r-sm); }
+.anki-collection { display: grid; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.anki-collection:first-child { border-top: 0; }
+.anki-collection h3 { margin: 0; font-size: 1rem; }
+.anki-collection p { margin: 0; font-size: 0.875rem; color: var(--ink-soft); }
+.anki-collection .btn-row { margin-top: 0.25rem; }
 .anki-help ol { margin: 0; padding-left: 1.25rem; line-height: 1.6; }
 .anki-help li { margin-bottom: 0.5rem; }
 `;
@@ -53,10 +88,38 @@ function downloadFile(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Browser download of binary bytes (the .apkg export). */
+function downloadBytes(bytes, name, type = 'application/zip') {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const link = h('a', { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes ?? 0);
+  if (!Number.isFinite(value) || value <= 0) return '0 KB';
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+  return `${(value / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function formatDate(ts) {
+  try {
+    return new Date(Number(ts)).toLocaleDateString(getLocale?.() ?? 'es', { year: 'numeric', month: 'short', day: 'numeric' });
+  } catch {
+    return new Date(Number(ts)).toISOString().slice(0, 10);
+  }
+}
+
 export function render(container) {
   ensureStyles(document);
   reset(container);
 
+  // ---------------------------------------------------------------- status
   const sourceSelect = h('select', { class: 'anki-source', 'aria-label': t('anki.export.filter') });
   const countEl = h('p', { class: 'anki-count' });
   const exportBtn = h('button', {
@@ -79,20 +142,49 @@ export function render(container) {
   let parsed = null;
   let packageResult = null;
   let packageName = '';
+  let previewData = null;
+  let mappingControls = [];
+  let updateTarget = null;
+  let busy = false;
+  let cancelFlag = false;
+  let cancelRequested = false;
 
   function setStatus(kind, message) {
     statusEl.className = kind ? `anki-status ${kind}` : 'anki-status';
     statusEl.textContent = message ?? '';
   }
 
+  // ----------------------------------------------------- package UI elements
   const packageStatus = h('p', { class: 'anki-status', role: 'status', 'aria-live': 'polite' });
   const packagePreview = h('div', { class: 'anki-preview-area' });
+  const progressBar = h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' });
+  const progressFill = h('span');
+  progressBar.append(progressFill);
+  const progressLabel = h('span', { class: 'anki-hint' });
+  const cancelButton = h('button', {
+    type: 'button',
+    class: 'btn secondary anki-package-cancel',
+    text: t('anki.package.cancel'),
+    hidden: true,
+    onclick: () => {
+      cancelFlag = true;
+      cancelRequested = true;
+      packageStatus.className = 'anki-status';
+      packageStatus.textContent = t('anki.package.cancelling');
+    },
+  });
+  const progressBox = h('div', { class: 'anki-progress', hidden: true }, progressBar, progressLabel, cancelButton);
+
   const packageInput = h('input', {
     type: 'file',
     class: 'anki-package-file',
     accept: '.apkg,.colpkg,application/zip,application/octet-stream',
     hidden: true,
-    onchange: (event) => onPackage(event.target.files?.[0]),
+    onchange: (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      onPackage(file);
+    },
   });
 
   function setPackageStatus(kind, message) {
@@ -100,97 +192,449 @@ export function render(container) {
     packageStatus.textContent = message ?? '';
   }
 
-  /**
-   * Reads a whole .apkg/.colpkg and previews it. The engine (and with it the
-   * vendored SQLite/zstd) is imported here only, so opening other screens never
-   * downloads it.
-   */
-  async function onPackage(file) {
+  /** Shows/hides the progress bar. `value` null -> indeterminate. */
+  function showProgress(visible, value = null, label = '') {
+    progressBox.hidden = !visible;
+    progressLabel.textContent = label;
+    if (!visible) return;
+    if (value === null) {
+      progressBar.removeAttribute('aria-valuenow');
+      progressFill.style.width = '100%';
+      progressBar.style.opacity = '0.5';
+    } else {
+      const pct = Math.max(0, Math.min(100, Math.round(value)));
+      progressBar.setAttribute('aria-valuenow', String(pct));
+      progressFill.style.width = `${pct}%`;
+      progressBar.style.opacity = '1';
+    }
+  }
+
+  function setBusy(value) {
+    busy = value;
+    cancelButton.hidden = !value;
+    cancelButton.disabled = false;
+    if (value) cancelFlag = false;
+  }
+
+  function clearPreview() {
     packageResult = null;
-    packageInput.value = '';
+    previewData = null;
+    mappingControls = [];
     packagePreview.replaceChildren();
-    if (!file) return;
+    packageInput.value = '';
+  }
+
+  // ------------------------------------------------------- collections list
+  const collectionsList = h('div', { class: 'anki-collections' });
+  const spaceEl = h('p', { class: 'anki-hint anki-space' });
+
+  /** Hidden file input used by «Actualizar desde un paquete nuevo». */
+  const updateInput = h('input', {
+    type: 'file',
+    class: 'anki-update-file',
+    accept: '.apkg,.colpkg,application/zip,application/octet-stream',
+    hidden: true,
+    onchange: (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || !updateTarget) return;
+      onPackage(file, updateTarget);
+      updateTarget = null;
+    },
+  });
+
+  async function refreshCollections() {
+    try {
+      const { listCollections } = await import('../anki/importer.js');
+      const list = await listCollections();
+      collectionsList.replaceChildren();
+      const media = await import('../anki/media-store.js');
+      if (!list.length) {
+        collectionsList.append(h('p', { class: 'anki-hint', text: t('anki.collections.empty') }));
+      }
+      for (const entry of list) {
+        const undoBtn = h('button', {
+          type: 'button',
+          class: 'btn danger anki-undo-collection',
+          text: t('anki.collections.undo'),
+          onclick: async () => {
+            const ok = typeof window.confirm === 'function'
+              ? window.confirm(t('anki.collections.undoConfirm', { count: entry.cards, name: entry.name }))
+              : true;
+            if (!ok) return;
+            undoBtn.disabled = true;
+            try {
+              const { undoCollection } = await import('../anki/importer.js');
+              const result = await undoCollection(entry.id);
+              setPackageStatus(null, t('anki.collections.undoDone', { name: entry.name, count: result.removed, files: result.media.files }));
+              media.revokeAll?.();
+              await refreshCollections();
+              await refresh();
+            } catch (err) {
+              console.error('anki: undo collection failed', err);
+              setPackageStatus('error', t('anki.collections.undoError'));
+              undoBtn.disabled = false;
+            }
+          },
+        });
+        const updateBtn = h('button', {
+          type: 'button',
+          class: 'btn secondary anki-update-collection',
+          text: t('anki.collections.update'),
+          onclick: () => {
+            updateTarget = { id: entry.id, name: entry.name };
+            setPackageStatus(null, t('anki.package.reading'));
+            updateInput.click();
+          },
+        });
+        collectionsList.append(
+          h(
+            'article',
+            { class: 'anki-collection', dataset: { collectionId: entry.id } },
+            h('h3', { text: entry.name }),
+            h('p', { text: t('anki.collections.imported', { date: formatDate(entry.importedAt) }) }),
+            h('p', { text: `${t('anki.collections.cards', { count: entry.cards })} · ${t('anki.collections.media', { size: formatBytes(entry.mediaBytes) })}` }),
+            h('div', { class: 'btn-row' }, undoBtn, updateBtn),
+          ),
+        );
+      }
+      await updateSpace();
+    } catch (err) {
+      console.error('anki: collections list failed', err);
+    }
+  }
+
+  async function updateSpace() {
+    try {
+      const estimate = await globalThis.navigator?.storage?.estimate?.();
+      if (!estimate || !estimate.quota) {
+        spaceEl.className = 'anki-hint anki-space';
+        spaceEl.textContent = t('anki.collections.spaceUnknown');
+        return;
+      }
+      const used = Number(estimate.usage ?? 0);
+      const quota = Number(estimate.quota ?? 0);
+      const ratio = quota ? used / quota : 0;
+      const warn = ratio >= 0.8;
+      spaceEl.className = warn ? 'anki-status warn anki-space' : 'anki-hint anki-space';
+      spaceEl.textContent = warn
+        ? t('anki.collections.spaceWarn', { used: formatBytes(used), quota: formatBytes(quota) })
+        : t('anki.collections.space', { used: formatBytes(used), quota: formatBytes(quota) });
+    } catch {
+      spaceEl.textContent = '';
+    }
+  }
+
+  // ------------------------------------------------------------ reading file
+  async function onPackage(file, target = null) {
+    if (busy || !file) return;
+    clearPreview();
     setPackageStatus(null, t('anki.package.reading'));
+    showProgress(true, null, t('anki.package.reading'));
+    setBusy(true);
     let result;
     try {
       const { readAnkiPackage } = await import('../anki/package.js');
-      result = await readAnkiPackage(file);
+      result = await readAnkiPackage(file, { isCancelled: () => cancelFlag });
     } catch (err) {
       console.error('anki: package read failed', err);
+      setBusy(false);
+      showProgress(false);
       setPackageStatus('error', t('anki.package.error', { code: 'read' }));
       return;
     }
+    setBusy(false);
+    showProgress(false);
     if (!result.ok) {
+      if (result.error.code === 'cancelled') {
+        setPackageStatus(null, t('anki.package.cancelled'));
+        return;
+      }
       setPackageStatus('error', t('anki.package.error', { code: result.error.code }));
       return;
     }
     packageResult = result;
-    packageName = file.name.replace(/\.(apkg|colpkg)$/i, '');
-    const stats = result.stats;
-    // Cloze holes become one card each, so the real count comes from the
-    // importer, not from Anki's own card rows.
-    let predicted = stats.cards;
-    try {
-      const { buildImport } = await import('../anki/import-deck.js');
-      predicted = buildImport(result, { collectionId: 'preview', name: packageName }).cards.length;
-    } catch (err) {
-      console.warn('anki: cannot count the cards of the package', err);
-    }
-    const models = result.models.map((model) => `${model.name} (${model.templates.length})`).join(', ');
-    packagePreview.replaceChildren(
-      h(
-        'div',
-        { class: 'anki-preview' },
-        h('p', {
-          text: t('anki.package.preview', {
-            name: packageName, notes: stats.notes, cards: predicted, media: stats.media,
-          }),
-        }),
-        h('p', { class: 'anki-hint', text: t('anki.package.models', { names: models }) }),
-        h(
-          'div',
-          { class: 'btn-row' },
-          h('button', {
-            type: 'button',
-            class: 'btn primary anki-package-confirm',
-            text: t('anki.package.confirm', { count: predicted }),
-            onclick: applyPackage,
-          }),
-          h('button', {
-            type: 'button',
-            class: 'btn secondary',
-            text: t('anki.import.cancel'),
-            onclick: () => {
-              packageResult = null;
-              packagePreview.replaceChildren();
-              setPackageStatus(null);
-            },
-          }),
-        ),
-      ),
-    );
+    packageName = target?.name ?? file.name.replace(/\.(apkg|colpkg)$/i, '');
     setPackageStatus(null);
-  }
-
-  async function applyPackage() {
-    if (!packageResult) return;
-    setPackageStatus(null, t('anki.package.importing'));
     try {
-      const { importDeck } = await import('../anki/import-deck.js');
-      const summary = await importDeck(packageResult, {
-        name: packageName,
-        onProgress: ({ done, total }) => setPackageStatus(null, t('anki.package.progress', { done, total })),
-      });
-      packageResult = null;
-      packagePreview.replaceChildren();
-      setPackageStatus(null, t('anki.package.done', { added: summary.added, skipped: summary.skipped }));
-      await refresh();
+      await renderPreview(result, { name: packageName, targetCollectionId: target?.id ?? null });
     } catch (err) {
-      console.error('anki: package import failed', err);
+      console.error('anki: preview failed', err);
       setPackageStatus('error', t('anki.package.failed'));
     }
   }
 
+  // --------------------------------------------------------------- preview UI
+  async function renderPreview(result, { name, targetCollectionId }) {
+    const { previewPackage } = await import('../anki/importer.js');
+    const preview = await previewPackage(result, { name, targetCollectionId });
+    previewData = preview;
+    mappingControls = [];
+
+    const summary = h(
+      'div',
+      { class: 'anki-preview anki-package-preview' },
+      h('h3', { text: t('anki.package.previewTitle') }),
+      h('p', { text: t('anki.package.preview', { name, notes: preview.notes, cards: preview.cards, media: preview.mediaCount }) }),
+      h('p', { text: t('anki.package.states', preview.states) }),
+      h('p', { text: t('anki.package.mediaSummary', { count: preview.mediaCount, size: formatBytes(preview.mediaBytes) }) }),
+      preview.revlog ? h('p', { text: t('anki.package.revlogSummary', { count: preview.revlog }) }) : null,
+      h('p', { text: preview.fsrs ? t('anki.package.fsrs') : t('anki.package.sm2') }),
+      preview.existing
+        ? h('p', { class: 'anki-hint', text: t('anki.package.existing', { count: preview.existing }) })
+        : null,
+    );
+
+    // Warnings.
+    const warnings = [];
+    if (preview.warnings.jsTemplates.length) {
+      warnings.push(t('anki.package.warningJs', { names: preview.warnings.jsTemplates.join(', ') }));
+    }
+    if (preview.warnings.addons) warnings.push(t('anki.package.warningAddons'));
+    const unused = preview.warnings.unusedFields.map((entry) => `${entry.model}: ${entry.field}`).join(', ');
+    if (unused) warnings.push(t('anki.package.warningUnused', { names: unused }));
+    if (warnings.length) {
+      summary.append(
+        h('div', { class: 'anki-warnings', role: 'note' },
+          h('strong', { text: t('anki.package.warningTitle') }),
+          h('ul', null, ...warnings.map((line) => h('li', { text: line }))),
+        ),
+      );
+    }
+
+    // Deck tree.
+    const deckChecks = [];
+    const updateCount = () => {
+      const count = selectedCount();
+      confirmBtn.textContent = preview.existing
+        ? t('anki.package.confirmUpdate', { count: count })
+        : t('anki.package.confirm', { count });
+      confirmBtn.disabled = count === 0;
+    };
+    const renderTree = (nodes) => h(
+      'ul',
+      { class: 'anki-deck-tree' },
+      ...nodes.map((node) => {
+        const check = h('input', { type: 'checkbox', dataset: { deckId: String(node.id) } });
+        check.checked = true;
+        deckChecks.push({ check, node });
+        const childChecks = [];
+        const meta = t('anki.package.deckCount', { cards: node.cards, existing: node.existing });
+        const el = h(
+          'li',
+          null,
+          h('label', null, check, h('span', { text: node.fullName }), h('span', { class: 'anki-deck-meta', text: `· ${meta}` })),
+          node.children.length ? renderTree(node.children) : null,
+        );
+        check.addEventListener('change', () => {
+          const toggle = (list, value) => {
+            for (const child of list) {
+              child.check.checked = value;
+              child.check.dispatchEvent(new Event('change'));
+            }
+          };
+          if (!check.checked) toggle(childChecks, false);
+          updateCount();
+        });
+        // Collect direct children for parent toggling.
+        for (const item of deckChecks) if (node.children.includes(item.node)) childChecks.push(item);
+        return el;
+      }),
+    );
+    const selectedCount = () => {
+      const ids = new Set(deckChecks.filter((item) => item.check.checked).map((item) => Number(item.node.id)));
+      return preview.cardsList.filter((card) => ids.has(Number(card.anki?.deckId))).length;
+    };
+
+    summary.append(
+      h('h3', { text: t('anki.package.decksTitle') }),
+      renderTree(preview.decks),
+      h('h3', { text: t('anki.package.modelsTitle') }),
+    );
+
+    // Note types + mapping.
+    for (const model of preview.models) {
+      const fieldNames = (model.fields ?? []).map((field) => field.name);
+      const templateNames = (model.templates ?? []).map((template) => template.name).filter(Boolean);
+      const modeName = `anki-mode-${model.id}`;
+      const templateRadio = h('input', { type: 'radio', name: modeName, value: 'template' });
+      templateRadio.checked = true;
+      const convertRadio = h('input', { type: 'radio', name: modeName, value: 'convert' });
+      const selects = {};
+      const mapGrid = h('div', { class: 'anki-map-grid', hidden: true });
+      const addSelect = (key, labelKey) => {
+        const select = h('select', { 'aria-label': t(labelKey) });
+        select.append(h('option', { value: '', text: t('anki.package.mapNone') }));
+        for (const fieldName of fieldNames) select.append(h('option', { value: fieldName, text: fieldName }));
+        if (model.mapping?.[key]) select.value = model.mapping[key];
+        selects[key] = select;
+        mapGrid.append(h('label', null, h('span', { text: t(labelKey) }), select));
+      };
+      addSelect('hanzi', 'anki.package.mapHanzi');
+      addSelect('traditional', 'anki.package.mapTraditional');
+      addSelect('pinyin', 'anki.package.mapPinyin');
+      addSelect('meaning', 'anki.package.mapMeaning');
+      addSelect('example', 'anki.package.mapExample');
+      addSelect('audio', 'anki.package.mapAudio');
+      convertRadio.addEventListener('change', () => { mapGrid.hidden = !convertRadio.checked; });
+      templateRadio.addEventListener('change', () => { mapGrid.hidden = true; });
+      mappingControls.push({ modelId: model.id, convert: convertRadio, template: templateRadio, selects });
+
+      const templatesBox = h(
+        'details',
+        { class: 'anki-template-preview' },
+        h('summary', { text: t('anki.package.templatesLabel', { names: templateNames.join(', ') || '—' }) }),
+        ...(model.templates ?? []).map((template) => h(
+          'div',
+          null,
+          h('strong', { text: t('anki.package.templateSummary', { name: template.name }) }),
+          h('pre', { text: `${template.qfmt ?? ''}\n---\n${template.afmt ?? ''}` }),
+        )),
+      );
+
+      summary.append(
+        h(
+          'div',
+          { class: 'anki-model', dataset: { modelId: String(model.id) } },
+          h('strong', { text: model.name }),
+          h('p', { class: 'anki-hint', text: t('anki.package.fieldsLabel', { names: fieldNames.join(', ') }) }),
+          templatesBox,
+          h('div', { class: 'anki-mode', role: 'radiogroup', 'aria-label': model.name },
+            h('label', null, templateRadio, h('span', { text: t('anki.package.modeTemplate') })),
+            h('label', null, convertRadio, h('span', { text: t('anki.package.modeConvert') })),
+          ),
+          mapGrid,
+        ),
+      );
+    }
+
+    const confirmBtn = h('button', {
+      type: 'button',
+      class: 'btn primary anki-package-confirm',
+      text: t('anki.package.confirm', { count: preview.cardsList.length }),
+      onclick: () => applyPackage(preview),
+    });
+    updateCount();
+    summary.append(
+      h('div', { class: 'btn-row' },
+        confirmBtn,
+        h('button', {
+          type: 'button',
+          class: 'btn secondary',
+          text: t('anki.package.cancel'),
+          onclick: () => {
+            clearPreview();
+            setPackageStatus(null);
+          },
+        }),
+      ),
+    );
+    packagePreview.replaceChildren(summary);
+  }
+
+  /** Reads the deck checkboxes + mapping radios into importCollection options. */
+  function collectOptions(preview) {
+    const ids = new Set(
+      [...packagePreview.querySelectorAll('input[data-deck-id]:checked')].map((input) => Number(input.dataset.deckId)),
+    );
+    const deckIds = preview.decks.length ? [...ids] : undefined;
+    const mapping = {};
+    for (const control of mappingControls) {
+      if (!control.convert.checked) continue;
+      mapping[control.modelId] = {
+        convert: true,
+        fields: {
+          hanzi: control.selects.hanzi.value || null,
+          traditional: control.selects.traditional.value || null,
+          pinyin: control.selects.pinyin.value || null,
+          meaning: control.selects.meaning.value || null,
+          example: control.selects.example.value || null,
+          audio: control.selects.audio.value || null,
+        },
+      };
+    }
+    return { deckIds, mapping: Object.keys(mapping).length ? mapping : undefined };
+  }
+
+  async function applyPackage(preview) {
+    if (busy || !packageResult) return;
+    const { deckIds, mapping } = collectOptions(preview);
+    if (deckIds && deckIds.length === 0) return;
+    setBusy(true);
+    setPackageStatus(null, t('anki.package.importing'));
+    showProgress(true, 0, t('anki.package.importing'));
+    try {
+      const { importCollection } = await import('../anki/importer.js');
+      const summary = await importCollection(packageResult, {
+        name: preview.name,
+        targetCollectionId: preview.collectionId && preview.existingCollection ? preview.collectionId : undefined,
+        deckIds,
+        mapping,
+        onProgress: ({ phase, done, total }) => {
+          if (busy && cancelFlag) return;
+          if (phase === 'media') {
+            showProgress(true, total ? (done / total) * 50 : 0, t('anki.package.mediaProgress', { done, total }));
+          } else if (phase === 'cards') {
+            showProgress(true, 50 + (total ? (done / total) * 50 : 50), t('anki.package.cardsProgress', { done, total }));
+          }
+        },
+        isCancelled: () => cancelFlag,
+      });
+      setBusy(false);
+      showProgress(false);
+      if (summary.cancelled) {
+        setPackageStatus('error', t('anki.package.cancelled'));
+        clearPreview();
+      } else {
+        const msg = summary.updated
+          ? t('anki.package.doneUpdated', { added: summary.added, updated: summary.updated, skipped: summary.skipped })
+          : t('anki.package.done', { added: summary.added, skipped: summary.skipped });
+        setPackageStatus(null, msg);
+        clearPreview();
+      }
+      await refreshCollections();
+      await refresh();
+    } catch (err) {
+      console.error('anki: package import failed', err);
+      setBusy(false);
+      showProgress(false);
+      setPackageStatus('error', t('anki.package.failed'));
+    }
+  }
+
+  // ------------------------------------------------------------------ export
+  const exportApkgStatus = h('p', { class: 'anki-status', role: 'status', 'aria-live': 'polite' });
+  const exportApkgBtn = h('button', {
+    type: 'button',
+    class: 'btn primary anki-export-apkg',
+    text: t('anki.package.exportApkg.button'),
+    onclick: doExportPackage,
+  });
+
+  async function doExportPackage() {
+    exportApkgBtn.disabled = true;
+    exportApkgStatus.className = 'anki-status';
+    exportApkgStatus.textContent = t('anki.package.importing');
+    try {
+      const { exportPackage } = await import('../anki/exporter.js');
+      const result = await exportPackage();
+      if (!result.stats.cards) {
+        exportApkgStatus.className = 'anki-status error';
+        exportApkgStatus.textContent = t('anki.package.exportApkg.empty');
+        return;
+      }
+      downloadBytes(result.bytes, result.filename);
+      exportApkgStatus.textContent = t('anki.package.exportApkg.done', result.stats);
+    } catch (err) {
+      console.error('anki: .apkg export failed', err);
+      exportApkgStatus.className = 'anki-status error';
+      exportApkgStatus.textContent = t('anki.package.exportApkg.error');
+    } finally {
+      exportApkgBtn.disabled = false;
+    }
+  }
+
+  // --------------------------------------------------------- classic TSV part
   function clearImport() {
     parsed = null;
     fileInput.value = '';
@@ -332,6 +776,7 @@ export function render(container) {
     await refresh();
   }
 
+  // ------------------------------------------------------------ first paint
   sourceSelect.addEventListener('change', refresh);
 
   container.append(
@@ -349,8 +794,25 @@ export function render(container) {
         }),
         packageInput,
       ),
+      progressBox,
       packagePreview,
       packageStatus,
+    ),
+    h(
+      'section',
+      { class: 'card anki-collections-section' },
+      h('h2', { text: t('anki.collections.title') }),
+      spaceEl,
+      collectionsList,
+      updateInput,
+    ),
+    h(
+      'section',
+      { class: 'card anki-export-apkg-section' },
+      h('h2', { text: t('anki.package.exportApkg.title') }),
+      h('p', { class: 'anki-hint', text: t('anki.package.exportApkg.notice') }),
+      h('div', { class: 'btn-row' }, exportApkgBtn),
+      exportApkgStatus,
     ),
     h(
       'section',
@@ -388,6 +850,8 @@ export function render(container) {
     ),
   );
 
+  persistMedia?.().catch?.(() => {});
   refresh().catch((err) => console.error('anki: list failed', err));
+  refreshCollections().catch((err) => console.error('anki: collections failed', err));
   container.focus({ preventScroll: true });
 }
