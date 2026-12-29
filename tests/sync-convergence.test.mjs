@@ -737,3 +737,75 @@ test('N3: tras borrar la copia del servidor, B vuelve a subir sus tarjetas y C l
   assert.equal((await C.sync.syncNow()).ok, true);
   assert.equal((await C.store.list('srs')).length, 3, 'un aparato nuevo entra con las 3');
 });
+
+/** Fake `navigator.locks` shared by two tabs: same name = serialised. */
+function createLocks() {
+  const chains = new Map();
+  return {
+    request(name, fn) {
+      const run = (chains.get(name) ?? Promise.resolve()).then(() => fn());
+      chains.set(name, run.then(() => undefined, () => undefined));
+      return run;
+    },
+  };
+}
+
+test('N2: dos pestañas escribiendo a la vez no pierden una clave de la cola', async () => {
+  const server = createServer();
+  const base = memoryDriver();
+  // A real IndexedDB read is slow, so two tabs overlap. Hold the first two
+  // syncState reads until both are waiting: without the lock both see the same
+  // queue and the second save overwrites the first entry (P2).
+  let waiting = [];
+  const slowState = {
+    ...base,
+    get(s, k) {
+      if (s !== 'meta' || k !== 'syncState') return base.get(s, k);
+      return new Promise((resolve, reject) => {
+        const release = () => base.get(s, k).then(resolve, reject);
+        waiting.push(release);
+        if (waiting.length >= 2) {
+          const all = waiting;
+          waiting = [];
+          for (const fn of all) fn();
+        } else {
+          setTimeout(() => {
+            const at = waiting.indexOf(release);
+            if (at >= 0) { waiting.splice(at, 1); release(); }
+          }, 20);
+        }
+      });
+    },
+  };
+  const locks = createLocks();
+
+  // Two tabs: separate storage wrappers (each one only observes its own
+  // writes) but the same IndexedDB/localStorage, so they share meta/syncState.
+  const makeTab = async (startAt) => {
+    const clock = { t: startAt };
+    const store = createStorage(slowState);
+    const sync = createSync({
+      fetch: (url, options) => server.fetchFor('A')(url, options),
+      storage: store,
+      now: () => clock.t,
+      config: CONFIG,
+      locks,
+    });
+    await sync.signInWithPassword('me@example.com', 'hunter2-hunter2');
+    sync.attach();
+    return { store, sync, clock };
+  };
+  const A = await makeTab(1000);
+  const B = await makeTab(1000);
+
+  // One write per tab, at the same time.
+  await Promise.all([
+    A.store.set('settings', 'x', 1),
+    B.store.set('settings', 'y', 1),
+  ]);
+  assert.equal(await A.sync.pending(), 2, 'las dos claves quedan pendientes');
+
+  assert.equal((await A.sync.syncNow()).ok, true);
+  assert.equal(server.rows.get(idOf('settings', 'x'))?.value, 1, 'x llega al servidor');
+  assert.equal(server.rows.get(idOf('settings', 'y'))?.value, 1, 'y tambien y');
+});

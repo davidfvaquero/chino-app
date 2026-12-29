@@ -72,17 +72,21 @@ export function createSync({
   storage: store = storage,
   now = () => Date.now(),
   config = SYNC_CONFIG,
+  // Web Locks serialise the syncState read-modify-write across tabs (N2). Node
+  // has none; tests pass a fake. Without it the promise chain below only
+  // serialises the work inside one tab.
+  locks = globalThis.navigator?.locks ?? null,
 } = {}) {
   const session = createSession({ fetch: fetchImpl, storage: store, config, now });
   const { authed: authedFetch } = createTransport({ fetch: fetchImpl, config, session });
 
   /**
-   * Every read-modify-write of `syncState` runs through this one promise chain,
-   * so two concurrent enqueue/push/pull calls can never load the same state and
-   * save over each other's change (docs/REVIEW-2.md I17).
+   * Every read-modify-write of `syncState` for THIS tab runs through this one
+   * promise chain, so two concurrent enqueue/push/pull calls can never load the
+   * same state and save over each other's change (docs/REVIEW-2.md I17).
    */
   let stateChain = Promise.resolve();
-  const mutate = (fn) => {
+  const runOnce = (fn) => {
     const run = stateChain.then(async () => {
       const state = await loadState();
       const out = await fn(state);
@@ -93,6 +97,15 @@ export function createSync({
     stateChain = run.then(() => undefined, () => undefined);
     return run;
   };
+  /**
+   * ...and with `navigator.locks` the chain also covers every other tab: two
+   * tabs share `meta/syncState`, and a lost enqueue used to be a change that
+   * never reached the server (REVIEW-thermo-cuentas N2). Same name on every
+   * tab, so the browser queues them.
+   */
+  const mutate = (fn) => (locks?.request
+    ? locks.request('chino-sync-state', () => runOnce(fn))
+    : runOnce(fn));
   /** Debounced push after a local write (I17): one sync a few seconds later. */
   let pushTimer = null;
   const PUSH_DEBOUNCE_MS = 5000;

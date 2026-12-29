@@ -238,6 +238,11 @@ new Supabase project):
   that sees a winning tombstone removes the local key, and a later sync cannot
   resurrect it. A genuinely newer edit still beats an older delete (that is a
   deliberate edit, not a resurrection loop).
+- **Two tabs are one device.** `syncState` lives in `meta` and two tabs share
+  it, so every read-modify-write runs under
+  `navigator.locks.request('chino-sync-state')` (when the browser has Web
+  Locks): an enqueue in one tab can no longer be saved over by the other, which
+  used to drop a change that then never reached the server.
 - **Idempotent.** Pushing is an upsert on `(user_id, store, key)`; syncing twice
   changes nothing and creates no duplicate rows.
 - **Nothing secret is uploaded.** Only the four synced stores (`srs`,
