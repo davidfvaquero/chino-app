@@ -157,10 +157,14 @@ export function render(container) {
   // ----------------------------------------------------- package UI elements
   const packageStatus = h('p', { class: 'anki-status', role: 'status', 'aria-live': 'polite' });
   const packagePreview = h('div', { class: 'anki-preview-area' });
-  const progressBar = h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' });
+  // The bar takes its accessible name from the progress text next to it.
+  const progressLabel = h('span', { class: 'anki-hint', id: 'anki-progress-label' });
+  const progressBar = h('div', {
+    class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
+    'aria-labelledby': 'anki-progress-label',
+  });
   const progressFill = h('span');
   progressBar.append(progressFill);
-  const progressLabel = h('span', { class: 'anki-hint' });
   const cancelButton = h('button', {
     type: 'button',
     class: 'btn secondary anki-package-cancel',
