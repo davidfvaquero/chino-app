@@ -21,9 +21,12 @@ import {
   oauthAuthorizeUrl,
   parseOAuthReturn,
   cleanOAuthUrl,
+  rememberOAuthReturn,
+  takeOAuthReturn,
 } from '../src/sync/providers.js';
 import { createSync, GUEST_KEY, SESSION_KEY } from '../src/sync/client.js';
 import { createStorage, memoryDriver } from '../src/storage.js';
+import storage from '../src/storage.js';
 import { gateState, shouldShowLogin, render, GATE_KEY, tokenExpiry } from '../src/screens/login.js';
 
 const readJson = (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
@@ -71,6 +74,25 @@ test('parseOAuthReturn never mistakes a hash route for an OAuth return', () => {
 
 test('cleanOAuthUrl drops the tokens and returns to #/home', () => {
   assert.equal(cleanOAuthUrl('/chino-app/'), '/chino-app/#/home');
+});
+
+test('cleanOAuthUrl can return to the screen the sign in started from', () => {
+  assert.equal(cleanOAuthUrl('/chino-app/', '#/extras/account'), '/chino-app/#/extras/account');
+});
+
+test('the OAuth return target is remembered, read once and validated', () => {
+  const memory = new Map();
+  const store = {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  };
+  assert.equal(takeOAuthReturn(store), '#/home', 'nothing remembered: Home');
+  rememberOAuthReturn('#/extras/account', store);
+  assert.equal(takeOAuthReturn(store), '#/extras/account');
+  assert.equal(takeOAuthReturn(store), '#/home', 'read once, then cleared');
+  rememberOAuthReturn('javascript:alert(1)', store);
+  assert.equal(takeOAuthReturn(store), '#/home', 'only a route hash is accepted');
 });
 
 /* -------------------------------------------------------------- boot gate --- */
@@ -236,8 +258,8 @@ test('a disabled provider paints no button and no separator', async () => {
       config: { url: 'https://p.supabase.co', anonKey: 'k' },
       onDone() {},
     });
-    assert.equal(container.querySelectorAll('.login-provider').length, 0);
-    assert.equal(container.querySelectorAll('.login-or').length, 0);
+    assert.equal(container.querySelectorAll('.provider-button').length, 0);
+    assert.equal(container.querySelectorAll('.provider-or').length, 0);
     cleanup();
   } finally {
     dom.restore();
@@ -254,15 +276,41 @@ test('the Google button sits above the email form and uses the provider label', 
       config: { url: 'https://p.supabase.co', anonKey: 'k' },
       onDone() {},
     });
-    const buttons = container.querySelectorAll('.login-provider');
+    const buttons = container.querySelectorAll('.provider-button');
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].attrs['data-provider'], 'google');
     assert.equal(buttons[0].textContent.trim(), 'Continue with Google');
     const order = container
       .descendants()
-      .filter((node) => node.classList?.contains('login-provider') || node.classList?.contains('password-form'))
-      .map((node) => (node.classList.contains('login-provider') ? 'button' : 'form'));
+      .filter((node) => node.classList?.contains('provider-button') || node.classList?.contains('password-form'))
+      .map((node) => (node.classList.contains('provider-button') ? 'button' : 'form'));
     assert.deepEqual(order, ['button', 'form'], 'Google above, email form below');
+    cleanup();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('the Google button carries the four-colour inline «G», 20 px and decorative', async () => {
+  const dom = installLoginDom();
+  try {
+    const container = new dom.FakeNode('div');
+    const cleanup = render(container, {
+      store: createStorage(memoryDriver()),
+      syncClient: {},
+      config: { url: 'https://p.supabase.co', anonKey: 'k' },
+      onDone() {},
+    });
+    const button = container.querySelector('.provider-button');
+    const svg = button.querySelector('svg');
+    assert.ok(svg, 'the icon lives in the DOM of the button');
+    assert.equal(svg.attrs['aria-hidden'], 'true');
+    assert.equal(svg.attrs.width, '20');
+    assert.equal(svg.attrs.height, '20');
+    assert.deepEqual(
+      svg.querySelectorAll('path').map((path) => path.attrs.fill).sort(),
+      ['#34A853', '#4285F4', '#EA4335', '#FBBC05'],
+    );
     cleanup();
   } finally {
     dom.restore();
@@ -281,10 +329,10 @@ test('an enabled provider paints its button and the "or" separator', async () =>
       config: { url: 'https://p.supabase.co', anonKey: 'k' },
       onDone() {},
     });
-    const buttons = container.querySelectorAll('.login-provider');
+    const buttons = container.querySelectorAll('.provider-button');
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].attrs['data-provider'], 'google');
-    assert.equal(container.querySelectorAll('.login-or').length, 1);
+    assert.equal(container.querySelectorAll('.provider-or').length, 1);
     cleanup();
   } finally {
     dom.restore();
@@ -364,8 +412,45 @@ test('#/extras/account uses the same password form component', async () => {
     assert.equal(container.querySelectorAll('form.password-form').length, 1, 'it reuses the shared password form');
     assert.ok(container.querySelector('#account-email'), 'the email field is prefixed for this screen');
     assert.ok(container.querySelector('#account-password'), 'the password field is prefixed for this screen');
+    // The Google button is the same shared component as on the entry screen,
+    // above the email form and with the «or» separator between them.
+    const buttons = container.querySelectorAll('.provider-button');
+    assert.equal(buttons.length, 1, 'signed out: the Google button is offered');
+    assert.equal(buttons[0].attrs['data-provider'], 'google');
+    assert.ok(buttons[0].querySelector('svg'), 'the «G» icon is in the DOM of the button');
+    assert.equal(container.querySelectorAll('.provider-or').length, 1);
+    const order = container
+      .descendants()
+      .filter((node) => node.classList?.contains('provider-button') || node.classList?.contains('password-form'))
+      .map((node) => (node.classList.contains('provider-button') ? 'button' : 'form'));
+    assert.deepEqual(order, ['button', 'form'], 'Google above, email form below');
     if (typeof cleanup === 'function') cleanup();
   } finally {
+    dom.restore();
+  }
+});
+
+test('#/extras/account hides the Google button once there is a session', async () => {
+  const dom = installFakeDom();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to fetch'); // no network in the test
+  };
+  try {
+    registerLocale('en', en);
+    await storage.set('meta', SESSION_KEY, { access_token: 'AT', refresh_token: 'R', email: 'a@b.c' });
+    const { render: renderAccount } = await import('../src/extras/account.js');
+    const container = new dom.FakeNode('div');
+    const cleanup = renderAccount(container, { navigate() {} });
+    for (let i = 0; i < 10; i += 1) await tick();
+
+    assert.equal(container.dataset.state, 'signed-in');
+    assert.equal(container.querySelectorAll('.provider-button').length, 0, 'no Google button with a session');
+    assert.equal(container.querySelectorAll('.provider-or').length, 0);
+    if (typeof cleanup === 'function') cleanup();
+    await storage.remove('meta', SESSION_KEY);
+  } finally {
+    globalThis.fetch = prevFetch;
     dom.restore();
   }
 });

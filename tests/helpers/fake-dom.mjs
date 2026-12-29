@@ -120,6 +120,7 @@ export function installFakeDom(events = []) {
     documentElement: html,
     baseURI: 'http://localhost/',
     createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_namespace, tag) => new FakeNode(tag),
     createTextNode: (text) => { const node = new FakeNode('#text'); node.textContent = text; return node; },
     getElementById: (id) => all.find((node) => node.id === id) ?? null,
     addEventListener() {},

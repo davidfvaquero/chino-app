@@ -29,7 +29,7 @@ import { applySettings } from './settings.js';
 import { requestPersistentStorage } from './backup.js';
 import { isConfigured } from './sync/config.js';
 import { sync } from './sync/client.js';
-import { parseOAuthReturn, cleanOAuthUrl } from './sync/providers.js';
+import { parseOAuthReturn, cleanOAuthUrl, takeOAuthReturn } from './sync/providers.js';
 import './gamification-wire.js';
 import * as login from './screens/login.js';
 import * as home from './screens/home.js';
@@ -169,12 +169,13 @@ async function boot() {
 
   // An OAuth return (`#access_token=...&refresh_token=...` or `?code=...`) would
   // look like a hash route to the router, so it is consumed BEFORE router.start:
-  // the session is saved here and the URL is cleaned back to #/home.
+  // the session is saved here and the URL is cleaned back to the screen the
+  // user started from (#/home from the entry gate, #/extras/account from Cuenta).
   const returned = parseOAuthReturn({ hash: location.hash, search: location.search });
   if (returned) {
     if (returned.kind === 'tokens') await sync.adoptSession(returned);
     else if (returned.kind === 'code') await sync.exchangeOAuthCode(returned.code);
-    globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname));
+    globalThis.history?.replaceState(null, '', cleanOAuthUrl(location.pathname, takeOAuthReturn()));
   }
 
   // Sync stays off unless src/sync/config.js has a URL + anon key. attach()

@@ -20,8 +20,7 @@ import { sync, GUEST_KEY, SESSION_KEY } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
 import {
   PROVIDERS,
-  enabledOAuthProviders,
-  signInWithOAuth,
+  signInOptions,
 } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
 
@@ -38,12 +37,6 @@ body[data-auth] .screen { padding-bottom: var(--pad); }
   font-family: var(--font-hanzi); font-size: 2rem; color: var(--ink); }
 .login-title { margin: 0; text-align: center; font-size: var(--fs-xl, 1.5rem); }
 .login-tagline { margin: 0; text-align: center; color: var(--ink-soft); }
-.login-providers { display: flex; flex-direction: column; gap: 0.5rem; }
-.login-provider { min-height: 44px; padding: 0 1rem; border: 1.5px solid var(--edge);
-  border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; }
-.login-or { display: flex; align-items: center; gap: 0.75rem; margin: 0; color: var(--ink-soft);
-  font-size: var(--fs-sm); }
-.login-or::before, .login-or::after { content: ""; flex: 1 1 0; height: 1px; background: var(--line); }
 .login-guest { width: 100%; min-height: 48px; padding: 0.55rem 1rem; border: 1.5px solid var(--accent);
   border-radius: var(--radius); background: var(--accent-wash); color: var(--ink); font: inherit;
   font-weight: 600; cursor: pointer; }
@@ -142,7 +135,6 @@ export function render(container, ctx = {}) {
 
   function paint() {
     reset(container);
-    const oauth = enabledOAuthProviders(providers);
     const form = createPasswordForm({
       legend: 'account.signInTitle',
       idPrefix: 'login',
@@ -164,24 +156,7 @@ export function render(container, ctx = {}) {
       h('p', { class: 'login-tagline', text: t('login.tagline') }),
     );
 
-    if (oauth.length) {
-      section.append(
-        h(
-          'div',
-          { class: 'login-providers' },
-          ...oauth.map((provider) =>
-            h('button', {
-              type: 'button',
-              class: 'login-provider',
-              'data-provider': provider.id,
-              text: t(provider.labelKey),
-              onclick: () => signInWithOAuth(provider.id, { config }),
-            }),
-          ),
-        ),
-        h('p', { class: 'login-or', text: t('login.or') }),
-      );
-    }
+    section.append(...signInOptions(providers, { config, returnTo: '#/home' }));
 
     section.append(
       form.node,

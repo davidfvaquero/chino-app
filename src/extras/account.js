@@ -21,6 +21,7 @@ import { t, subscribe } from '../i18n.js';
 import { h, reset } from '../dom.js';
 import { sync } from '../sync/client.js';
 import { isConfigured, SYNC_CONFIG } from '../sync/config.js';
+import { PROVIDERS, signInOptions } from '../sync/providers.js';
 import { createPasswordForm } from '../auth/password-form.js';
 
 export const titleKey = 'account.title';
@@ -121,6 +122,8 @@ export function render(container, ctx = {}) {
       );
     } else {
       container.dataset.state = 'signed-out';
+      // Same Google button as the entry screen, then the email form below with «o».
+      section.append(...signInOptions(PROVIDERS, { config: SYNC_CONFIG, returnTo: '#/extras/account' }));
       section.append(signInCard());
     }
 
