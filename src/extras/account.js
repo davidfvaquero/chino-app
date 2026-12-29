@@ -99,6 +99,7 @@ export function render(container, { providers = PROVIDERS, authSettings = defaul
   const hint = (key, params) => h('p', { class: 'account-hint', text: t(key, params) });
 
   async function paint() {
+    if (disposed) return; // a late identities/ping answer must not paint over another screen
     if (flowNode?.destroy) flowNode.destroy();
     flowNode = null;
     reset(container);
